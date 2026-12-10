@@ -75,6 +75,8 @@ export interface ModuleResult {
   packed_m3: number;
   body_len_m: number;
   body_radius_m: number;
+  /** Deployed extent along the truss beyond the body and wings (a cell's radiators). */
+  along_m: number;
   footprint_m: number;
   /** Centre along the truss. */
   x_m: number;
@@ -128,6 +130,12 @@ export interface AssemblyResult {
 
 const G0 = 9.80665;
 
+/** Design of a self-contained cell: its preset, with the station's parts so the comparison with specialised modules is fair. */
+export function cellDesign(m: StationModule, a: Assembly): SatelliteDesign {
+  const p = presets.find((x) => x.id === m.cell) ?? presets[0];
+  return { ...p.satellite, gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher };
+}
+
 function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): Omit<ModuleResult, "x_m" | "footprint_m"> {
   const A = cat.assembly;
   const launcher = find(cat.launchers, a.launcher);
@@ -145,7 +153,7 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
   const fill = cat.structure.stowed_fill_factor;
   const out = {
     uid: m.uid, kind: m.kind, side: m.side, mass_kg: 0, wing_kg: 0, wing_len_m: 0, wing_pairs: 0, wing_width_m: 0, wing_mode_hz: null as number | null,
-    gen_kw: 0, use_kw: 0, heat_kw: 0, reject_kw: 0, compute_kw: 0, gpus: 0, cmg_nms: 0, thrust_n: 0, isl_gbps: 0, packed_m3: 0, body_len_m: 0, body_radius_m: 0, cost_usd: 0,
+    gen_kw: 0, use_kw: 0, heat_kw: 0, reject_kw: 0, compute_kw: 0, gpus: 0, cmg_nms: 0, thrust_n: 0, isl_gbps: 0, packed_m3: 0, body_len_m: 0, body_radius_m: 0, along_m: 0, cost_usd: 0,
   };
   let parts = 0;
   let volume_l = 0;
@@ -222,9 +230,7 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
       break;
     }
     case "cell": {
-      const p = presets.find((x) => x.id === m.cell) ?? presets[0];
-      // Same parts as the rest of the station, so the comparison with specialised modules is fair.
-      const d: SatelliteDesign = { ...p.satellite, gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher };
+      const d = cellDesign(m, a);
       const s = evaluateSatellite(d, cat);
       out.gpus = s.perf.gpus;
       out.compute_kw = s.power.compute_kw;
@@ -236,6 +242,8 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
       out.wing_pairs = 1;
       out.wing_width_m = s.geometry.wing_width_m;
       out.wing_mode_hz = s.geometry.wing_mode_hz;
+      // Its radiators open along the truss (edge-on to the sun): neighbours must clear them.
+      out.along_m = 2 * (s.geometry.rad_length_m + 2);
       out.mass_kg = s.mass_kg.total + A.docking.mechanism_kg;
       out.packed_m3 = s.volume_l.packed / 1000;
       out.cost_usd = s.cost_usd.capex - s.cost_usd.launch;
@@ -288,15 +296,28 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
   const f = o.eclipse_fraction;
 
   // ---- Modules along the truss -----------------------------------------------
+  // Each module needs its body and wings clear of its neighbour; what opens along the truss
+  // (a cell's radiators) only has to clear the previous module on the same side.
   let x = 0;
+  let prev: ModuleResult | null = null;
+  const last: Record<string, ModuleResult | null> = { "1": null, "-1": null };
+  let end = 0;
   const modules: ModuleResult[] = a.modules.map((m) => {
     const r = moduleResult(m, a, cat, f);
     const footprint = Math.max(r.body_len_m, r.wing_pairs * (r.wing_width_m + 1)) + A.module_gap_m;
-    const res = { ...r, footprint_m: footprint, x_m: x + footprint / 2 };
-    x += footprint;
+    const extent = Math.max(footprint, r.along_m + A.module_gap_m);
+    const same = last[String(r.side)];
+    let xm = prev ? prev.x_m + (prev.footprint_m + footprint) / 2 : footprint / 2;
+    if (same) xm = Math.max(xm, same.x_m + (Math.max(same.footprint_m, same.along_m + A.module_gap_m) + extent) / 2);
+    if (!prev) xm = Math.max(xm, extent / 2);
+    const res: ModuleResult = { ...r, footprint_m: footprint, x_m: xm };
+    prev = res;
+    last[String(r.side)] = res;
+    end = Math.max(end, xm + extent / 2);
+    x = xm + footprint / 2;
     return res;
   });
-  const L = Math.max(x, truss.bay_m);
+  const L = Math.max(end, x, truss.bay_m);
 
   // ---- Truss section -----------------------------------------------------------
   const ro = truss.longeron_od_mm / 2000;

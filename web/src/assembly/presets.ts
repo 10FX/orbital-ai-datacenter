@@ -32,7 +32,11 @@ export const ASSEMBLY_PRESETS: AssemblyPreset[] = [
   {
     id: "cells",
     name: ["Self-contained cells", "Cellules autonomes"],
-    blurb: ["Today's station model: 46 identical 100 kW cells, each with its own wings and radiators, on one truss.", "Le modèle de station actuel : 46 cellules identiques de 100 kW, chacune avec ses ailes et ses radiateurs, sur une poutre."],
-    make: () => ({ ...base, name: "Cells", modules: [...Array.from({ length: 23 }, () => mod({ kind: "cell", cell: "ref_100kw" })), core(), comms(), ...Array.from({ length: 23 }, () => mod({ kind: "cell", cell: "ref_100kw", side: -1 }))] }),
+    blurb: ["Today's station model: 46 identical 100 kW cells, each with its own wings and radiators, on one truss, alternating sides so their radiators clear each other.", "Le modèle de station actuel : 46 cellules identiques de 100 kW, chacune avec ses ailes et ses radiateurs, sur une poutre, en alternant les côtés pour que leurs radiateurs ne se touchent pas."],
+    // Cells alternate sides: each cell's radiators open along the truss and only need to clear the next cell on the same side.
+    make: () => {
+      const cell = (i: number) => mod({ kind: "cell", cell: "ref_100kw", side: i % 2 ? -1 : 1 });
+      return { ...base, name: "Cells", modules: [...Array.from({ length: 23 }, (_, i) => cell(i)), core(), comms(), ...Array.from({ length: 23 }, (_, i) => cell(i + 1))] };
+    },
   },
 ];

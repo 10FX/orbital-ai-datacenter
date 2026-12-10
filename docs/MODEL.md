@@ -161,12 +161,14 @@ The steady-state engine sizes each part for the worst orbit. The `/mission` page
 
 - **Lines.** Along each truss segment the engine sums what crosses it. Power cables (aluminium, DC, go and return) are sized at a current density J: `mass = 2 rho L P / (V J) x harness`, `loss = 2 resistivity L J / V` (1 kV, 2 A/mm²). Cooling lines carry single-phase ammonia: flow `Q / (cp dT)`, bore from 2 m/s, mass of fluid plus tube, pump power from the Darcy pressure drop.
 - **Truss.** Square truss of four longerons: `kg/m = 4 A rho x bracing`, `EI = E x 4 A (w/2)^2`; bending capacity `2 w x min(yield, Euler buckling over one bay)`.
+- **Spacing along the truss.** Each module's body and wings must clear its neighbour (footprint + 2 m). A self-contained cell's radiators open along the truss, edge-on to the sun, so they only have to clear the previous module on the same side: cells alternate sides.
 - **Centre of mass and inertia** from module bodies (offset on their side), wings (rods), truss and lines.
 - **First bending mode:** Rayleigh, each half cantilevered from the core, mode shape `1 - cos(pi x / 2a)`, modules as point masses. Wings keep the iROSA-calibrated 1/L² law.
 - **Attitude:** quarter-orbit momentum (x2) from drag and light pressure off the centre of mass, plus the gravity gradient at 1° when flown inertially; a truss pointing at Earth (dawn-dusk orbits) is held by the gradient instead. Core CMGs are auto-sized unless set.
 - **Docking / berthing:** the core first, then modules outward. Each arrives at 0.1 m/s (IDSS docking) or 1 cm/s (robotic berthing); the attenuators stop it over 15 cm. The force times its distance to the built centre of mass bends the truss; the angular momentum goes to the gyroscopes already there.
 - **Launch:** each module in one piece (mass, stowed length vs fairing), quasi-static 6 g axial (Falcon 9 guide).
-- Finding: interleaving power and radiators next to each compute module keeps lines to ~1 % of the mass; grouping modules by kind quadruples cable and line mass and loss, and halves the first mode. At equal compute, specialised modules come out about as heavy as self-contained cells (the frames and ports offset the shared parts).
+- Finding: interleaving power and radiators next to each compute module keeps lines to ~1 % of the mass; grouping modules by kind quadruples cable and line mass and loss, and halves the first mode. At equal compute, specialised modules come out about as heavy as self-contained cells (the frames and ports offset the shared parts). The 3D view showed that the cells' radiators overlapped: once they clear each other, 46 cells need 769 m of truss instead of 553 m and the first mode drops to ~5 mHz.
+- **3D view.** The page draws the station at real size from the same numbers: lattice truss (longerons, battens, diagonals per bay), module shells with a quarter cut away, NVL72 racks lying radially inside compute modules, cables and ammonia lines sized per segment. Real ground-size racks take more room than the packed volume the model budgets; the hover says how many fit.
 
 ## Known simplifications
 

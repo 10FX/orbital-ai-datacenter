@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AppHeader from "../app/AppHeader";
 import { catalog, presets } from "../engine/catalog";
 import { fmt, mass, power, usd } from "../format";
@@ -10,6 +10,16 @@ import { ASSEMBLY_PRESETS } from "./presets";
 import "../app/app.css";
 import "../pages/components.css";
 import "./assembly.css";
+
+const Station3D = lazy(() => import("./Station3D"));
+
+function hasWebGL2(): boolean {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
 
 const L2 = (x: [string, string]) => (isFr() ? x[1] : x[0]);
 
@@ -199,6 +209,8 @@ export default function AssemblyPage() {
   const [presetId, setPresetId] = useState(() => (fromHash() ? "custom" : "distributed"));
   const [a, setA] = useState<Assembly>(() => fromHash() ?? ASSEMBLY_PRESETS[0].make());
   const [hover, setHover] = useState<string | null>(null);
+  const [gl] = useState(hasWebGL2);
+  const [view, setView] = useState<"3d" | "side">(() => (hasWebGL2() && new URLSearchParams(location.search).get("view") !== "side" ? "3d" : "side"));
   const r = useMemo(() => evaluateAssembly(a, catalog), [a]);
 
   useEffect(() => {
@@ -252,7 +264,18 @@ export default function AssemblyPage() {
               <div><b className="num">{usd(r.cost_usd)}</b><span>{tr("hardware + launch", "matériel + lancement")}</span></div>
             </div>
           </div>
-          <Schematic a={a} r={r} hover={hover} onHover={setHover} />
+          {gl ? (
+            <div className="as-viewbar">
+              <Seg value={view} onChange={setView} options={[{ id: "3d", label: tr("3D, real size", "3D, taille réelle") }, { id: "side", label: tr("Side view", "Vue de côté") }]} />
+            </div>
+          ) : null}
+          {view === "3d" && gl ? (
+            <Suspense fallback={<div className="as-3d" style={{ height: 560 }} />}>
+              <Station3D a={a} r={r} hover={hover} onHover={setHover} />
+            </Suspense>
+          ) : (
+            <Schematic a={a} r={r} hover={hover} onHover={setHover} />
+          )}
           <div className="as-legend">
             {(Object.keys(KIND_COLOR) as ModuleKind[]).filter((k) => r.modules.some((m) => m.kind === k)).map((k) => (
               <span key={k}><i style={{ background: KIND_COLOR[k] }} />{L2(KIND_NAME[k])}</span>

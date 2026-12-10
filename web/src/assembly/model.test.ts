@@ -59,3 +59,20 @@ describe("modular station", () => {
     expect(evaluateAssembly({ ...a, truss: "iss_its" }, catalog).mode_hz).toBeGreaterThan(evaluateAssembly(a, catalog).mode_hz);
   });
 });
+
+describe("cell spacing", () => {
+  test("keeps each cell's radiators clear of the next cell on the same side", () => {
+    const a = ASSEMBLY_PRESETS.find((p) => p.id === "cells")!.make();
+    const r = evaluateAssembly(a, catalog);
+    const cells = r.modules.filter((m) => m.kind === "cell");
+    for (let i = 0; i < cells.length; i++)
+      for (let j = i + 1; j < cells.length; j++) {
+        if (cells[i].side !== cells[j].side) continue;
+        expect(cells[j].x_m - cells[i].x_m).toBeGreaterThanOrEqual(cells[i].along_m - 1e-9);
+        break;
+      }
+    // Specialised modules have nothing opening along the truss: their spacing is unchanged.
+    const d = evaluateAssembly(ASSEMBLY_PRESETS[0].make(), catalog);
+    expect(d.modules.every((m) => m.along_m === 0)).toBe(true);
+  });
+});

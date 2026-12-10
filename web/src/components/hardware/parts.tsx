@@ -5,23 +5,24 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
 import { CMG, CPU_PLATE, GPU_PLATE, GPUS_PER_TRAY, HALL, RACK, RAD_SEGMENT, TRAY, U, rackHeight, rackSlots, type Slot } from "./dims";
-import { useMat, type LOOKS } from "./kit";
+import { useMat, useScope, type LOOKS } from "./kit";
 
 type V3 = [number, number, number];
 
 // ---------- hover ----------
 
-export interface HoverApi { enter: (k: string, extra: string, e: ThreeEvent<PointerEvent>) => void; leave: () => void }
+export interface HoverApi { enter: (k: string, extra: string, e: ThreeEvent<PointerEvent>, scope: string | null) => void; leave: () => void }
 const HoverContext = createContext<HoverApi | null>(null);
 export const HoverProvider = HoverContext.Provider;
 
 /** Everything inside answers to the pointer as budget line `k`. */
 export function Hov({ k, extra = "", children, ...g }: { k: string; extra?: string; children: ReactNode; position?: V3; rotation?: V3; quaternion?: THREE.Quaternion }) {
   const api = useContext(HoverContext);
+  const scope = useScope();
   return (
     <group
       {...g}
-      onPointerMove={(e) => { e.stopPropagation(); api?.enter(k, extra, e); }}
+      onPointerMove={(e) => { e.stopPropagation(); api?.enter(k, extra, e, scope); }}
       onPointerOut={() => api?.leave()}
     >
       {children}
