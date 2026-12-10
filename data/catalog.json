@@ -231,6 +231,21 @@
       "title": "P. Dalton (NASA), International Space Station Lithium-Ion Battery: 10-year / 60,000-cycle life target",
       "url": "https://ntrs.nasa.gov/api/citations/20160012048/downloads/20160012048.pdf",
       "date": "2016"
+    },
+    "falcon_guide": {
+      "title": "SpaceX, Falcon Payload User's Guide (quasi-static load factors: 6 g axial, 2 g lateral)",
+      "url": "https://content.spacex.com/cms-assets/assets/falcon-users-guide-2025-05-09.pdf",
+      "date": "2025-05"
+    },
+    "idss_idd": {
+      "title": "International Docking System Standard, Interface Definition Document Rev. C (initial contact: 0.05-0.10 m/s axial, 0.04 m/s lateral)",
+      "url": "https://www.internationaldockingstandard.com/download/IDSSIDD-DCN-001_Revision_C.pdf",
+      "date": "checked 2026-12"
+    },
+    "iss_eps": {
+      "title": "NASA, ISS electrical power system: 160 V DC primary distribution along the truss",
+      "url": "https://www.nasa.gov/international-space-station/space-station-facts-and-figures/",
+      "date": "checked 2026-12"
     }
   },
   "physics": {
@@ -887,6 +902,164 @@
       "nasa_atcs"
     ],
     "notes": "Time-domain test only (Test in orbit page). Thermal mass = radiators + loop + 30 % of the compute and host hardware, at the specific heat of aluminium. In eclipse a radiator still absorbs Earth infrared, taken as half of its sunlit absorbed flux. Below ~200 km a satellite re-enters within days."
+  },
+  "assembly": {
+    "trusses": [
+      {
+        "id": "cfrp_3m",
+        "name": "Square CFRP truss, 3 m bays (assembled in orbit)",
+        "width_m": 3,
+        "bay_m": 3,
+        "longeron_od_mm": 80,
+        "longeron_wall_mm": 2,
+        "e_gpa": 120,
+        "density_kg_m3": 1600,
+        "allowable_mpa": 300,
+        "bracing_factor": 2.5,
+        "usd_per_kg": 20000,
+        "approx": [
+          "longeron_od_mm",
+          "longeron_wall_mm",
+          "allowable_mpa",
+          "bracing_factor",
+          "usd_per_kg"
+        ],
+        "sources": [
+          "estimate"
+        ],
+        "notes": "Four longerons at the corners of a 3 m square, battens and diagonals counted as 1.5x the longeron mass. Bending stiffness EI = E x 4 A (w/2)^2.",
+        "evidence": {
+          "status": "ground",
+          "trl": 4,
+          "heritage": "Robotic assembly of carbon-fibre trusses has been shown on the ground (NASA ARMADAS, Tethers Unlimited); nothing this long has been built in orbit.",
+          "heritage_fr": "L'assemblage robotisé de poutres en carbone a été montré au sol (NASA ARMADAS, Tethers Unlimited) ; rien d'aussi long n'a été construit en orbite."
+        }
+      },
+      {
+        "id": "iss_its",
+        "name": "Aluminium truss, ISS integrated-truss class (4.6 m)",
+        "width_m": 4.6,
+        "bay_m": 4.6,
+        "longeron_od_mm": 150,
+        "longeron_wall_mm": 6,
+        "e_gpa": 70,
+        "density_kg_m3": 2800,
+        "allowable_mpa": 200,
+        "bracing_factor": 2.5,
+        "usd_per_kg": 20000,
+        "approx": [
+          "longeron_od_mm",
+          "longeron_wall_mm",
+          "allowable_mpa",
+          "bracing_factor",
+          "usd_per_kg"
+        ],
+        "sources": [
+          "estimate",
+          "iss_eps"
+        ],
+        "notes": "Sized like the ISS integrated truss (~109 m, segments brought up by the Shuttle and bolted together). Bare structure only: the real segments also carry radiators, batteries and cable trays.",
+        "evidence": {
+          "status": "flown",
+          "trl": 9,
+          "heritage": "The ISS integrated truss, 109 m, assembled in orbit from 2000 to 2009.",
+          "heritage_fr": "La poutre intégrée de l'ISS, 109 m, assemblée en orbite de 2000 à 2009."
+        }
+      }
+    ],
+    "power_bus": {
+      "voltage_v": 1000,
+      "current_density_a_mm2": 2,
+      "conductor_resistivity_ohm_m": 2.8e-08,
+      "conductor_density_kg_m3": 2700,
+      "harness_factor": 2,
+      "approx": [
+        "voltage_v",
+        "current_density_a_mm2",
+        "harness_factor"
+      ],
+      "sources": [
+        "iss_eps",
+        "estimate"
+      ],
+      "notes": "Aluminium DC lines, go and return. Cross-section from the current density: mass = 2 x rho x L x P / (V x J) x harness factor; loss = 2 x resistivity x L x J / V of the power carried. The ISS distributes 160 V; 1 kV is the assumption for MW scale (arcing and insulation set the ceiling).",
+      "evidence": {
+        "status": "ground",
+        "trl": 5,
+        "heritage": "The ISS carries ~100 kW at 160 V along its truss. Kilovolt DC buses are in development, not flown.",
+        "heritage_fr": "L'ISS transporte ~100 kW en 160 V le long de sa poutre. Les bus continus en kilovolts sont en développement, pas encore en vol."
+      }
+    },
+    "fluid_lines": {
+      "fluid": "single-phase ammonia",
+      "cp_j_kg_k": 4700,
+      "density_kg_m3": 600,
+      "delta_t_k": 20,
+      "velocity_m_s": 2,
+      "tube_wall_mm": 1.5,
+      "tube_density_kg_m3": 2800,
+      "friction_factor": 0.02,
+      "pump_efficiency": 0.5,
+      "approx": [
+        "delta_t_k",
+        "velocity_m_s",
+        "tube_wall_mm",
+        "friction_factor",
+        "pump_efficiency"
+      ],
+      "sources": [
+        "nasa_atcs",
+        "estimate"
+      ],
+      "notes": "Supply and return lines. Flow = Q / (cp dT); bore from the flow speed; mass = fluid + aluminium tube; pump power from the Darcy pressure drop.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "ISS external loops carry ammonia along the truss to radiators tens of metres away (70 kW).",
+        "heritage_fr": "Les boucles externes de l'ISS amènent l'ammoniac le long de la poutre jusqu'à des radiateurs à des dizaines de mètres (70 kW)."
+      }
+    },
+    "docking": {
+      "mechanism_kg": 330,
+      "closing_velocity_m_s": 0.1,
+      "lateral_velocity_m_s": 0.04,
+      "berthing_velocity_m_s": 0.01,
+      "stroke_m": 0.15,
+      "approx": [
+        "mechanism_kg",
+        "stroke_m",
+        "berthing_velocity_m_s"
+      ],
+      "sources": [
+        "idss_idd",
+        "estimate"
+      ],
+      "notes": "One port per module (IDSS class). Docking: worst contact at 0.1 m/s. Berthing: a robotic arm grapples the module and brings it in at ~1 cm/s, as for the big ISS modules. The attenuators absorb the energy over ~15 cm.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "IDSS ports (NASA Docking System, IDA) dock Crew Dragon and Starliner to the ISS.",
+        "heritage_fr": "Les ports IDSS (NASA Docking System, IDA) amarrent Crew Dragon et Starliner à l'ISS."
+      }
+    },
+    "launch_loads": {
+      "axial_g": 6,
+      "lateral_g": 2,
+      "sources": [
+        "falcon_guide"
+      ],
+      "notes": "Quasi-static design load factors for a payload on Falcon 9; Starship's are of the same order."
+    },
+    "module_structure_factor": 0.15,
+    "module_gap_m": 2,
+    "approx": [
+      "module_structure_factor",
+      "module_gap_m"
+    ],
+    "sources": [
+      "estimate"
+    ],
+    "notes": "Modular station: a central truss carries specialised modules (compute, power, radiators, core, links) or self-contained cells. Each module adds 15 % of its parts for its own frame, plus one docking port."
   },
   "isl_terminals": [
     {

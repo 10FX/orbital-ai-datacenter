@@ -155,6 +155,19 @@ The steady-state engine sizes each part for the worst orbit. The `/mission` page
 - **Decay without thrust:** `da/dt = -rho sqrt(mu a) Cd A_frontal / m`, integrated down to 200 km. A design without thrusters ends at re-entry.
 - **Finding fed back to the engine:** the first runs showed every battery falling short within weeks, because the engine sized packs for day one. Both engines now size the pack for its end-of-life capacity (`battery.eol_share`).
 
+## 14. Modular station (Assemble page)
+
+`/assembly` (TS only, `web/src/assembly/model.ts`, catalogue block `assembly`) replaces "N identical cells" with specialised modules on a straight truss: compute (GPUs, hosts, cold plates), power (wings, battery, PMAD), radiators, core (avionics, CMGs, thrusters, propellant), laser links, or a self-contained cell. Each module adds 15 % frame and one IDSS-class port (330 kg).
+
+- **Lines.** Along each truss segment the engine sums what crosses it. Power cables (aluminium, DC, go and return) are sized at a current density J: `mass = 2 rho L P / (V J) x harness`, `loss = 2 resistivity L J / V` (1 kV, 2 A/mm²). Cooling lines carry single-phase ammonia: flow `Q / (cp dT)`, bore from 2 m/s, mass of fluid plus tube, pump power from the Darcy pressure drop.
+- **Truss.** Square truss of four longerons: `kg/m = 4 A rho x bracing`, `EI = E x 4 A (w/2)^2`; bending capacity `2 w x min(yield, Euler buckling over one bay)`.
+- **Centre of mass and inertia** from module bodies (offset on their side), wings (rods), truss and lines.
+- **First bending mode:** Rayleigh, each half cantilevered from the core, mode shape `1 - cos(pi x / 2a)`, modules as point masses. Wings keep the iROSA-calibrated 1/L² law.
+- **Attitude:** quarter-orbit momentum (x2) from drag and light pressure off the centre of mass, plus the gravity gradient at 1° when flown inertially; a truss pointing at Earth (dawn-dusk orbits) is held by the gradient instead. Core CMGs are auto-sized unless set.
+- **Docking / berthing:** the core first, then modules outward. Each arrives at 0.1 m/s (IDSS docking) or 1 cm/s (robotic berthing); the attenuators stop it over 15 cm. The force times its distance to the built centre of mass bends the truss; the angular momentum goes to the gyroscopes already there.
+- **Launch:** each module in one piece (mass, stowed length vs fairing), quasi-static 6 g axial (Falcon 9 guide).
+- Finding: interleaving power and radiators next to each compute module keeps lines to ~1 % of the mass; grouping modules by kind quadruples cable and line mass and loss, and halves the first mode. At equal compute, specialised modules come out about as heavy as self-contained cells (the frames and ports offset the shared parts).
+
 ## Known simplifications
 
 - Circular orbits, no J2 drift in the 3D view, cylindrical shadow.
