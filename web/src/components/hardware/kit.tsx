@@ -113,6 +113,10 @@ export class Kit {
 
 const KitContext = createContext<Kit | null>(null);
 export const KitProvider = KitContext.Provider;
+/** Inside a scope, every material answers to the scope (e.g. one station module) instead of its budget line. */
+const ScopeContext = createContext<string | null>(null);
+export const KitScope = ScopeContext.Provider;
+export const useScope = () => useContext(ScopeContext);
 
 export function useKit(highlight: string | null) {
   const kit = useMemo(() => new Kit(), []);
@@ -124,7 +128,8 @@ export function useKit(highlight: string | null) {
 /** Material of budget line `k` with look `id` (see LOOKS). */
 export function useMat(k: string, id: keyof typeof LOOKS, repeat?: [number, number]) {
   const kit = useContext(KitContext)!;
-  return kit.get(k, id, repeat ? { ...LOOKS[id], repeat } : LOOKS[id]);
+  const scope = useContext(ScopeContext);
+  return kit.get(scope ?? k, id, repeat ? { ...LOOKS[id], repeat } : LOOKS[id]);
 }
 
 /** Looks of real flight and datacenter hardware. */
