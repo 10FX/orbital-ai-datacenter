@@ -121,6 +121,10 @@ export default function Lab() {
           {saved ? tr("Saved", "Enregistré") : isSavedId(scenario.id) ? tr("Save", "Enregistrer") : tr("Save to my designs", "Ajouter à mes designs")}
         </button>
       </div>
+      <a className="btn btn-primary btn-sm bld-test" href={`/mission#s=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}>
+        {tr("Test in orbit", "Tester en orbite")}
+        <span className="arrow" aria-hidden>→</span>
+      </a>
     </div>
   );
 

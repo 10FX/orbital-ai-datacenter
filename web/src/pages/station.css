@@ -29,3 +29,4 @@
 .bld-name:hover, .bld-name:focus { background: rgba(255, 255, 255, 0.06); outline: none; }
 .bld-save { flex-shrink: 0; }
 .bld-saved { font-size: 12px; color: var(--ok); }
+.bld-test { align-self: stretch; justify-content: center; }

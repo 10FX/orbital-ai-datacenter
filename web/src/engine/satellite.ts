@@ -27,7 +27,7 @@ export interface SatelliteResult {
     heat_kw: number; flux_w_m2: number; radiator_area_m2: number; radiator_temp_k: number;
     junction_k: number; junction_max_k: number;
   };
-  battery: { energy_kwh: number; required_kwh: number };
+  battery: { energy_kwh: number; required_kwh: number; /** Capacity left at end of life, share of new. */ eol_share: number };
   propulsion: { drag_n: number; dv_per_year_m_s: number; dv_total_m_s: number; propellant_kg: number };
   adcs: { torque_mn_m: number; momentum_nms: number; units: number; units_required: number };
   sizing: { solar_kw: Sizing; radiator_m2: Sizing; battery_kwh: Sizing; adcs_units: Sizing };
@@ -99,7 +99,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   let gpu_kw = 0, host_kw = 0, compute_kw = 0, isl_kw = 0, housekeeping_kw = 0, load_kw = 0;
   let array_eol_kw = 0, array_bol_kw = 0, pmad_loss_kw = 0, supply_ratio = 1;
   let solar_area = 0, heat_kw = 0, flux_w_m2 = 0, radiator_area = 0, radiator_temp = d.radiator_temp_k;
-  let battery_kwh = 0, battery_required = 0, array_required_bol = 0, radiator_required = 0;
+  let battery_kwh = 0, battery_required = 0, battery_eol = 1, array_required_bol = 0, radiator_required = 0;
 
   for (let pass = 0; pass < 4; pass++) {
     // ---- Power -----------------------------------------------------------
@@ -116,7 +116,10 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     const sun_h = orbit.sun_min / 60;
     const eclipse_energy_kwh = load_kw * d.eclipse_load_fraction * eclipse_h;
     const reserve_kwh = housekeeping_kw * cat.power.safe_mode_reserve_h;
-    battery_required = (eclipse_energy_kwh + reserve_kwh) / bat.depth_of_discharge;
+    // Size the pack for its end-of-life capacity: one charge cycle per eclipse.
+    const cycles = orbit.eclipse_fraction > 0 ? (d.lifetime_years * 365.25 * 1440) / orbit.period_min : 0;
+    battery_eol = Math.max(0.5, 1 - ((bat.fade_per_1000_cycles ?? 0) * cycles) / 1000);
+    battery_required = (eclipse_energy_kwh + reserve_kwh) / bat.depth_of_discharge / battery_eol;
     battery_kwh = given(d.battery_kwh) ? d.battery_kwh : battery_required;
 
     // Solar array: supply the load in sunlight and recharge what the eclipse used.
@@ -283,7 +286,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     radiation: { ...radiation, solar_degradation_per_year: degradation },
     power: { gpu_kw, host_kw, compute_kw, isl_kw, housekeeping_kw, load_kw, array_eol_kw, array_bol_kw, pmad_loss_kw, supply_ratio },
     thermal: { heat_kw, flux_w_m2, radiator_area_m2: radiator_area, radiator_temp_k: radiator_temp, junction_k, junction_max_k: gpu.t_junction_max_k },
-    battery: { energy_kwh: battery_kwh, required_kwh: battery_required },
+    battery: { energy_kwh: battery_kwh, required_kwh: battery_required, eol_share: battery_eol },
     adcs: { torque_mn_m: torque * 1000, momentum_nms: momentum, units: adcsUnits, units_required: adcsRequired },
     sizing: {
       solar_kw: { required: array_required_bol, installed: array_bol_kw, auto: !given(d.solar_kw) },
