@@ -35,6 +35,12 @@ function lim(
 }
 
 /** Limits that only depend on one satellite / cell. */
+/** Compute-efficiency factor of DiLoCo with M replicas: 1 / (1 + k log2(M)^2). */
+export function dilocoReplicaFactor(replicas: number, cat: Catalog): number {
+  const k = cat.networking.diloco_replica_penalty ?? 0;
+  return 1 / (1 + k * Math.log2(Math.max(1, replicas)) ** 2);
+}
+
 export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog): Limit[] {
   const L = cat.limits;
   const launcher = find(cat.launchers, sc.satellite.launcher);
@@ -104,7 +110,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
       feasible = fits;
     } else if (fits && sc.strategy === "diloco") {
       required = net.diloco_gbps_per_node;
-      effFactor = net.diloco_efficiency;
+      effFactor = net.diloco_efficiency * dilocoReplicaFactor(nodes, cat);
       note = "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node).";
     } else {
       required = net.sync_gbps_per_gpu * node.gpus;
@@ -159,6 +165,11 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   if (nodes > 1) {
     limits.push(lim("isl_range", "Laser link range to neighbour", "network", fleet.neighbour_km, isl.range_km, "km", false,
       `Nearest node is ${fleet.neighbour_km.toFixed(fleet.neighbour_km < 10 ? 2 : 0)} km away; ${isl.name} reaches ~${isl.range_km} km.`));
+    const spans = cat.limits.min_cluster_spacing_spans;
+    if (sc.fleet.layout === "cluster" && spans) {
+      limits.push(lim("cluster_spacing", "Formation spacing vs. node size", "orbit", (spans * span) / 1000, sc.fleet.cluster_spacing_km, "km", true,
+        `Nodes flying in formation must stay ~${spans} spans apart (span ${span.toFixed(0)} m).`));
+    }
   }
   if (!fits && (nodes === 1 || wl.kind === "inference")) {
     limits.push(lim("model_fit", `Model fits in one node (${wl.name})`, "workload", minGpus, node.gpus, "GPUs", false,

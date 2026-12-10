@@ -6,8 +6,9 @@ import ConfigPanel from "./components/ConfigPanel";
 import ResultsPanel from "./components/ResultsPanel";
 import GlobeView from "./components/GlobeView";
 import SatelliteView from "./components/SatelliteView";
+import ParetoView from "./components/ParetoView";
 
-type View = "globe" | "satellite";
+type View = "globe" | "satellite" | "pareto";
 
 function hasWebGL(): boolean {
   try {
@@ -34,7 +35,10 @@ export default function App() {
   const [scenario, setScenario] = useState<Scenario>(
     () => fromHash() ?? structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0]),
   );
-  const [view, setView] = useState<View>(params.get("view") === "globe" ? "globe" : "satellite");
+  const [view, setView] = useState<View>(() => {
+    const v = params.get("view");
+    return v === "globe" || v === "pareto" ? v : "satellite";
+  });
   const [webgl] = useState(hasWebGL);
   const [highlight, setHighlight] = useState<string | null>(null);
 
@@ -64,6 +68,9 @@ export default function App() {
           <button className={view === "globe" ? "on" : ""} onClick={() => setView("globe")}>
             Constellation on globe
           </button>
+          <button className={view === "pareto" ? "on" : ""} onClick={() => setView("pareto")}>
+            Optimiser
+          </button>
         </div>
         <div className="spacer" />
         <span className="muted scenario-name">
@@ -78,8 +85,15 @@ export default function App() {
         <ConfigPanel scenario={scenario} onChange={setScenario} />
       </aside>
 
-      <main className="stage">
-        {!webgl ? (
+      <main className={`stage ${view === "pareto" ? "scroll" : ""}`}>
+        {view === "pareto" ? (
+          <ParetoView
+            onLoad={(sc) => {
+              setScenario(sc);
+              setView("satellite");
+            }}
+          />
+        ) : !webgl ? (
           <div className="nogl">
             <div>
               <b>3D view unavailable</b>

@@ -24,6 +24,7 @@
       "fleet.launches": 1,
       "fleet.power_mw": 0.099,
       "workload.efficiency": 0.3,
+      "workload.train_days": null,
       "workload.min_gpus_per_replica": 18,
       "cost_usd.total": 21669461.268714566,
       "limits_order": [
@@ -62,6 +63,7 @@
       "fleet.launches": 1,
       "fleet.power_mw": 0.1494,
       "workload.efficiency": 0.3,
+      "workload.train_days": null,
       "workload.min_gpus_per_replica": 18,
       "cost_usd.total": 21876188.256371815,
       "limits_order": [
@@ -100,6 +102,7 @@
       "fleet.launches": 1,
       "fleet.power_mw": 2.34,
       "workload.efficiency": 0.3,
+      "workload.train_days": null,
       "workload.min_gpus_per_replica": 18,
       "cost_usd.total": 334144446.4513085,
       "limits_order": [
@@ -138,6 +141,7 @@
       "fleet.launches": 13,
       "fleet.power_mw": 29.88,
       "workload.efficiency": 0.00316462849521915,
+      "workload.train_days": 7951.426184508891,
       "workload.min_gpus_per_replica": 556,
       "cost_usd.total": 4327177616.501791,
       "limits_order": [
@@ -178,12 +182,14 @@
       "fleet.launches": 6,
       "fleet.power_mw": 1.7496,
       "workload.efficiency": 0.35,
+      "workload.train_days": 1227.8393416423676,
       "workload.min_gpus_per_replica": 556,
       "cost_usd.total": 463176128.05329925,
       "limits_order": [
         "isl_bandwidth",
         "junction_temp",
         "isl_range",
+        "cluster_spacing",
         "solar_wing_stiffness",
         "launch_mass",
         "propellant",
@@ -218,6 +224,7 @@
       "fleet.launches": 47,
       "fleet.power_mw": 99.0,
       "workload.efficiency": 0.35,
+      "workload.train_days": 21.699269819570578,
       "workload.min_gpus_per_replica": 556,
       "cost_usd.total": 15790814990.785978,
       "limits_order": [
@@ -258,7 +265,8 @@
       "fleet.gpus": 19800,
       "fleet.launches": 18,
       "fleet.power_mw": 35.64,
-      "workload.efficiency": 0.33249999999999996,
+      "workload.efficiency": 0.309733837419384,
+      "workload.train_days": 68.11174555661326,
       "workload.min_gpus_per_replica": 556,
       "cost_usd.total": 5706036511.296179,
       "limits_order": [
@@ -276,7 +284,8 @@
         "propellant",
         "launch_mass",
         "isl_range",
-        "launch_volume"
+        "launch_volume",
+        "cluster_spacing"
       ]
     }
   }

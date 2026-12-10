@@ -70,14 +70,14 @@ export interface Catalog {
   structure: { factor_on_rest: number; l_per_kw_compute: number; stowed_fill_factor: number } & Sourced;
   networking: {
     sync_gbps_per_gpu: number; diloco_gbps_per_node: number;
-    inference_gbps_per_gpu: number; diloco_efficiency: number;
+    inference_gbps_per_gpu: number; diloco_efficiency: number; diloco_replica_penalty?: number;
   } & Sourced;
   economics: {
     bus_usd_per_kg: number; opex_fraction_per_year: number; availability: number;
     ground_usd_per_mw_20y: number; space_bcg_usd_per_mw_20y: number;
   } & Sourced;
   limits: {
-    min_first_mode_hz: number; max_deployed_area_heritage_m2: number;
+    min_first_mode_hz: number; max_deployed_area_heritage_m2: number; min_cluster_spacing_spans?: number;
     max_propellant_fraction: number; max_expected_debris_hits_lifetime: number;
     station: {
       iss_mass_t: number; max_rigid_span_m: number;

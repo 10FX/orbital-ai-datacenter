@@ -17,6 +17,7 @@
     "spacex_f9": { "title": "SpaceX Falcon 9 user guide / capabilities", "url": "https://www.spacex.com/vehicles/falcon-9/" },
     "spacex_starship": { "title": "SpaceX Starship (V3) capabilities", "url": "https://www.spacex.com/vehicles/starship/" },
     "diloco": { "title": "DiLoCo: distributed low-communication training (arXiv 2311.08105)", "url": "https://arxiv.org/abs/2311.08105" },
+    "diloco_scaling": { "title": "Charles et al., Scaling laws for DiLoCo (arXiv 2503.09799)", "url": "https://arxiv.org/abs/2503.09799" },
     "estimate": { "title": "Engineering estimate made for this project (see docs/MODEL.md)", "url": null }
   },
 
@@ -233,9 +234,10 @@
 
   "networking": {
     "sync_gbps_per_gpu": 533, "diloco_gbps_per_node": 300, "inference_gbps_per_gpu": 0.5, "diloco_efficiency": 0.95,
-    "approx": ["sync_gbps_per_gpu", "diloco_gbps_per_node", "inference_gbps_per_gpu", "diloco_efficiency"],
-    "sources": ["diloco", "estimate"],
-    "notes": "Synchronous training across satellites needs ~40 Tbit/s per 75-GPU satellite; DiLoCo needs 0.1-0.5 Tbit/s per node."
+    "diloco_replica_penalty": 0.011,
+    "approx": ["sync_gbps_per_gpu", "diloco_gbps_per_node", "inference_gbps_per_gpu", "diloco_efficiency", "diloco_replica_penalty"],
+    "sources": ["diloco", "diloco_scaling", "estimate"],
+    "notes": "Synchronous training across satellites needs ~40 Tbit/s per 75-GPU satellite; DiLoCo needs 0.1-0.5 Tbit/s per node. DiLoCo quality drops as replicas are added (Charles et al. 2025: +0.3 % loss at 4 replicas for 10B, +1.1 % at 8 for 2.4B, smaller for bigger models); modelled as a compute-efficiency factor 1 / (1 + penalty x log2(M)^2): ~0.91 at 8 replicas, ~0.71 at 64."
   },
 
   "economics": {
@@ -251,6 +253,7 @@
     "max_deployed_area_heritage_m2": 3000,
     "max_propellant_fraction": 0.2,
     "max_expected_debris_hits_lifetime": 1,
+    "min_cluster_spacing_spans": 3,
     "station": {
       "iss_mass_t": 420,
       "max_rigid_span_m": 800,
@@ -258,8 +261,8 @@
       "structure_overhead": 0.12,
       "approx": ["max_rigid_span_m", "max_debris_hits_per_year", "structure_overhead"]
     },
-    "approx": ["min_first_mode_hz", "max_deployed_area_heritage_m2", "max_propellant_fraction"],
+    "approx": ["min_first_mode_hz", "max_deployed_area_heritage_m2", "max_propellant_fraction", "min_cluster_spacing_spans"],
     "sources": ["estimate"],
-    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz."
+    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart)."
   }
 }
