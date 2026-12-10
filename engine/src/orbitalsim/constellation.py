@@ -82,7 +82,7 @@ def design_space(tech: str = "current") -> list[Var]:
         Var("isl_count", "int", lo=1, hi=16),
         Var("launcher", "choice", t["launchers"]),
         Var("altitude_km", "real", lo=400, hi=1500),  # radiation tables cover 400-2000 km: drag closes the bottom, the inner belt the top
-        Var("shielding_kg_per_gpu", "real", lo=0, hi=20),  # aluminium around the racks: ~7 mm per kg
+        Var("shielding_kg_per_gpu", "real", lo=0, hi=12),  # aluminium around the racks: ~7 mm per kg; tables stop at 100 mm
         Var("orbit", "choice", ("sso_dawn_dusk", "inclined")),
         Var("nodes", "int", lo=1, hi=1000, log=True),
         Var("layout", "choice", ("walker", "cluster")),

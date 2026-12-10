@@ -63,3 +63,10 @@ def test_reference_satellite_survives_its_dose_but_not_at_1400_km():
 def test_solar_cells_wear_faster_in_the_belts():
     assert abs(solar_degradation(0.025, 600, 98, CAT) - 0.025) < 1e-9
     assert solar_degradation(0.025, 1400, 98, CAT) > 0.05
+
+
+def test_tables_cover_the_optimiser_shielding_range():
+    # 12 kg per GPU (the optimiser's maximum) on a full Rubin rack stays inside the tables.
+    sh = shield_thickness_mm({"gpu_count": 72, "shielding_kg_per_gpu": 12.0}, RUBIN, CAT)
+    assert sh["total_mm"] <= CAT["radiation"]["environment"]["thickness_mm_al"][-1]
+    assert dose_rate(800, 98, 90, CAT)["total"] < dose_rate(800, 98, 50, CAT)["total"]

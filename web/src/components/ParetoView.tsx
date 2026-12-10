@@ -206,7 +206,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             <ul>
               <li>
                 Every winning design is a handful of <b>assembled stations close to the ISS mass limit</b> (5–8 MW each), each holding a full copy
-                of the model and synced with DiLoCo. The deadline only sets how many: about 3 for six months, 6 for two months, 12 for one month.
+                of the model and synced with DiLoCo. The deadline only sets how many: about 3 for six months, 6 for two months, 15 for one month.
               </li>
               <li>
                 <b>No satellite design makes the front.</b> The 10T model needs ~556 GPUs (~1 MW) per copy; a satellite that big needs more wing
@@ -225,7 +225,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             <ul>
               <li>
                 If stations may grow past the ISS, <b>one single station wins</b> up to ~40 MW: one copy of the model means no DiLoCo loss. Above
-                that, radiation restarts in one huge synchronous group cost more than DiLoCo: a one-month run uses 4 stations of 22 MW.
+                that, radiation restarts in one huge synchronous group cost more than DiLoCo: a one-month run uses 5 stations of 18 MW.
               </li>
               <li>
                 A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an

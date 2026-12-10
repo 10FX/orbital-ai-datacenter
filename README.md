@@ -88,12 +88,12 @@ Growing Reference satellite, 100 kW until each limit binds:
 
 ```
 $ uv run orbitalsim optimise
-[heritage] 360,000 evaluations, 257 designs kept
-  Train in ≤ 30 days        Assembled stations + DiLoCo   12 × 7.9 MW    30.0 days    15.9 B USD  margin 0.93 (station_mass)
-  Train in ≤ 60 days        Assembled stations + DiLoCo    6 × 7.5 MW    60.0 days     7.5 B USD  margin 0.88 (station_mass)
-  Train in ≤ 100 days       Assembled stations + DiLoCo    4 × 6.5 MW   100.0 days     4.3 B USD  margin 0.94 (isl_bandwidth)
-[beyond_heritage] 360,000 evaluations, 276 designs kept
-  Train in ≤ 60 days        Single assembled station       1 × 42.8 MW    60.0 days     7.6 B USD  margin 5.49 (station_mass)
+[heritage] 360,000 evaluations, 228 designs kept
+  Train in ≤ 30 days        Assembled stations + DiLoCo   15 × 6.4 MW    30.0 days    16.1 B USD  margin 0.76 (station_mass)
+  Train in ≤ 60 days        Assembled stations + DiLoCo    6 × 7.4 MW    60.0 days     7.4 B USD  margin 0.88 (isl_bandwidth)
+  Train in ≤ 100 days       Assembled stations + DiLoCo    5 × 5.3 MW   100.0 days     4.3 B USD  margin 0.65 (isl_bandwidth)
+[beyond_heritage] 360,000 evaluations, 283 designs kept
+  Train in ≤ 60 days        Single assembled station       1 × 40.7 MW    60.0 days     7.5 B USD  margin 5.45 (station_mass)
 ```
 
 ### What the optimiser says
@@ -102,8 +102,8 @@ $ uv run orbitalsim optimise
 
 - **Small-satellite constellations never make the front** for training: the 10T model does not fit in one satellite, and synchronous training across satellites needs ~100× the laser bandwidth available.
 - **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (5–8 MW each), as many as the deadline needs. This is the hybrid architecture of the research, found from scratch.
-- **Beyond heritage**, one single station wins up to ~40 MW: one replica means no DiLoCo loss. Above that, radiation restarts make several stations cheaper (4 × 22 MW for a one-month run).
-- **Radiation pulls everything down to 400–450 km.** Trapped protons crash a GPU or its host every few days; each crash rolls the whole synchronous group back to its last checkpoint. At 800 km a 6 MW station loses half its time this way, at 420 km under 10 %. The optimiser also adds 2–7 kg of aluminium per GPU (15–50 mm) and runs the radiators at 363 K, the hottest the GPU junction allows.
+- **Beyond heritage**, one single station wins up to ~40 MW: one replica means no DiLoCo loss. Above that, radiation restarts make several stations cheaper (5 × 18 MW for a one-month run).
+- **Radiation pulls everything down to 400–450 km.** Trapped protons crash a GPU or its host every few days; each crash rolls the whole synchronous group back to its last checkpoint. At 800 km a 6 MW station loses half its time this way, at 420 km under 10 %. The optimiser also adds 1.5–10 kg of aluminium per GPU (13–70 mm) and runs the radiators at 363 K, the hottest the GPU junction allows.
 - Cost per MW barely moves across the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter; radiation adds ~6–15 %): **architecture decides feasibility and training time, not unit cost**.
 - The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations go back to 500 km with thin shields, and one station wins up to ~80 MW beyond heritage.
 
@@ -150,6 +150,6 @@ Ce simulateur permet de composer un satellite à partir de blocs (GPU, panneaux 
 
 Principaux résultats du modèle : ~40 kg/kW ; un satellite seul bute d'abord sur la rigidité des ailes solaires vers 200 kW, pas sur le lanceur ; une station assemblée sort de l'expérience ISS vers 9 MW et devient trop souple vers 100 MW ; une constellation de petits satellites ne peut pas entraîner un modèle de 10T paramètres faute de débit laser ; l'architecture hybride (quelques nœuds de 4 à 8 MW + DiLoCo) entraîne un MoE de 10T en deux à trois mois. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) sont modélisées : dose cumulée selon l'altitude, l'inclinaison et le blindage, erreurs et plantages des GPU, usure des panneaux, temps perdu en redémarrages.
 
-L'onglet « Optimiser » montre le front de Pareto calculé par un algorithme génétique multi-objectif (NSGA-II, pymoo) sur 19 variables de conception : coût, temps d'entraînement et marge aux limites physiques. Sans dépasser l'héritage ISS, la meilleure solution est toujours quelques stations assemblées de 5 à 8 MW synchronisées par DiLoCo (par exemple 6 × 7,5 MW : 60 jours et ~7,5 milliards de dollars), vers 400-450 km d'altitude : plus haut, les protons piégés font planter les GPU trop souvent. Si l'on accepte d'aller au-delà de l'ISS, une seule grande station l'emporte jusqu'à ~40 MW. Chaque point du front s'ouvre dans le simulateur 3D.
+L'onglet « Optimiser » montre le front de Pareto calculé par un algorithme génétique multi-objectif (NSGA-II, pymoo) sur 19 variables de conception : coût, temps d'entraînement et marge aux limites physiques. Sans dépasser l'héritage ISS, la meilleure solution est toujours quelques stations assemblées de 5 à 8 MW synchronisées par DiLoCo (par exemple 6 × 7,4 MW : 60 jours et ~7,4 milliards de dollars), vers 400-450 km d'altitude : plus haut, les protons piégés font planter les GPU trop souvent. Si l'on accepte d'aller au-delà de l'ISS, une seule grande station l'emporte jusqu'à ~40 MW. Chaque point du front s'ouvre dans le simulateur 3D.
 
 Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`.
