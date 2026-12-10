@@ -124,3 +124,16 @@ def test_zero_hand_set_solar_or_radiator_is_a_limit_not_auto():
     sc["satellite"] = d
     lim = {x["id"]: x["ratio"] for x in evaluate_scenario(sc, CAT)["limits"]}
     assert lim["junction_temp"] > 1 and lim["power_supply"] > 1
+
+
+def test_body_mounted_radiators_only_fit_small_satellites():
+    """One-sided panels on the bus walls: enough for a ~1 kW demonstrator, not for a 100 kW satellite."""
+    import copy
+
+    sc = copy.deepcopy(ref())
+    sc["satellite"].update(radiator="single_sided", gpu_count=72)
+    lim = next(x for x in evaluate_scenario(sc, CAT)["limits"] if x["id"] == "body_radiator_area")
+    assert lim["ratio"] > 1
+    sc["satellite"].update(gpu_count=1, gpu="h100")
+    small = next(x for x in evaluate_scenario(sc, CAT)["limits"] if x["id"] == "body_radiator_area")
+    assert small["ratio"] < lim["ratio"]

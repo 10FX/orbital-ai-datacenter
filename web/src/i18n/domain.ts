@@ -126,6 +126,7 @@ const LIMIT_FR: Record<string, string> = {
   solar_wing_stiffness: "Rigidité des ailes solaires",
   radiator_stiffness: "Rigidité des ailes de radiateurs",
   deployed_area: "Surface déployée vs. existant",
+  body_radiator_area: "Surface des radiateurs fixés sur la caisse",
   junction_temp: "Température de jonction des GPU",
   propellant: "Fraction d'ergol",
   debris_sat: "Impacts de débris (1–10 cm) sur la durée de vie",
@@ -192,6 +193,8 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
       return "Énergie pour traverser la pire éclipse à la charge choisie, plus une réserve de mode survie, à la profondeur de décharge autorisée.";
     case "adcs_momentum":
       return `La traînée, la pression de la lumière et le gradient de gravité tordent le satellite d'environ ${fmt(s.adcs.torque_mn_m, 1)} mN·m ; les roues doivent l'absorber pendant un quart d'orbite (une unité en secours).`;
+    case "body_radiator_area":
+      return "Des panneaux simple face collés sur les parois de la plateforme ne peuvent pas être plus grands que ces parois : environ 4 × V^(2/3) pour une caisse de volume V. Au-delà, il faut des radiateurs déployables.";
     case "junction_temp":
       return "Température des radiateurs + écart de la plaque froide et de la boucle. Des radiateurs plus chauds sont plus petits (T⁴), mais les puces cuisent.";
     case "propellant":
@@ -251,6 +254,7 @@ const PARETO_LIMIT: Record<string, [string, string]> = {
   solar_wing_stiffness: ["solar wing stiffness", "rigidité des ailes solaires"],
   radiator_stiffness: ["radiator stiffness", "rigidité des radiateurs"],
   deployed_area: ["deployed area vs. ISS arrays", "surface déployée vs. panneaux de l'ISS"],
+  body_radiator_area: ["body-mounted radiator area", "surface des radiateurs sur la caisse"],
   debris_sat: ["debris hits per cell", "impacts de débris par cellule"],
   isl_bandwidth: ["laser link bandwidth", "débit des liaisons laser"],
   launch_mass: ["launcher mass", "masse au lancement"],

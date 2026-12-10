@@ -20,7 +20,7 @@ const NOTES_FR: Record<string, string> = {
   honeycomb_2s: "~1 000 W/m² nets à 350 K, ~1 m² par kW, à 5 kg/m² : la masse que supposent les études récentes. Rien d'aussi léger n'a volé à cette taille : les panneaux de l'ISS pèsent 14 kg/m². Cohérent avec les 110 m² annoncés pour l'AI1 de SpaceX.",
   iss_heritage: "Six radiateurs de l'ISS : 23,3 m x 3,4 m, 1 123 kg chacun (14,2 kg/m² avec le mécanisme de déploiement), 70 kW au total vers 280 K. Vers 350 K, il faut un fluide et des conduites qui tiennent une pression plus haute que la boucle d'ammoniac de l'ISS.",
   lightweight_2s: "Objectifs de 2 à 5 kg/m² ; moins mûr.",
-  single_sided: "Jusqu'à ~12,5 kg/kW : une seule face rayonne.",
+  single_sided: "Jusqu'à ~12,5 kg/kW : une seule face. Fixés sur les parois de la plateforme, leur surface est plafonnée par sa taille : 4 x V^(2/3), les quatre parois latérales d'un cube de la taille de la plateforme (la face au soleil et le côté des ailes exclus). Assez pour un démonstrateur de ~1 kW, pas pour un satellite de 100 kW.",
   li_ion_space: "Profondeur de décharge limitée à ~20-30 % en orbite basse pour tenir ~30 000 cycles (5 ans).",
   pmad_hv: "Régulateurs des panneaux, bus haute tension, convertisseurs vers les 48-800 V des baies, câblage. ~2 kg/kW pour un bus haute tension de classe MW (Turyshev) ; ~5 kg/kW sur les petits satellites.",
   scot80: "~1,2 kg, ~7 W et ~4 L par Gbit/s.",

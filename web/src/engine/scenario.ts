@@ -72,6 +72,15 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
   if (!z.adcs_units.auto) checked.push(
     lim("adcs_momentum", "Attitude control momentum", "structure", sat.adcs.momentum_nms, sat.adcs.units > 1 ? (sat.adcs.units - 1) * find(cat.adcs, sat.parts.adcs).momentum_nms : 0, "N·m·s", true,
       `Drag, light pressure and gravity gradient twist the satellite by ~${sat.adcs.torque_mn_m.toFixed(1)} mN·m; the wheels must soak it up for a quarter orbit (one unit kept spare).`, true));
+  // Body-mounted radiators sit on the bus walls: their area cannot exceed what the bus offers.
+  const rad = find(cat.radiators, sc.satellite.radiator);
+  if (rad.body_area_factor) {
+    const v = sat.volume_l;
+    const busM3 = Math.max(0, v.raw - v.solar - v.radiators) / cat.structure.stowed_fill_factor / 1000;
+    const wall = rad.body_area_factor * busM3 ** (2 / 3);
+    checked.push(lim("body_radiator_area", "Body-mounted radiator area", "thermal", sat.area_m2.radiators, wall, "m²", true,
+      `One-sided panels on the bus walls: ${busM3.toFixed(1)} m³ of hardware offers ~${wall.toFixed(0)} m² of side walls. Beyond that, the radiators must be deployed.`));
+  }
   return [...checked,
     lim("launch_mass", `Launcher mass (${launcher.name})`, "launch", sat.mass_kg.total / 1000, launcher.payload_t, "t", true,
       "Satellite mass against what the launcher puts in low orbit. At ~40 kg/kW this is usually the first wall.", false),

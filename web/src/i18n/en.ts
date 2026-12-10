@@ -267,13 +267,13 @@ const en = {
     yAxis: "Total cost over 5 years (log)",
     frontTitle: "What the front says",
     heritageNotes: [
-      "Every winning design is a set of **assembled stations of 5–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline only sets how many: about 5 for six months, 12 for 100 days, 22 for two months. With solar wings sized like the ISS iROSA, the ISS array-area limit binds before the ISS mass for the fastest runs.",
+      "Every winning design is a set of **assembled stations of ~7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline only sets how many: about 5 for six months, 10 for 100 days, 16 for two months. The ISS mass and the ISS array area bind together, and the radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
       "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~70× the laser bandwidth available.",
-      "**Radiation pulls every design down to ~480–525 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW station, under 10 % at 420 km).",
+      "**Radiation pulls every design down to ~470–530 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW station, under 10 % at 420 km).",
       "Cost per MW hardly changes along the front (~$0.8 B per MW over 20 years, ~3× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.",
     ],
     beyondNotes: [
-      "If stations may grow past the ISS, one single station reaches ~70 MW (a run in ~90 days), but for each deadline **three big stations come out cheaper**: 3 × 35 MW for two months, 3 × 11 MW for six. Radiation restarts in one huge synchronous group cost more than the DiLoCo loss.",
+      "If stations may grow past the ISS, one single station reaches ~72 MW (a run in ~85 days), but for faster runs **a few big stations come out cheaper**: 5 × 21 MW for two months, 3 × 20 MW for 100 days; for six months one 32 MW station is enough. Radiation restarts in one huge synchronous group cost more than the DiLoCo loss.",
       "A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an uncorrectable HBM error crashes the job is the other deciding assumption: if not, single stations can grow much larger.",
     ],
     edges: "Model edges: radiation uses static AP8/AE8 belts and error rates measured on a Google TPU, without cosmic rays or solar flares; radiators stop at 363 K where the GPU junction reaches 105 °C; in-orbit assembly has no cost beyond 12 % of extra structure.",
