@@ -107,10 +107,14 @@ export function combine(groups: OrbitGroup[], cs: Contact[]): Combined {
   const clusters = [...byRoot.values()];
 
   const flops = (i: number) => results[i].workload.flops;
+  // A group trains on its own only if it has a training time and its nodes can reach each
+  // other by laser (an out-of-range group cannot run its internal sync or DiLoCo).
+  const canTrain = (i: number) =>
+    !!results[i].workload.train_days && !results[i].limits.some((l) => l.id === "isl_range" && l.ratio > 1);
   const days = clusters.map((cl) => {
     // Each group keeps its own internal training; linked groups add their rates as DiLoCo
     // replicas, paying the extra replica penalty for the larger total.
-    const able = cl.filter((i) => results[i].workload.train_days);
+    const able = cl.filter(canTrain);
     if (!able.length) return null;
     const replicas = (i: number) => (results[i].workload.fits_in_node ? results[i].fleet.nodes : 1);
     const M = able.reduce((s, i) => s + replicas(i), 0);
@@ -122,7 +126,7 @@ export function combine(groups: OrbitGroup[], cs: Contact[]): Combined {
   });
   let best: Combined["best"] = null;
   days.forEach((d, k) => {
-    if (d !== null && (!best || d < best.days)) best = { cluster: clusters[k].filter((i) => results[i].workload.train_days), days: d };
+    if (d !== null && (!best || d < best.days)) best = { cluster: clusters[k].filter(canTrain), days: d };
   });
   const totals = results.reduce(
     (t, r) => ({

@@ -32,6 +32,11 @@ BREAKDOWN_KEYS = (
 )
 
 
+# Floors that keep a zero hand-set solar array or radiator from dividing by zero.
+MIN_AREA_M2 = 0.01
+MIN_LENGTH_M = 0.01
+
+
 def _given(x: Any) -> bool:
     return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0
 
@@ -72,7 +77,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     degradation = solar_degradation(solar["degradation_per_year"], d["altitude_km"], orbit["inclination_deg"], cat)
 
     solar_kw_set = _given(d.get("solar_kw"))
-    radiator_set = _given(d.get("radiator_m2")) and d["radiator_m2"] > 0
+    radiator_set = _given(d.get("radiator_m2"))
     battery_set = _given(d.get("battery_kwh"))
     adcs_set = _given(d.get("adcs_count"))
 
@@ -116,10 +121,12 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         radiator_required = heat_kw * 1000 / flux_w_m2
         if radiator_set:
             # Fixed area: the radiator runs as hot as it must to reject the heat.
-            radiator_area = d["radiator_m2"]
-            per_face = heat_kw * 1000 / (radiator_area * rad["faces"]) + rad["absorbed_w_m2_per_face"]
+            radiator_area = max(0.0, d["radiator_m2"])
+            # A zero area is a hand-set (undersized) radiator, not "auto": floor it to keep
+            # the temperature finite so the junction-temperature limit reports it.
+            per_face = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + rad["absorbed_w_m2_per_face"]
             radiator_temp = (per_face / (rad["emissivity"] * ph["stefan_boltzmann"])) ** 0.25
-            flux_w_m2 = heat_kw * 1000 / radiator_area
+            flux_w_m2 = heat_kw * 1000 / max(radiator_area, MIN_AREA_M2)
         else:
             radiator_area = radiator_required
             radiator_temp = d["radiator_temp_k"]
@@ -163,11 +170,11 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     # ---- Geometry & stiffness (first mode ~ 1/L^2) ------------------------
     wings = max(1, d["solar_wings"])
     wing_length = math.sqrt(solar_area / wings * solar["aspect_ratio"])
-    wing_mode = solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / wing_length) ** 2
+    wing_mode = solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / max(wing_length, MIN_LENGTH_M)) ** 2
     rad_panels = wings
     rad_length = math.sqrt(radiator_area / rad_panels * rad["aspect_ratio"])
     rad_width = rad_length / rad["aspect_ratio"]
-    rad_mode = solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / rad_length) ** 2
+    rad_mode = solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / max(rad_length, MIN_LENGTH_M)) ** 2
 
     # ---- Masses (kg) ----------------------------------------------------
     m = {

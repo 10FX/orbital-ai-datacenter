@@ -109,3 +109,18 @@ def test_explore_returns_a_pareto_front():
     front = pareto(rows)
     assert len(rows) == 6 and front
     assert all(r["feasible"] for r in front)
+
+
+def test_zero_hand_set_solar_or_radiator_is_a_limit_not_auto():
+    d = copy.deepcopy(ref()["satellite"])
+    d["solar_kw"] = 0
+    d["radiator_m2"] = 0
+    s = evaluate_satellite(d, CAT)
+    assert not s["sizing"]["solar_kw"]["auto"]
+    assert not s["sizing"]["radiator_m2"]["auto"]
+    assert s["sizing"]["radiator_m2"]["installed"] == 0
+    assert math.isfinite(s["thermal"]["junction_k"])
+    sc = ref()
+    sc["satellite"] = d
+    lim = {x["id"]: x["ratio"] for x in evaluate_scenario(sc, CAT)["limits"]}
+    assert lim["junction_temp"] > 1 and lim["power_supply"] > 1
