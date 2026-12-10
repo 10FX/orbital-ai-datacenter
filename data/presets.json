@@ -1,0 +1,299 @@
+{
+  "$comment": "Ready-made scenarios shown in the web app and used as regression cases by both engines.",
+  "presets": [
+    {
+      "id": "ref_100kw",
+      "name": "Reference satellite, 100 kW",
+      "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 55,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 2,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "scot80",
+        "isl_count": 4,
+        "thruster": "hall_bht6000",
+        "thruster_count": 2,
+        "extra_dv_m_s": 150,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 600,
+        "inclination_deg": 97.8,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "falcon9"
+      },
+      "node": {
+        "type": "satellite",
+        "cells": 1
+      },
+      "fleet": {
+        "layout": "walker",
+        "planes": 1,
+        "per_plane": 1,
+        "phasing": 0,
+        "cluster_spacing_km": 1
+      },
+      "workload": "inference_10t_moe",
+      "strategy": "diloco",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    },
+    {
+      "id": "ai1_150kw",
+      "name": "AI1-class satellite, 150 kW",
+      "description": "Close to SpaceX AI1 (~110 m2 of radiators, ~75 GPUs), launched on Starship.",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 83,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 2,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "lct_100g",
+        "isl_count": 4,
+        "thruster": "hall_bht6000",
+        "thruster_count": 2,
+        "extra_dv_m_s": 150,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 600,
+        "inclination_deg": 97.8,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "starship_v3"
+      },
+      "node": {
+        "type": "satellite",
+        "cells": 1
+      },
+      "fleet": {
+        "layout": "walker",
+        "planes": 1,
+        "per_plane": 1,
+        "phasing": 0,
+        "cluster_spacing_km": 1
+      },
+      "workload": "inference_10t_moe",
+      "strategy": "diloco",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    },
+    {
+      "id": "biggest_starship",
+      "name": "Biggest single satellite on one Starship",
+      "description": "Fills one 100 t Starship with ~2.3 MW of compute. Mass fits, but it needs ~14,000 m2 of wings: 4-5x the ISS, and wings too floppy even split in 12. Deployable structures, not the launcher, are the real wall.",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 1300,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 12,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "lct_100g",
+        "isl_count": 8,
+        "thruster": "hall_bht6000",
+        "thruster_count": 4,
+        "extra_dv_m_s": 150,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 600,
+        "inclination_deg": 97.8,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "starship_v3"
+      },
+      "node": {
+        "type": "satellite",
+        "cells": 1
+      },
+      "fleet": {
+        "layout": "walker",
+        "planes": 1,
+        "per_plane": 1,
+        "phasing": 0,
+        "cluster_spacing_km": 1
+      },
+      "workload": "inference_10t_moe",
+      "strategy": "diloco",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    },
+    {
+      "id": "constellation_sync",
+      "name": "Constellation of 200 small satellites, synchronous training",
+      "description": "Option B of the research: 200 x 150 kW. The 10T model does not fit in one satellite, so training needs ~40 Tbit/s per satellite: the laser links are the wall.",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 83,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 2,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "lct_100g",
+        "isl_count": 4,
+        "thruster": "hall_bht6000",
+        "thruster_count": 2,
+        "extra_dv_m_s": 150,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 650,
+        "inclination_deg": 98.0,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "starship_v3"
+      },
+      "node": {
+        "type": "satellite",
+        "cells": 1
+      },
+      "fleet": {
+        "layout": "walker",
+        "planes": 10,
+        "per_plane": 20,
+        "phasing": 1,
+        "cluster_spacing_km": 1
+      },
+      "workload": "frontier_10t_moe",
+      "strategy": "sync",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    },
+    {
+      "id": "suncatcher_cluster",
+      "name": "Tight formation cluster (Suncatcher-like)",
+      "description": "81 satellites a few hundred metres apart linked by 1.6 Tbit/s short-range optics. Synchronous training becomes possible, at the price of formation flying.",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 12,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 2,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "dwdm_short",
+        "isl_count": 4,
+        "thruster": "hall_bht6000",
+        "thruster_count": 2,
+        "extra_dv_m_s": 200,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 650,
+        "inclination_deg": 98.0,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "falcon9"
+      },
+      "node": {
+        "type": "satellite",
+        "cells": 1
+      },
+      "fleet": {
+        "layout": "cluster",
+        "planes": 1,
+        "per_plane": 81,
+        "phasing": 0,
+        "cluster_spacing_km": 0.4
+      },
+      "workload": "frontier_10t_moe",
+      "strategy": "sync",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    },
+    {
+      "id": "station_100mw",
+      "name": "Assembled station, 100 MW",
+      "description": "1,000 autonomous 100 kW cells docked into a flat sheet ~800 m wide. Rigidity, debris and assembly experience all bind around here.",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 55,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 2,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "scot80",
+        "isl_count": 1,
+        "thruster": "hall_bht6000",
+        "thruster_count": 2,
+        "extra_dv_m_s": 150,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 700,
+        "inclination_deg": 98.2,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "starship_v3"
+      },
+      "node": {
+        "type": "station",
+        "cells": 1000
+      },
+      "fleet": {
+        "layout": "walker",
+        "planes": 1,
+        "per_plane": 1,
+        "phasing": 0,
+        "cluster_spacing_km": 1
+      },
+      "workload": "frontier_10t_moe",
+      "strategy": "diloco",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    },
+    {
+      "id": "hybrid_diloco",
+      "name": "Hybrid: 6 stations of 6 MW + DiLoCo",
+      "description": "Recommended architecture: medium assembled nodes, each holding a full model replica, flying 100 km apart and linked by ordinary lasers with low-communication training (DiLoCo).",
+      "satellite": {
+        "gpu": "rubin",
+        "gpu_count": 55,
+        "shielding_kg_per_gpu": 1,
+        "solar": "si_rollout",
+        "solar_wings": 2,
+        "radiator": "honeycomb_2s",
+        "radiator_temp_k": 350,
+        "battery": "li_ion_space",
+        "eclipse_load_fraction": 0.1,
+        "isl": "lct_100g",
+        "isl_count": 1,
+        "thruster": "hall_bht6000",
+        "thruster_count": 2,
+        "extra_dv_m_s": 150,
+        "orbit": "sso_dawn_dusk",
+        "altitude_km": 700,
+        "inclination_deg": 98.2,
+        "beta_worst_deg": 65,
+        "lifetime_years": 5,
+        "launcher": "starship_v3"
+      },
+      "node": {
+        "type": "station",
+        "cells": 60
+      },
+      "fleet": {
+        "layout": "cluster",
+        "planes": 1,
+        "per_plane": 6,
+        "phasing": 0,
+        "cluster_spacing_km": 100
+      },
+      "workload": "frontier_10t_moe",
+      "strategy": "diloco",
+      "budget_usd": 100000000000,
+      "deploy_years": 3
+    }
+  ]
+}

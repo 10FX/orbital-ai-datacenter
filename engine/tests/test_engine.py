@@ -1,0 +1,107 @@
+"""Sanity checks against the research figures (docs/MODEL.md) and engine invariants."""
+
+import copy
+import math
+
+import pytest
+
+from orbitalsim import evaluate_satellite, evaluate_scenario, load_catalog, load_presets, scaling_walls
+from orbitalsim.optimize import explore, pareto
+from orbitalsim.orbit import eclipse_fraction, sso_inclination_deg
+
+CAT = load_catalog()
+PRESETS = {p["id"]: p for p in load_presets()}
+
+
+def ref():
+    return copy.deepcopy(PRESETS["ref_100kw"])
+
+
+def test_sso_inclination_matches_textbook():
+    # ~97.8 deg at 600 km, ~98.2 deg at 700 km
+    assert sso_inclination_deg(600, CAT) == pytest.approx(97.79, abs=0.05)
+    assert sso_inclination_deg(700, CAT) == pytest.approx(98.19, abs=0.05)
+
+
+def test_eclipse_geometry():
+    # beta = 0 at 550 km: ~35.7 min of a 95.6 min orbit (~0.37)
+    assert eclipse_fraction(550, 0, 6371) == pytest.approx(0.374, abs=0.005)
+    # above the critical beta there is no eclipse
+    assert eclipse_fraction(600, 70, 6371) == 0
+
+
+def test_reference_satellite_matches_research():
+    s = evaluate_satellite(ref()["satellite"], CAT)
+    assert 37 <= s["kpi"]["kg_per_kw"] <= 44  # ~37-40 kg/kW in the research
+    assert 140 <= s["kpi"]["l_per_kw"] <= 180  # ~165 L/kW stowed
+    assert 5.0 <= s["kpi"]["m2_per_kw"] <= 7.0  # ~6 m2/kW deployed
+    assert 95 <= s["area_m2"]["radiators"] <= 120  # ~105 m2, AI1 announces 110 m2
+    assert 1.25 <= s["power"]["array_bol_kw"] / s["power"]["compute_kw"] <= 1.4  # 1.35 kW BOL per kW
+    assert s["launch"]["binding"] == "mass"  # Falcon 9 is mass-limited
+    assert 0.01 <= s["mass_kg"]["propellant"] / s["mass_kg"]["total"] <= 0.03  # 1-2 %
+
+
+def test_first_wall_of_a_single_satellite_is_around_200_kw():
+    walls = scaling_walls(ref(), CAT)
+    first = walls[0]
+    assert first["id"] == "solar_wing_stiffness"
+    assert 150 <= first["max_power_kw"] <= 300
+
+
+def test_station_walls_follow_the_research():
+    walls = {w["id"]: w for w in scaling_walls(PRESETS["station_100mw"], CAT)}
+    assert 5_000 <= walls["station_mass"]["max_power_kw"] <= 15_000  # ~10 MW (ISS size)
+    assert 60_000 <= walls["station_span"]["max_power_kw"] <= 160_000  # ~100 MW (~800 m)
+
+
+def test_10t_training_needs_about_560_gpus_per_replica():
+    r = evaluate_scenario(PRESETS["hybrid_diloco"], CAT)
+    assert r["workload"]["min_gpus_per_replica"] == pytest.approx(556, abs=10)
+    assert r["workload"]["fits_in_node"]
+
+
+def test_hybrid_diloco_trains_10t_in_about_two_months():
+    r = evaluate_scenario(PRESETS["hybrid_diloco"], CAT)
+    # ~20k Rubin GPUs; research: ~12k GPUs in ~100 days -> same GPU-days
+    gpu_days = r["fleet"]["gpus"] * r["workload"]["train_days"]
+    assert 1.0e6 <= gpu_days <= 1.5e6
+
+
+def test_constellation_sync_is_bandwidth_bound():
+    r = evaluate_scenario(PRESETS["constellation_sync"], CAT)
+    assert r["first"]["id"] == "isl_bandwidth"
+    assert r["first"]["ratio"] > 50  # ~40 Tbit/s needed vs 0.4 provided
+
+
+@pytest.mark.parametrize("pid", list(PRESETS))
+def test_every_preset_is_finite_and_sorted(pid):
+    r = evaluate_scenario(PRESETS[pid], CAT)
+    assert math.isfinite(r["sat"]["mass_kg"]["total"]) and r["sat"]["mass_kg"]["total"] > 0
+    ratios = [lim["ratio"] for lim in r["limits"]]
+    assert ratios == sorted(ratios, reverse=True)
+    assert sum(v for k, v in r["sat"]["mass_kg"].items() if k != "total") == pytest.approx(r["sat"]["mass_kg"]["total"])
+
+
+def test_hotter_radiators_are_smaller():
+    cold = ref()
+    cold["satellite"]["radiator_temp_k"] = 320
+    a_cold = evaluate_satellite(cold["satellite"], CAT)["area_m2"]["radiators"]
+    a_hot = evaluate_satellite(ref()["satellite"], CAT)["area_m2"]["radiators"]
+    assert a_cold > a_hot * 1.3
+
+
+def test_more_wings_push_back_the_stiffness_wall():
+    two = scaling_walls(ref(), CAT)
+    four = ref()
+    four["satellite"]["solar_wings"] = 4
+    w4 = {w["id"]: w for w in scaling_walls(four, CAT)}
+    w2 = {w["id"]: w for w in two}
+    assert w4["solar_wing_stiffness"]["max_size"] > w2["solar_wing_stiffness"]["max_size"]
+
+
+def test_explore_returns_a_pareto_front():
+    grid = {"satellite.gpu_count": [20, 55, 110], "satellite.solar_wings": [2, 4]}
+    rows = explore(ref(), CAT, grid)
+    front = pareto(rows)
+    assert len(rows) == 6 and front
+    assert all(r["feasible"] for r in front)

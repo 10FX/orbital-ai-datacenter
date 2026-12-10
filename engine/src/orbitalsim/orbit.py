@@ -1,0 +1,120 @@
+"""Circular-orbit helpers: period, eclipses, sun-synchronous inclination, drag, debris, geometry."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from .catalog import Catalog
+
+DEG = math.pi / 180
+R_EQ_KM = 6378.137
+
+
+def sso_inclination_deg(altitude_km: float, cat: Catalog) -> float:
+    """Inclination giving a 360 deg/year nodal precession (J2, circular orbit)."""
+    mu, j2 = cat["physics"]["mu_km3_s2"], cat["physics"]["j2"]
+    a = R_EQ_KM + altitude_km
+    n = math.sqrt(mu / a**3)
+    raan_rate = 2 * math.pi / (365.2422 * 86400)
+    cos_i = -raan_rate / (1.5 * n * j2 * (R_EQ_KM / a) ** 2)
+    return math.acos(max(-1.0, min(1.0, cos_i))) / DEG
+
+
+def eclipse_fraction(altitude_km: float, beta_deg: float, earth_radius_km: float) -> float:
+    """Fraction of the orbit in Earth's cylindrical shadow."""
+    r = earth_radius_km + altitude_km
+    beta_crit = math.asin(earth_radius_km / r)
+    beta = abs(beta_deg) * DEG
+    if beta >= beta_crit:
+        return 0.0
+    x = math.sqrt(altitude_km**2 + 2 * earth_radius_km * altitude_km) / (r * math.cos(beta))
+    return math.acos(min(1.0, x)) / math.pi
+
+
+def orbit_info(altitude_km: float, kind: str, inclination_deg: float, beta_worst_deg: float, cat: Catalog) -> dict:
+    ph = cat["physics"]
+    R, mu = ph["earth_radius_km"], ph["mu_km3_s2"]
+    r = R + altitude_km
+    period_s = 2 * math.pi * math.sqrt(r**3 / mu)
+    inc = sso_inclination_deg(altitude_km, cat) if kind == "sso_dawn_dusk" else inclination_deg
+    beta = beta_worst_deg if kind == "sso_dawn_dusk" else 0.0
+    f = eclipse_fraction(altitude_km, beta, R)
+    return {
+        "radius_km": r,
+        "period_min": period_s / 60,
+        "velocity_km_s": math.sqrt(mu / r),
+        "inclination_deg": inc,
+        "beta_worst_deg": beta,
+        "beta_critical_deg": math.asin(R / r) / DEG,
+        "eclipse_fraction": f,
+        "eclipse_min": f * period_s / 60,
+        "sun_min": (1 - f) * period_s / 60,
+    }
+
+
+def air_density(altitude_km: float, cat: Catalog) -> float:
+    a = cat["physics"]["atmosphere"]
+    return a["rho_ref_kg_m3"] * math.exp(-(altitude_km - a["h_ref_km"]) / a["scale_height_km"])
+
+
+def debris_flux(altitude_km: float, cat: Catalog) -> float:
+    pts = cat["physics"]["debris_flux_1_10cm_per_km2_yr"]["points"]
+    if altitude_km <= pts[0][0]:
+        return pts[0][1]
+    for (h0, f0), (h1, f1) in zip(pts, pts[1:], strict=False):
+        if altitude_km <= h1:
+            return f0 + (f1 - f0) * (altitude_km - h0) / (h1 - h0)
+    return pts[-1][1]
+
+
+def neighbour_distance_km(sc: dict[str, Any], cat: Catalog) -> float:
+    fleet = sc["fleet"]
+    nodes = fleet["planes"] * fleet["per_plane"]
+    if nodes <= 1:
+        return 0.0
+    if fleet["layout"] == "cluster":
+        return fleet["cluster_spacing_km"]
+    r = cat["physics"]["earth_radius_km"] + sc["satellite"]["altitude_km"]
+    if fleet["per_plane"] > 1:
+        return 2 * r * math.sin(math.pi / fleet["per_plane"])
+    return 2 * r * math.sin(math.pi / fleet["planes"])
+
+
+def fleet_slots(sc: dict[str, Any], cat: Catalog) -> list[dict]:
+    """Orbital slots (RAAN, inclination, initial argument of latitude). Sun along +X, dawn-dusk RAAN = 90 deg."""
+    s = sc["satellite"]
+    info = orbit_info(s["altitude_km"], s["orbit"], s["inclination_deg"], s["beta_worst_deg"], cat)
+    r = info["radius_km"]
+    f = sc["fleet"]
+    planes, per_plane = f["planes"], f["per_plane"]
+    total = planes * per_plane
+    slots = []
+    if f["layout"] == "cluster":
+        du = (f["cluster_spacing_km"] / r) / DEG
+        for i in range(total):
+            slots.append(
+                dict(plane=0, index=i, raan_deg=90.0, inc_deg=info["inclination_deg"], u0_deg=(i - (total - 1) / 2) * du, radius_km=r)
+            )
+        return slots
+    dawn_dusk = s["orbit"] == "sso_dawn_dusk"
+    spread = min(6.0, 40.0 / max(1, planes)) if dawn_dusk else 360.0 / planes
+    for p in range(planes):
+        raan = 90 + (p - (planes - 1) / 2) * spread if dawn_dusk else p * spread
+        for j in range(per_plane):
+            u0 = 360 * j / per_plane + 360 * f["phasing"] * p / max(1, total)
+            slots.append(dict(plane=p, index=j, raan_deg=raan, inc_deg=info["inclination_deg"], u0_deg=u0, radius_km=r))
+    return slots
+
+
+def slot_position_eci(slot: dict, t_s: float, cat: Catalog) -> tuple[float, float, float]:
+    """ECI position (km, Z = north) after t seconds on a circular orbit."""
+    n = math.sqrt(cat["physics"]["mu_km3_s2"] / slot["radius_km"] ** 3)
+    u = slot["u0_deg"] * DEG + n * t_s
+    raan, i = slot["raan_deg"] * DEG, slot["inc_deg"] * DEG
+    xo, yo = slot["radius_km"] * math.cos(u), slot["radius_km"] * math.sin(u)
+    return (
+        xo * math.cos(raan) - yo * math.cos(i) * math.sin(raan),
+        xo * math.sin(raan) + yo * math.cos(i) * math.cos(raan),
+        yo * math.sin(i),
+    )

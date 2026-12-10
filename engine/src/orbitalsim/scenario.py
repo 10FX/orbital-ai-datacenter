@@ -1,0 +1,372 @@
+"""Scenario = satellite design -> node (satellite or assembled station) -> fleet -> workload.
+
+Python twin of ``web/src/engine/scenario.ts``.
+"""
+
+from __future__ import annotations
+
+import copy
+import math
+from typing import Any
+
+from .catalog import Catalog, find
+from .orbit import debris_flux, neighbour_distance_km
+from .satellite import evaluate_satellite
+
+INF = float("inf")
+
+
+def _lim(id_, label, group, value, limit, unit, scales, detail, approx=True, inverse=False, soft=False) -> dict:
+    if inverse:
+        ratio = limit / value if value > 0 else INF
+    else:
+        ratio = value / limit if limit > 0 else INF
+    return dict(
+        id=id_,
+        label=label,
+        group=group,
+        value=value,
+        limit=limit,
+        unit=unit,
+        ratio=ratio,
+        scales=scales,
+        detail=detail,
+        approx=approx,
+        soft=soft,
+    )
+
+
+def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
+    L = cat["limits"]
+    launcher = find(cat["launchers"], sc["satellite"]["launcher"])
+    g = sat["geometry"]
+    return [
+        _lim(
+            "launch_mass",
+            f"Launcher mass ({launcher['name']})",
+            "launch",
+            sat["mass_kg"]["total"] / 1000,
+            launcher["payload_t"],
+            "t",
+            True,
+            "Satellite mass against launcher capacity to LEO.",
+            approx=False,
+        ),
+        _lim(
+            "launch_volume",
+            f"Fairing volume ({launcher['name']})",
+            "launch",
+            sat["volume_l"]["packed"] / 1000,
+            launcher["usable_volume_m3"],
+            "m³",
+            True,
+            "Stowed volume against usable fairing volume.",
+        ),
+        _lim(
+            "solar_wing_stiffness",
+            "Solar wing stiffness",
+            "structure",
+            g["wing_mode_hz"],
+            L["min_first_mode_hz"],
+            "Hz",
+            True,
+            "First bending mode of each wing (1/L^2).",
+            inverse=True,
+        ),
+        _lim(
+            "radiator_stiffness",
+            "Radiator wing stiffness",
+            "structure",
+            g["rad_mode_hz"],
+            L["min_first_mode_hz"],
+            "Hz",
+            True,
+            "Same law for radiators.",
+            inverse=True,
+        ),
+        _lim(
+            "deployed_area",
+            "Deployed area vs. heritage",
+            "structure",
+            sat["area_m2"]["total"],
+            L["max_deployed_area_heritage_m2"],
+            "m²",
+            True,
+            "ISS arrays ~3,000 m2.",
+            soft=True,
+        ),
+        _lim(
+            "junction_temp",
+            "GPU junction temperature",
+            "thermal",
+            sat["thermal"]["junction_k"] - 273.15,
+            sat["thermal"]["junction_max_k"] - 273.15,
+            "°C",
+            False,
+            "Radiator T + loop drop.",
+        ),
+        _lim(
+            "propellant",
+            "Propellant fraction",
+            "orbit",
+            sat["propulsion"]["propellant_kg"] / sat["mass_kg"]["total"],
+            L["max_propellant_fraction"],
+            "",
+            False,
+            "Drag makeup over the lifetime.",
+        ),
+        _lim(
+            "debris_sat",
+            "Debris impacts (1–10 cm) over lifetime",
+            "orbit",
+            sat["kpi"]["debris_hits_lifetime"],
+            L["max_expected_debris_hits_lifetime"],
+            "hits",
+            True,
+            "Untrackable impacts.",
+            soft=True,
+        ),
+    ]
+
+
+def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
+    s = sc["satellite"]
+    sat = evaluate_satellite(s, cat)
+    wl = find(cat["workloads"], sc["workload"])
+    gpu = find(cat["gpus"], s["gpu"])
+    isl = find(cat["isl_terminals"], s["isl"])
+    launcher = find(cat["launchers"], s["launcher"])
+    net = cat["networking"]
+    SL = cat["limits"]["station"]
+
+    is_station = sc["node"]["type"] == "station"
+    cells = max(1, sc["node"]["cells"]) if is_station else 1
+    overhead = 1 + SL["structure_overhead"] if is_station else 1
+    node_mass = sat["mass_kg"]["total"] * cells * overhead
+    node_area = sat["area_m2"]["total"] * cells
+    g = sat["geometry"]
+    span = math.sqrt(node_area) if is_station else max(g["wing_length_m"] * 2, g["rad_length_m"] * 2)
+    per_launch = max(0, sat["launch"]["per_launch"])
+    node_launches = math.ceil(cells * overhead / per_launch) if per_launch > 0 else INF
+    node = dict(
+        type=sc["node"]["type"],
+        cells=cells,
+        gpus=sat["perf"]["gpus"] * cells,
+        power_kw=sat["power"]["compute_kw"] * cells,
+        mass_kg=node_mass,
+        area_m2=node_area,
+        span_m=span,
+        isl_gbps=sat["perf"]["isl_gbps"] * cells,
+        launches=node_launches,
+    )
+
+    nodes = max(1, sc["fleet"]["planes"] * sc["fleet"]["per_plane"])
+    if is_station:
+        launches = node_launches * nodes
+    else:
+        launches = math.ceil(nodes / per_launch) if per_launch > 0 else INF
+    fleet = dict(
+        nodes=nodes,
+        gpus=node["gpus"] * nodes,
+        power_mw=node["power_kw"] * nodes / 1000,
+        mass_t=node_mass * nodes / 1000,
+        launches=launches,
+        launch_years=launches / launcher["launches_per_year"],
+        neighbour_km=neighbour_distance_km(sc, cat),
+        pflops_fp8=sat["perf"]["pflops_fp8"] * cells * nodes,
+        pflops_fp4=sat["perf"]["pflops_fp4"] * cells * nodes,
+    )
+
+    min_gpus = math.ceil(wl["params_t"] * 1e12 * wl["bytes_per_param"] / (gpu["hbm_gb"] * 1e9))
+    fits = node["gpus"] >= min_gpus
+    required, eff_factor, feasible, note = 0.0, 1.0, True, ""
+    if wl["kind"] == "training":
+        if nodes == 1:
+            feasible = fits
+            note = "single node" if fits else "model does not fit and there is no other node"
+        elif fits and sc["strategy"] == "diloco":
+            required = net["diloco_gbps_per_node"]
+            eff_factor = net["diloco_efficiency"]
+            note = "full replica per node, DiLoCo"
+        else:
+            required = net["sync_gbps_per_gpu"] * node["gpus"]
+            feasible = fleet["gpus"] >= min_gpus
+            note = "synchronous training across nodes"
+    else:
+        required = net["inference_gbps_per_gpu"] * node["gpus"]
+        feasible = fits
+        note = "inference"
+    provided = node["isl_gbps"]
+    bw_factor = min(1.0, provided / required) if required > 0 else 1.0
+    efficiency = wl["mfu"] * eff_factor * bw_factor if feasible else 0.0
+    train_days = tokens_per_s = None
+    if wl["kind"] == "training":
+        flops = 6 * wl["params_t"] * 1e12 * wl["active_fraction"] * wl["tokens_t"] * 1e12
+        rate = fleet["gpus"] * gpu["pflops_fp8"] * 1e15 * efficiency * cat["economics"]["availability"]
+        train_days = flops / rate / 86400 if rate > 0 else None
+    else:
+        rate = fleet["gpus"] * gpu["pflops_fp4"] * 1e15 * efficiency
+        tokens_per_s = rate / (2 * wl["params_t"] * 1e12 * wl["active_fraction"]) if rate > 0 else 0.0
+
+    capex = sat["cost_usd"]["capex"] * cells * overhead * nodes
+    total = sat["cost_usd"]["total"] * cells * overhead * nodes
+    per_mw_20y = total / fleet["power_mw"] * (20 / s["lifetime_years"]) if fleet["power_mw"] > 0 else 0.0
+
+    limits = satellite_limits(sat, sc, cat)
+    if is_station:
+        limits += [
+            _lim(
+                "station_span",
+                "Station span (rigidity, attitude)",
+                "assembly",
+                span,
+                SL["max_rigid_span_m"],
+                "m",
+                True,
+                "Modes below ~0.001 Hz around 800 m.",
+            ),
+            _lim(
+                "station_mass",
+                "Assembly experience (ISS mass)",
+                "assembly",
+                node_mass / 1000,
+                SL["iss_mass_t"],
+                "t",
+                True,
+                "ISS ~420 t.",
+                soft=True,
+            ),
+            _lim(
+                "station_debris",
+                "Station debris impacts per year",
+                "orbit",
+                debris_flux(s["altitude_km"], cat) * node_area / 1e6,
+                SL["max_debris_hits_per_year"],
+                "hits/yr",
+                True,
+                "Untrackable impacts per year.",
+                soft=True,
+            ),
+        ]
+    if (nodes > 1 or (wl["kind"] == "training" and not fits)) and required > 0:
+        limits.append(
+            _lim("isl_bandwidth", "Laser link bandwidth per node", "network", required / 1000, provided / 1000, "Tbit/s", True, note)
+        )
+    if nodes > 1:
+        limits.append(
+            _lim(
+                "isl_range",
+                "Laser link range to neighbour",
+                "network",
+                fleet["neighbour_km"],
+                isl["range_km"],
+                "km",
+                False,
+                "Nearest node distance.",
+            )
+        )
+    if not fits and (nodes == 1 or wl["kind"] == "inference"):
+        limits.append(
+            _lim(
+                "model_fit",
+                f"Model fits in one node ({wl['name']})",
+                "workload",
+                min_gpus,
+                node["gpus"],
+                "GPUs",
+                False,
+                "HBM capacity.",
+                approx=False,
+            )
+        )
+    limits += [
+        _lim(
+            "launch_cadence",
+            "Launch cadence",
+            "launch",
+            fleet["launch_years"],
+            sc["deploy_years"],
+            "years",
+            True,
+            "Launches needed / launches per year.",
+        ),
+        _lim("budget", "Budget", "economics", total / 1e9, sc["budget_usd"] / 1e9, "B USD", True, "Hardware + launch + operations."),
+    ]
+    limits.sort(key=lambda lim: -lim["ratio"])
+    return {
+        "sat": sat,
+        "node": node,
+        "fleet": fleet,
+        "workload": dict(
+            name=wl["name"],
+            kind=wl["kind"],
+            min_gpus_per_replica=min_gpus,
+            fits_in_node=fits,
+            required_gbps_per_node=required,
+            provided_gbps_per_node=provided,
+            efficiency=efficiency,
+            train_days=train_days,
+            tokens_per_s=tokens_per_s,
+            feasible=feasible,
+            note=note,
+        ),
+        "cost_usd": dict(capex=capex, total=total, per_mw_20y=per_mw_20y, vs_ground=per_mw_20y / cat["economics"]["ground_usd_per_mw_20y"]),
+        "limits": limits,
+        "first": limits[0] if limits else None,
+    }
+
+
+CELL_LEVEL = {"launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat"}
+
+
+def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None) -> list[dict]:
+    """Grow GPUs per satellite (or cells per station) until each limit binds. Sorted from first wall hit."""
+    station = sc["node"]["type"] == "station"
+    upper = max_size or (100000 if station else 20000)
+
+    def make(size: int) -> dict:
+        out = copy.deepcopy(sc)
+        out["fleet"]["planes"] = out["fleet"]["per_plane"] = 1
+        if station:
+            out["node"]["cells"] = size
+        else:
+            out["satellite"]["gpu_count"] = size
+        return out
+
+    cell_kw = evaluate_satellite(sc["satellite"], cat)["power"]["compute_kw"]
+    gpu_kw = find(cat["gpus"], sc["satellite"]["gpu"])["power_kw"]
+
+    def kw(size: int) -> float:
+        return cell_kw * size if station else gpu_kw * size
+
+    probe = [
+        lim
+        for lim in evaluate_scenario(make(1), cat)["limits"]
+        if lim["scales"] and lim["id"] not in ("budget", "launch_cadence") and not (station and lim["id"] in CELL_LEVEL)
+    ]
+
+    def ratio_at(size: int, id_: str) -> float:
+        for lim in evaluate_scenario(make(size), cat)["limits"]:
+            if lim["id"] == id_:
+                return lim["ratio"]
+        return 0.0
+
+    walls = []
+    for l0 in probe:
+        id_ = l0["id"]
+        if ratio_at(1, id_) > 1:
+            walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=0, max_power_kw=0.0))
+            continue
+        if ratio_at(upper, id_) <= 1:
+            walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=None, max_power_kw=None))
+            continue
+        lo, hi = 1, upper
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if ratio_at(mid, id_) <= 1:
+                lo = mid
+            else:
+                hi = mid
+        walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=lo, max_power_kw=kw(lo)))
+    walls.sort(key=lambda w: INF if w["max_size"] is None else w["max_size"])
+    return walls

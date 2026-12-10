@@ -1,0 +1,2 @@
+Earth textures from the three.js examples (MIT licence, https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets),
+derived from NASA Visible Earth imagery (public domain).
