@@ -19,7 +19,7 @@ An interactive simulator to design satellites, in-orbit-assembled stations and c
 | Biggest satellite on one Starship | ~2.3 MW fits in 100 t, but needs ~14,000 m² of wings (4–5× the ISS) | Preset "Biggest single satellite" |
 | Biggest assembled station | ~9 MW (ISS-class assembly), ~25 MW (debris), ~110 MW (rigidity at ~800 m) | Preset "Assembled station, 100 MW" |
 | Training a 10T MoE across small satellites | Impossible: needs ~44 Tbit/s per satellite, lasers give ~0.4 | Preset "Constellation of 200 small satellites" |
-| Recommended architecture | 4–8 assembled nodes of 4–8 MW, each with a full replica, synced with DiLoCo: ~2 months for a 10T MoE | Preset "Hybrid" |
+| Best architecture (NSGA-II over 18 design variables) | Within ISS heritage: **2–10 assembled stations of 6–9 MW**, each holding a full replica, synced with DiLoCo. 10T MoE in 60 days for ~$6.3 B (5 × 8 MW), in 30 days for ~$13 B (10 × 8.5 MW). Beyond heritage: one big station (36 MW for 60 days) | Tab "Optimiser" |
 
 | Station of 1,000 docked cells (100 MW) | 200 satellites on the globe, laser links in red: the bottleneck |
 | --- | --- |
@@ -34,6 +34,7 @@ An interactive simulator to design satellites, in-orbit-assembled stations and c
 - **3D at real scale**: racks, wings, radiators, battery, tanks, terminals and thrusters sized from the budgets, a 1.8 m astronaut and the ISS footprint for scale. Station view as a sheet of docked cells.
 - **Constellation on the globe**: Walker constellations or formation clusters, sun-synchronous dawn-dusk or inclined orbits, day/night Earth, satellites moving in accelerated real time, laser links coloured by whether they carry the workload.
 - **Workloads**: train a 10T or 100T MoE, or serve a 10T MoE; synchronous vs. DiLoCo training; training time and tokens per second.
+- **Constellation optimiser** (pymoo NSGA-II): searches whole architectures (satellite or assembled station, GPU, cell size, wings, radiators, lasers, launcher, altitude, orbit, number of nodes, layout, DiLoCo or synchronous) for the Pareto front of cost, training time and margin to the physical walls, with and without the "heritage" limits. Each target (≤ 30, 60, 100, 180 days) is then polished by a single-objective GA. Every design on the front opens in the 3D simulator in one click.
 - **Shareable designs**: the whole scenario lives in the URL.
 
 ## How it is built
@@ -42,7 +43,7 @@ An interactive simulator to design satellites, in-orbit-assembled stations and c
 data/            catalog.json (every component figure + sources + approx flags), presets.json, reference_results.json
 web/             Vite + React + TypeScript + three.js / React Three Fiber app
   src/engine/    TypeScript physics engine (orbit, satellite, scenario, growth walls)
-engine/          Python twin of the engine: CLI, CZML export for CesiumJS, design-space exploration (Pareto front)
+engine/          Python twin of the engine: CLI, CZML export for CesiumJS, NSGA-II constellation optimiser (pymoo)
 docs/MODEL.md    the equations, assumptions and known simplifications
 ```
 
@@ -62,11 +63,12 @@ npm test             # engine tests (incl. TS == Python check)
 
 # Python engine
 cd engine
-uv sync --extra dev
+uv sync --extra dev --extra optim
 uv run orbitalsim presets
 uv run orbitalsim evaluate ref_100kw
 uv run orbitalsim walls ref_100kw          # where each limit binds when you grow it
 uv run orbitalsim explore ref_100kw        # grid search + Pareto front (power vs. cost/kW)
+uv run orbitalsim optimise                 # NSGA-II, ~2 min: writes data/pareto_frontier_10t_moe.json for the web app
 uv run orbitalsim czml constellation_sync > fleet.czml   # open in CesiumJS
 uv run pytest
 ```
@@ -84,13 +86,32 @@ Growing Reference satellite, 100 kW until each limit binds:
       799 GPUs     1.44 MW  Radiator wing stiffness
 ```
 
+```
+$ uv run orbitalsim optimise
+[heritage] 360,000 evaluations, 214 designs kept
+  Train in ≤ 30 days        Assembled stations + DiLoCo   10 × 8.5 MW    30.0 days    13.4 B USD  margin 0.91 (station_mass)
+  Train in ≤ 60 days        Assembled stations + DiLoCo    5 × 8.0 MW    59.7 days     6.3 B USD  margin 0.91 (isl_bandwidth)
+  Train in ≤ 100 days       Assembled stations + DiLoCo    3 × 7.7 MW   100.0 days     3.7 B USD  margin 0.83 (station_mass)
+[beyond_heritage] 360,000 evaluations, 290 designs kept
+  Train in ≤ 60 days        Single assembled station       1 × 35.8 MW    60.0 days     5.6 B USD  margin 3.80 (station_mass)
+```
+
+### What the optimiser says
+
+![Pareto front of the constellation optimiser](docs/img/optimiser.png)
+
+- **Small-satellite constellations never make the front** for training: the 10T model does not fit in one satellite, and synchronous training across satellites needs ~100× the laser bandwidth available.
+- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (6–9 MW each), as many as the deadline needs. This is the hybrid architecture of the research, found from scratch.
+- **Beyond heritage**, one single station wins up to ~70 MW: one replica means no DiLoCo loss. A swarm of ~1 MW satellites, each holding a replica, costs ~30 % more because it needs dozens of DiLoCo replicas; without the replica penalty it would win by ~6 %. How DiLoCo scales with replicas is the assumption that decides between the two.
+- Cost per MW barely moves across the front (~$0.6 B per MW over 20 years, ~2.3× a ground datacenter): **architecture decides feasibility and training time, not unit cost**.
+- The search ends at the edges of what the model knows: it climbs to the highest allowed altitude (800 km, eclipse-free in dawn-dusk) and the hottest allowed radiators (350 K), because radiation dose and derating are not modelled yet.
+
 ## Limits of the model
 
 This is a first-order engineering model, not a mission design tool. Circular orbits, single-law wing stiffness, order-of-magnitude costs, a coarse debris table and no radiation-induced error model yet. Every estimate is flagged in the catalogue and in the UI. See [docs/MODEL.md](docs/MODEL.md#known-simplifications).
 
 ## Roadmap
 
-- Multi-objective optimisation with pymoo (NSGA-II) over the full design space.
 - SGP4 / skyfield propagation with J2 drift and real ground-station visibility.
 - Radiation model (SEU / silent data corruption vs. shielding and altitude).
 - CesiumJS view fed by the CZML export.
@@ -98,7 +119,7 @@ This is a first-order engineering model, not a mission design tool. Circular orb
 
 ## Sources
 
-Main references (full list with links in [`data/catalog.json`](data/catalog.json)): Turyshev, *arXiv 2604.27197*; Google Project Suncatcher, *arXiv 2511.19468*; NVIDIA Vera Rubin NVL72 space platform; Supermicro GB200 NVL72 datasheet; NASA advanced solar array wing; Tesat SCOT80; Busek BHT-6000; EnerSys ABSL; BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics; ESA Space Environment Report 2026; DiLoCo, *arXiv 2311.08105*.
+Main references (full list with links in [`data/catalog.json`](data/catalog.json)): Turyshev, *arXiv 2604.27197*; Google Project Suncatcher, *arXiv 2511.19468*; NVIDIA Vera Rubin NVL72 space platform; Supermicro GB200 NVL72 datasheet; NASA advanced solar array wing; Tesat SCOT80; Busek BHT-6000; EnerSys ABSL; BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics; ESA Space Environment Report 2026; DiLoCo, *arXiv 2311.08105*; Scaling laws for DiLoCo, *arXiv 2503.09799*.
 
 Earth textures: three.js examples (MIT), from NASA Visible Earth (public domain).
 
@@ -117,5 +138,7 @@ Démo en ligne : [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacente
 Ce simulateur permet de composer un satellite à partir de blocs (GPU, panneaux solaires, radiateurs, batterie, liens laser, propulsion, structure), d'en faire une station assemblée en orbite ou une constellation, et de voir aussitôt les budgets (puissance, chaleur, masse, volume rangé, surface déployée, FLOPS, débit, coût) et les limites physiques classées de la plus proche à la plus lointaine, en 3D et à l'échelle réelle, satellite seul ou constellation autour du globe.
 
 Principaux résultats du modèle : ~40 kg/kW ; un satellite seul bute d'abord sur la rigidité des ailes solaires vers 200 kW, pas sur le lanceur ; une station assemblée sort de l'expérience ISS vers 9 MW et devient trop souple vers 100 MW ; une constellation de petits satellites ne peut pas entraîner un modèle de 10T paramètres faute de débit laser ; l'architecture hybride (quelques nœuds de 4 à 8 MW + DiLoCo) entraîne un MoE de 10T en environ deux mois.
+
+L'onglet « Optimiser » montre le front de Pareto calculé par un algorithme génétique multi-objectif (NSGA-II, pymoo) sur 18 variables de conception : coût, temps d'entraînement et marge aux limites physiques. Sans dépasser l'héritage ISS, la meilleure solution est toujours quelques stations assemblées de 6 à 9 MW synchronisées par DiLoCo (par exemple 5 × 8 MW : 60 jours et ~6,3 milliards de dollars). Si l'on accepte d'aller au-delà de l'ISS, une seule grande station l'emporte. Chaque point du front s'ouvre dans le simulateur 3D.
 
 Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`.

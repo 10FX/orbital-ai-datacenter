@@ -96,3 +96,36 @@ a { color: var(--accent2); }
   .topbar a { margin-left: auto; }
   .row { grid-template-columns: 1fr 140px; }
 }
+
+/* Optimiser (Pareto front) */
+.stage.scroll { overflow-y: auto; }
+.pareto { padding: 14px 16px 24px; }
+.pareto-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.pareto-head h2 { margin: 0 0 4px; font-size: 17px; }
+.pareto-head p { margin: 0 0 10px; line-height: 1.5; max-width: 820px; }
+.pareto-head .tabs { flex-shrink: 0; }
+.pareto-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.pareto-plot { width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.pareto-plot text { fill: var(--muted); font-size: 11px; }
+.pareto-plot text.axis { fill: var(--text); font-size: 12px; }
+.pareto-plot .grid { stroke: #222c42; stroke-width: 1; }
+.pareto-plot .front { fill: none; stroke: #ffffff55; stroke-width: 1.5; stroke-dasharray: 4 3; }
+.pareto-legend { grid-template-columns: 1fr; margin-bottom: 10px; }
+.pd-title { font-size: 15px; font-weight: 650; margin-bottom: 8px; }
+.pareto .hint { margin: 8px 0; }
+button.primary { width: 100%; background: var(--accent); color: white; border: 0; border-radius: 8px; padding: 8px; cursor: pointer; font-weight: 600; }
+button.primary:hover { filter: brightness(1.1); }
+.hv { width: 100%; height: 60px; }
+.hv polyline { fill: none; stroke: var(--accent2); stroke-width: 1.5; }
+.pareto-loading { padding: 24px; }
+@media (max-width: 1100px) {
+  .pareto-body { grid-template-columns: minmax(0, 1fr); }
+  .pareto-head { flex-direction: column; }
+  .stage.scroll { overflow-y: auto; }
+}
+.pareto-plot text.hl-label { fill: var(--text); font-size: 11.5px; font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.pareto-notes { margin-top: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; line-height: 1.55; }
+.pareto-notes h3 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.pareto-notes ul { margin: 4px 0 6px; padding-left: 18px; }
+.pareto-notes li { margin: 4px 0; }
+.pareto-notes p { margin: 6px 0 0; font-size: 11.5px; }

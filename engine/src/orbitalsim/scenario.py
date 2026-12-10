@@ -36,6 +36,12 @@ def _lim(id_, label, group, value, limit, unit, scales, detail, approx=True, inv
     )
 
 
+def diloco_replica_factor(replicas: int, cat: Catalog) -> float:
+    """Compute-efficiency factor of DiLoCo with M replicas: 1 / (1 + k log2(M)^2)."""
+    k = cat["networking"].get("diloco_replica_penalty", 0.0)
+    return 1.0 / (1.0 + k * math.log2(max(1, replicas)) ** 2)
+
+
 def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
     L = cat["limits"]
     launcher = find(cat["launchers"], sc["satellite"]["launcher"])
@@ -186,7 +192,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             note = "single node" if fits else "model does not fit and there is no other node"
         elif fits and sc["strategy"] == "diloco":
             required = net["diloco_gbps_per_node"]
-            eff_factor = net["diloco_efficiency"]
+            eff_factor = net["diloco_efficiency"] * diloco_replica_factor(nodes, cat)
             note = "full replica per node, DiLoCo"
         else:
             required = net["sync_gbps_per_gpu"] * node["gpus"]
@@ -265,6 +271,20 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 "Nearest node distance.",
             )
         )
+        spans = cat["limits"].get("min_cluster_spacing_spans")
+        if sc["fleet"]["layout"] == "cluster" and spans:
+            limits.append(
+                _lim(
+                    "cluster_spacing",
+                    "Formation spacing vs. node size",
+                    "orbit",
+                    spans * span / 1000,
+                    sc["fleet"]["cluster_spacing_km"],
+                    "km",
+                    True,
+                    "Nodes flying in formation must stay several spans apart.",
+                )
+            )
     if not fits and (nodes == 1 or wl["kind"] == "inference"):
         limits.append(
             _lim(

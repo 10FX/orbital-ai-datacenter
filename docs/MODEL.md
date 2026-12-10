@@ -56,12 +56,23 @@ A station is *N* autonomous cells (each one the satellite above, with its own po
 
 - Minimum GPUs to hold one replica: *params × bytes/param / HBM*. Training a 10T-parameter model with 16 bytes/param (weights, gradients, Adam) on 288 GB GPUs needs ~556 GPUs, far more than one satellite.
 - Links needed per node: synchronous training across nodes ≈ 533 Gbit/s per GPU (~40 Tbit/s per 75-GPU satellite); DiLoCo with a full replica per node ≈ 0.3 Tbit/s per node; inference ≈ 0.5 Gbit/s per GPU.
-- Effective MFU = *MFU × strategy factor × min(1, provided / needed)*.
+- Effective MFU = *MFU × strategy factor × min(1, provided / needed)*. For DiLoCo the strategy factor is *0.95 / (1 + 0.011 × log2(M)²)* with *M* replicas (one per node): ~0.87 at 8 replicas, ~0.68 at 64. Calibrated on Charles et al. 2025 (*Scaling laws for DiLoCo*), where the loss gap to data-parallel grows with *M* (+0.3 % at *M* = 4 for 10B parameters, +1.1 % at *M* = 8 for 2.4B) and shrinks with model size.
+- Nodes flying in a formation cluster must stay at least 3 spans apart (limit `cluster_spacing`).
 - Training time = *6 × active params × tokens / (GPUs × FLOPS × MFU_eff × availability)*. Hybrid 6 × 6 MW + DiLoCo trains the 10T MoE in ~2 months, consistent with the research figure (~12,000 Rubin, ~100 days).
 
 ## 9. Growth walls
 
 For a satellite the engine grows the GPU count; for a station, the number of cells. For each limit that tightens with size it finds by bisection the largest size that still respects it. The walls, sorted, are the core output: *what stops you first*.
+
+## 10. Constellation optimiser
+
+`orbitalsim optimise` (module `constellation.py`, needs the `optim` extra) searches whole architectures with pymoo's NSGA-II.
+
+- **Variables (18)**: satellite or station, GPU model, GPUs per satellite/cell (8–2,000, log), cells per station (2–3,000, log), solar technology, number of wings (2–12), radiator type and temperature (300–350 K, keeps the junction ≥ 13 K below its maximum), laser terminal and count, launcher, altitude (450–800 km), dawn-dusk SSO or 53° inclined, number of nodes (1–1,000, log), Walker or formation cluster, planes, cluster spacing, DiLoCo or synchronous. Each lives in [0, 1] and is decoded to a full scenario; everything else comes from the base preset (workload, budget, deployment time, lifetime).
+- **Objectives**: total cost (hardware + launch + 5 years of operations), training time, and margin = the worst ratio among the scaling walls. Compute is not a fourth objective: for a given architecture it is the inverse of the training time.
+- **Constraints**: every hard limit ≤ 1, workload feasible. In *heritage* mode the soft limits (ISS mass, ISS array area, debris) are constraints too; in *beyond heritage* they only count in the margin.
+- **Search**: population 200, 300 generations, 3 seeds, initial population seeded with one design per architecture family (small-satellite constellation, ~1 MW satellites, one huge satellite, hybrid stations, one huge station, synchronous stations) plus random designs. Then, for each target training time (30, 60, 100, 180 days), a single-objective GA minimises cost under *days ≤ target* (ε-constraint), started from the front. The best costs agree within ~5 % across seeds (most within 1 %).
+- **Technology**: `--tech current` (default) excludes the catalogue's target items (lightweight radiators, short-range DWDM links, 150 t Starship); `--tech near_term` adds them.
 
 ## Known simplifications
 
@@ -69,4 +80,5 @@ For a satellite the engine grows the GPU count; for a station, the number of cel
 - Single-law stiffness; real wings depend on boom design and tension.
 - Costs are order-of-magnitude (GPU list prices, 1,000 USD/kg bus, 3 %/year operations).
 - Debris flux is a coarse table to recalibrate with ESA MASTER.
-- Radiation is only a shielding mass per GPU; no SEU / SDC model yet.
+- Radiation is only a shielding mass per GPU; no SEU / SDC model yet, so the optimiser's altitude range stops at 800 km.
+- No cost for in-orbit assembly beyond the 12 % structure overhead.

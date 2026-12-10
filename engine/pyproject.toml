@@ -9,6 +9,7 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
+optim = ["pymoo>=0.6.1", "numpy>=1.26"]
 
 [project.scripts]
 orbitalsim = "orbitalsim.cli:main"

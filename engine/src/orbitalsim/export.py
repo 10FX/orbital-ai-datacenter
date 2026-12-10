@@ -35,6 +35,7 @@ REFERENCE_KEYS = [
     "fleet.launches",
     "fleet.power_mw",
     "workload.efficiency",
+    "workload.train_days",
     "workload.min_gpus_per_replica",
     "cost_usd.total",
 ]
