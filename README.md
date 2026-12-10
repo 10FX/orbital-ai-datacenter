@@ -15,7 +15,7 @@ An open-source simulator that designs satellites, in-orbit-assembled stations an
 
 [![Demo: landing page, 3D satellite, 100 MW station, constellation on the globe, optimiser](docs/img/demo.gif)](docs/media/demo.mp4)
 
-<sub>30-second tour. Click for the full-resolution video (MP4).</sub>
+<sub>40-second tour. Click for the full-resolution video (MP4).</sub>
 
 </div>
 

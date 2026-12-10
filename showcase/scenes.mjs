@@ -16,29 +16,25 @@ export const SHOTS = [
 // Demo video: shots with an optional caption. Durations in seconds.
 // Actions run at a time offset inside the shot:
 //   { type: "scroll", at, over, to: "<css selector>" | <px>, offset }  smooth scroll (landing page)
-//   { type: "orbit",  at, over, dx, dy }                                 drag the 3D view
+//   { type: "orbit",  at, over, dx, dy, from: [fx, fy] }                 drag the 3D view from a point of the viewport (fractions; default empty sky above the model)
 //   { type: "click",  at, selector }
 export const VIDEO = {
   fps: 30,
   shots: [
     {
       path: "",
-      seconds: 9,
+      seconds: 13,
       actions: [
         { type: "scroll", at: 3.2, over: 2.2, to: ".section", offset: -60 },
         { type: "scroll", at: 6.6, over: 2, to: "#findings", offset: -40 },
+        { type: "scroll", at: 9.6, over: 2, to: "#answer", offset: -40 },
       ],
-    },
-    {
-      path: "",
-      start: "#answer",
-      seconds: 4,
     },
     {
       path: "lab?preset=ai1_150kw&view=satellite",
       seconds: 6,
       caption: "Compose a satellite block by block, at real scale",
-      actions: [{ type: "orbit", at: 0.8, over: 4, dx: 240, dy: -30 }],
+      actions: [{ type: "orbit", at: 0.8, over: 4, dx: 160, dy: -25 }],
     },
     {
       path: "lab?preset=station_100mw&view=satellite",

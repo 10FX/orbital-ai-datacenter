@@ -2,17 +2,19 @@
 // Playwright's fake clock drives requestAnimationFrame: each frame advances time by exactly 1/fps.
 // Output: docs/media/demo.mp4 (1600×900) and docs/img/demo.gif (README preview).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, launch, serve } from "./lib.mjs";
 import { VIDEO, VIEWPORT } from "./scenes.mjs";
 
 const FADE = 0.4; // seconds of fade in/out per shot
-const frames = mkdtempSync(join(tmpdir(), "demo-frames-"));
+// Resume a failed render: FRAMES=<dir of an earlier run> ONLY=<shot indices, e.g. 6> node video.mjs
+const frames = process.env.FRAMES || mkdtempSync(join(tmpdir(), "demo-frames-"));
+const only = process.env.ONLY ? process.env.ONLY.split(",").map(Number) : null;
 const { url, stop } = await serve();
 const browser = await launch();
-let n = 0;
+let n = readdirSync(frames).length;
 
 const overlay = (caption) => {
   const css = `
@@ -35,7 +37,8 @@ const overlay = (caption) => {
 try {
   const page = await browser.newPage({ viewport: VIEWPORT, locale: "en-US" });
   await page.clock.install();
-  for (const shot of VIDEO.shots) {
+  for (const [idx, shot] of VIDEO.shots.entries()) {
+    if (only && !only.includes(idx)) continue;
     await page.goto(url + shot.path, { waitUntil: "networkidle" });
     if (shot.start) {
       await page.clock.runFor(500);
@@ -46,9 +49,6 @@ try {
     if (!shot.caption) await page.evaluate(() => document.getElementById("demo-cap").remove());
 
     const total = Math.round(shot.seconds * VIDEO.fps);
-    const box = await page.locator("canvas").first().boundingBox().catch(() => null);
-    const cx = box ? box.x + box.width / 2 : VIEWPORT.width / 2;
-    const cy = box ? box.y + box.height / 2 : VIEWPORT.height / 2;
     let dragging = null;
     const scrolls = new Map(); // action -> { from, to }
 
@@ -59,12 +59,15 @@ try {
           const k = (t - a.at) / a.over;
           if (k >= 0 && k <= 1) {
             const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; // ease in-out
+            const [fx, fy] = a.from ?? [0.5, 0.22];
+            const sx = VIEWPORT.width * fx;
+            const sy = VIEWPORT.height * fy;
             if (dragging !== a) {
-              await page.mouse.move(cx, cy);
+              await page.mouse.move(sx, sy);
               await page.mouse.down();
               dragging = a;
             }
-            await page.mouse.move(cx + a.dx * e, cy + a.dy * e);
+            await page.mouse.move(sx + a.dx * e, sy + a.dy * e);
           } else if (dragging === a && k > 1) {
             await page.mouse.up();
             await page.mouse.move(VIEWPORT.width - 5, VIEWPORT.height / 2); // park: no hover tooltip
@@ -90,7 +93,7 @@ try {
       const fade = Math.max(0, 1 - Math.min(t, shot.seconds - t) / FADE);
       await page.evaluate((o) => (document.getElementById("demo-fade").style.opacity = String(o)), fade);
       await page.clock.runFor(1000 / VIDEO.fps);
-      await page.screenshot({ path: join(frames, `${String(n++).padStart(5, "0")}.png`) });
+      await page.screenshot({ path: join(frames, `${String(n++).padStart(5, "0")}.png`), timeout: 120000 });
     }
     if (dragging) await page.mouse.up();
     process.stdout.write(`shot done (${n} frames)\n`);
@@ -107,7 +110,7 @@ const ff = (args) => execFileSync("ffmpeg", ["-y", "-loglevel", "error", ...args
 ff(["-framerate", String(VIDEO.fps), "-i", join(frames, "%05d.png"),
   "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "slow", "-movflags", "+faststart", mp4]);
 ff(["-i", mp4, "-vf",
-  "fps=10,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
+  "fps=8,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
   gif]);
-rmSync(frames, { recursive: true });
+if (!process.env.FRAMES) rmSync(frames, { recursive: true });
 console.log("wrote", mp4, "and", gif);
