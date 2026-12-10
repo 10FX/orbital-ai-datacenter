@@ -45,7 +45,7 @@ All electrical power ends up as heat: *Q = P_load + PMAD losses*.
 
 ## 4. Structure and stiffness
 
-Each wing is a rectangle of aspect ratio 3. Its first bending mode scales as *f = f_ref (L_ref / L)²* with *f_ref = 0.1 Hz* at *L_ref = 12.5 m* (ROSA-class wing). The attitude control needs *f ≥ 0.01 Hz* (approx.). This single law reproduces the research finding that nothing has been designed above ~150–200 kW per satellite: with two wings the wall sits at ~210 kW. More, shorter wings push it back (with *n* wings, *f ∝ n*).
+Each wing is a rectangle of aspect ratio 3. Its first bending mode scales as *f = f_ref (L_ref / L)²* with *f_ref = 0.1 Hz* at *L_ref = 12.5 m* (ROSA-class wing). The attitude control needs *f ≥ 0.01 Hz* (approx.). This single law reproduces the research finding that nothing has been designed above ~150–200 kW per satellite: with two wings the wall sits at ~140 kW (wings sized like iROSA; ~210 kW before the December 2026 calibration). More, shorter wings push it back (with *n* wings, *f ∝ n*).
 
 ADCS, frame, harness, hinges = 25 % of the mass of everything else (Turyshev).
 
@@ -137,17 +137,18 @@ Check: Google's Suncatcher paper quotes ~150 rad/year at 650 km dawn-dusk behind
 | --- | --- | --- | --- |
 | ISS orbital period | 92.92 min | 92.91 min | match |
 | ISS radiators, W per m² at ~280 K | 147 | 127 | match (very temperature-sensitive) |
-| ISS radiators, kg per m² | 14.2 | 5 | engine optimistic: modern target, never flown at size |
-| iROSA, W per m² of wing (BOL) | 246 | 367 | engine optimistic: no cell heating, booms or gaps |
+| ISS radiators, kg per m² | 14.2 | 5 | engine optimistic for the modern honeycomb target (now TRL 5); the ISS panels (`iss_heritage`, 14.2 kg/m²) are in the catalogue too |
+| iROSA, W per m² of wing (BOL) | 246 | 245 | calibrated: `packing` now covers booms, gaps and hot cells (was 367) |
 | Starcloud-1 mass | 60 kg | 100 kg | engine cautious below a few kW |
 | Suncatcher M1, TPUs on ~1 kW | 1 | 1.4 | match (power only; heat build-up not modelled) |
 | SpaceX AI1 radiator (announced) | 110 m² | 148 m² | engine cautious |
 
-A test pins each verdict, so a change to the engine or the catalogue that flips one has to be deliberate.
+A test pins each verdict, so a change to the engine or the catalogue that flips one has to be deliberate. The NSGA-II search reads its technology sets from these readiness levels (`current` = TRL 7+, `near_term` = TRL 4+), and the Optimiser tab has a *Flown parts only* switch.
 
 ## Known simplifications
 
 - Circular orbits, no J2 drift in the 3D view, cylindrical shadow.
+- Body-mounted radiators have no size cap yet: at MW scale the optimiser can use more one-sided panel than a real bus could carry.
 - Single-law stiffness; real wings depend on boom design and tension.
 - Costs are order-of-magnitude (GPU list prices, 1,000 USD/kg bus, 3 %/year operations).
 - Debris flux is a coarse table to recalibrate with ESA MASTER.

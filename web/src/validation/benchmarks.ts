@@ -7,7 +7,7 @@ import { evaluateSatellite } from "../engine/satellite";
 import type { SatelliteDesign } from "../engine/types";
 
 export type Basis = "measured" | "announced";
-export type Verdict = "match" | "optimistic" | "pessimistic";
+export type Verdict = "match" | "calibrated" | "optimistic" | "pessimistic";
 
 export interface Benchmark {
   id: string;
@@ -26,6 +26,8 @@ export interface Benchmark {
   tolerance: number;
   /** Does a higher model value make the design look better than it is? */
   higherIsOptimistic: boolean;
+  /** The catalogue was fitted on this case: agreement here is by construction, not a test. */
+  calibrated?: boolean;
   /** What the gap means, or why it is fine. */
   reading: [en: string, fr: string];
   sources: string[];
@@ -96,11 +98,11 @@ export const BENCHMARKS: Benchmark[] = [
     reality: ISS_RAD_MASS / ISS_RAD_AREA,
     realityNote: ["1,123 kg per 79 m² panel, deployment mechanism included", "1 123 kg par panneau de 79 m², mécanisme de déploiement compris"],
     model: () => find(catalog.radiators, "honeycomb_2s").kg_per_m2,
-    modelNote: ["Catalogue value for two-sided honeycomb panels", "Valeur du catalogue pour les panneaux nid d'abeille double face"],
+    modelNote: ["Modern honeycomb target used by most designs", "Cible nid d'abeille moderne utilisée par la plupart des designs"],
     tolerance: 0.25, higherIsOptimistic: false,
     reading: [
-      "The engine uses a modern target almost 3x lighter than the ISS radiators (1990s design, heavy deployment mechanism). Nothing that light has flown at this size yet.",
-      "Le moteur utilise une cible moderne presque 3 fois plus légère que les radiateurs de l'ISS (conception des années 1990, mécanisme lourd). Rien d'aussi léger n'a encore volé à cette taille.",
+      "The modern honeycomb panel most designs use is a target almost 3x lighter than the ISS radiators. Nothing that light has flown at this size, so it is now marked TRL 5. The ISS panels (14.2 kg/m², flown) are in the catalogue too, and the optimiser's flight-proven search only uses radiators that have flown.",
+      "Le panneau nid d'abeille moderne qu'utilisent la plupart des designs est une cible presque 3 fois plus légère que les radiateurs de l'ISS. Rien d'aussi léger n'a volé à cette taille : il est désormais classé TRL 5. Les panneaux de l'ISS (14,2 kg/m², ont volé) sont aussi au catalogue, et la recherche « éprouvé en vol » de l'optimiseur n'utilise que des radiateurs qui ont volé.",
     ],
     sources: ["nasa_atcs", "turyshev"],
   },
@@ -114,10 +116,10 @@ export const BENCHMARKS: Benchmark[] = [
       return (r.power.array_bol_kw * 1000) / r.area_m2.solar;
     },
     modelNote: ["Same III-V cells on a roll-out wing, beginning of life", "Mêmes cellules III-V sur aile déroulable, début de vie"],
-    tolerance: 0.25, higherIsOptimistic: true,
+    tolerance: 0.25, higherIsOptimistic: true, calibrated: true,
     reading: [
-      "The engine counts ~1.5x more power per m² of wing than iROSA delivers: it leaves out cell heating, the booms and the gaps between cells. Wings are therefore larger in reality, which brings the stiffness limit closer.",
-      "Le moteur compte environ 1,5 fois plus de puissance par m² d'aile qu'iROSA : il oublie l'échauffement des cellules, les mâts et les espaces entre cellules. Les ailes réelles sont donc plus grandes, ce qui rapproche la limite de rigidité.",
+      "Calibrated on iROSA in Dec. 2026. The engine used to count ~1.5x more power per m² of wing, leaving out cell heating, the booms and the gaps between cells. Wings are now ~1.5x larger, and the stiffness limit of one satellite fell from ~210 to ~140 kW.",
+      "Calé sur iROSA en déc. 2026. Le moteur comptait environ 1,5 fois plus de puissance par m² d'aile, en oubliant l'échauffement des cellules, les mâts et les espaces entre cellules. Les ailes sont désormais ~1,5 fois plus grandes, et la limite de rigidité d'un satellite est passée de ~210 à ~140 kW.",
     ],
     sources: ["nasa_irosa", "americaspace_irosa"],
   },
@@ -173,7 +175,7 @@ export function runBench(list: Benchmark[] = BENCHMARKS): BenchResult[] {
   return list.map((b) => {
     const value = b.model();
     const gap = value / b.reality - 1;
-    const verdict: Verdict = Math.abs(gap) <= b.tolerance ? "match" : (gap > 0) === b.higherIsOptimistic ? "optimistic" : "pessimistic";
+    const verdict: Verdict = Math.abs(gap) <= b.tolerance ? (b.calibrated ? "calibrated" : "match") : (gap > 0) === b.higherIsOptimistic ? "optimistic" : "pessimistic";
     return { ...b, value, gap, verdict };
   });
 }

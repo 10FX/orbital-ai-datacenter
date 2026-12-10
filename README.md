@@ -39,14 +39,14 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 
 | Question | Answer | Try it |
 | --- | --- | --- |
-| Mass per kW of compute | ~41 kg/kW launched, ~165 L/kW stowed, ~6 m²/kW deployed | [Reference satellite](https://orbital-ai-datacenter.vercel.app/station?preset=ref_100kw) |
-| What stops one satellite? | Not the launcher: the **stiffness of the solar wings**, ~220 kW with two wings | Growth tab |
-| Biggest satellite on one Starship | ~2.3 MW fits in 100 t, but needs ~11,000 m² of solar wings (4–5× the ISS) | [Biggest single satellite](https://orbital-ai-datacenter.vercel.app/station?preset=biggest_starship) |
-| Biggest assembled station | ~9 MW (ISS-class mass), ~18 MW (radiation restarts at 700 km), ~24 MW (debris), **~110 MW** (rigidity, ~800 m span) | [100 MW station](https://orbital-ai-datacenter.vercel.app/station?preset=station_100mw) |
+| Mass per kW of compute | ~41 kg/kW launched, ~167 L/kW stowed, ~8.7 m²/kW deployed (solar wings calibrated on the ISS iROSA) | [Reference satellite](https://orbital-ai-datacenter.vercel.app/station?preset=ref_100kw) |
+| What stops one satellite? | Not the launcher: the **stiffness of the solar wings**, ~140 kW with two wings | Growth tab |
+| Biggest satellite on one Starship | ~2.3 MW fits in 100 t, but needs ~17,600 m² of solar wings (~7× the ISS) | [Biggest single satellite](https://orbital-ai-datacenter.vercel.app/station?preset=biggest_starship) |
+| Biggest assembled station | ~9 MW (ISS-class mass), ~16 MW (debris), ~18 MW (radiation restarts at 700 km), **~72 MW** (rigidity, ~800 m span) | [100 MW station](https://orbital-ai-datacenter.vercel.app/station?preset=station_100mw) |
 | Train a GPT-6-class model across 200 small satellites | Impossible: one copy needs ~334 Rubin GPUs, so satellites must split it and need ~28 Tbit/s each; lasers give ~0.4 | [Constellation](https://orbital-ai-datacenter.vercel.app/orbit?preset=constellation_sync) |
 | Can the announced projects do it? | Not at 30 MW with today's parts: their satellites are too small to hold a frontier model, so the lasers or the wings block them | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
-| Where to fly? | **400–500 km.** Trapped protons crash GPUs every few days; at 800 km a 6 MW station loses half its time to restarts, at 420 km under 10 % | Radiation, below |
-| Best architecture | **2–16 stations of 2–9 MW + DiLoCo.** GPT-6 class in 60 days for ~$20 B (15 × 7.7 MW), in 180 days for ~$6 B (4 × 8.9 MW) | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
+| Where to fly? | **~500 km.** Trapped protons crash GPUs every few days; at 800 km a 6 MW station loses half its time to restarts, at 420 km under 10 % | Radiation, below |
+| Best architecture | **5–22 stations of 5–7 MW + DiLoCo.** GPT-6 class in 60 days for ~$23 B (22 × 5.5 MW), in 180 days for ~$7 B (5 × 6.9 MW) | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
 
 | Every part, sourced | Known projects and your designs |
 | --- | --- |
@@ -86,7 +86,7 @@ flowchart LR
 
 - **One source of truth.** Every figure lives in [`data/catalog.json`](data/catalog.json) with its source (NVIDIA, Supermicro, NASA, Tesat, Busek, EnerSys, Google Suncatcher, BCG, ESA…) and an `approx` flag when it is an estimate. The UI shows those flags next to each limit.
 - **Two engines, one model.** The browser needs instant feedback, studies need Python. Both implement [the same equations](docs/MODEL.md); a test fails if they drift apart on any preset.
-- **Tested against the research.** Python tests assert the published orders of magnitude (~40 kg/kW, ~1 m² of radiator per kW at 350 K, the ~200 kW / ~10 MW / ~100 MW walls, ~334 Rubin GPUs per GPT-6-class replica).
+- **Tested against the research.** Python tests assert the published orders of magnitude (~40 kg/kW, ~1 m² of radiator per kW at 350 K, the ~140 kW / ~10 MW / ~70 MW walls, ~334 Rubin GPUs per GPT-6-class replica).
 - **Growth walls by bisection.** The engine grows a design (GPUs per satellite, or cells per station) and finds where each of ~15 physical limits binds: launcher mass and fairing, wing and radiator stiffness, GPU junction temperature, radiation dose and restarts, debris, laser bandwidth and range, propellant, launch cadence, assembly heritage.
 - **Radiation.** Trapped protons and electrons (NASA AP8/AE8 via IRBEM) averaged over the orbit, dose behind aluminium, single-event error rates measured by Google on TPUs, and the time lost to restarts with optimal checkpointing (Young), calibrated on Meta's Llama 3 failure log. Checked against Suncatcher: 180 vs. 150 rad/year at 650 km.
 - **Bill of materials.** Each satellite is a list of parts. Solar array, battery, radiator area and attitude-control units are sized automatically or set by hand, and a part set too small shows up as a limit (supply, battery energy, momentum, junction temperature).
@@ -142,11 +142,11 @@ npm run all
 ```
 $ uv run orbitalsim walls ref_100kw
 Growing Reference satellite, 100 kW until each limit binds:
-       78 GPUs     0.22 MW  Solar wing stiffness
-      161 GPUs     0.45 MW  Launcher mass (Falcon 9 (reusable))
-      185 GPUs     0.52 MW  Deployed area vs. heritage
-      308 GPUs     0.86 MW  Debris impacts (1–10 cm) over lifetime
-      325 GPUs     0.91 MW  Fairing volume (Falcon 9 (reusable))
+       49 GPUs     0.14 MW  Solar wing stiffness
+      123 GPUs     0.34 MW  Deployed area vs. heritage
+      159 GPUs     0.45 MW  Launcher mass (Falcon 9 (reusable))
+      206 GPUs     0.58 MW  Debris impacts (1–10 cm) over lifetime
+      320 GPUs     0.90 MW  Fairing volume (Falcon 9 (reusable))
       522 GPUs     1.46 MW  Radiator wing stiffness
 ```
 
@@ -154,9 +154,9 @@ Growing Reference satellite, 100 kW until each limit binds:
 $ uv run orbitalsim walls station_100mw
 Growing Assembled station, 100 MW until each limit binds:
        93 cells    9.11 MW  Assembly experience (ISS mass)
+      164 cells   16.07 MW  Station debris impacts per year
       179 cells   17.54 MW  Radiation restarts (marginal compute)
-      246 cells   24.11 MW  Station debris impacts per year
-    1,104 cells  108.19 MW  Station span (rigidity, attitude)
+      738 cells   72.32 MW  Station span (rigidity, attitude)
 ```
 
 </details>
@@ -165,11 +165,12 @@ Growing Assembled station, 100 MW until each limit binds:
 <summary>What the optimiser says, in detail</summary>
 
 - **Small-satellite constellations never make the front** for training: the GPT-6-class model does not fit in one satellite, and synchronous training across satellites needs ~100× the laser bandwidth available.
-- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (5–8 MW each), as many as the deadline needs: 15 × 7.7 MW for 60 days, 8 × 8.4 MW for 100 days, 4 × 8.9 MW for 180 days.
-- **Beyond heritage**, one single station wins up to ~60 MW: one replica means no DiLoCo loss. Above that, radiation restarts make several stations cheaper (3 × 35 MW for a two-month run).
-- **Radiation pulls everything down to 400–450 km.** Each crash rolls the whole synchronous group back to its last checkpoint. The optimiser also adds 1.5–10 kg of aluminium per GPU (13–70 mm) and runs the radiators at 363 K, the hottest the GPU junction allows.
-- Cost per MW barely moves across the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter; radiation adds ~6–15 %): **architecture decides feasibility and training time, not unit cost**.
-- The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations go back to 500 km with thin shields, and one station wins up to ~80 MW beyond heritage.
+- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always assembled stations of 5–7 MW, as many as the deadline needs: 22 × 5.5 MW for 60 days, 12 × 5.7 MW for 100 days, 5 × 6.9 MW for 180 days. With wings sized like iROSA, the ISS array-area limit now binds before the ISS mass for the fastest runs.
+- **Beyond heritage**, three big stations win at every deadline: 3 × 35 MW for 60 days, 3 × 21 MW for 100 days, 3 × 11 MW for 180 days. Radiation restarts keep any single station from growing further.
+- **Radiation pulls everything down to ~480–525 km.** Each crash rolls the whole synchronous group back to its last checkpoint. The optimiser also adds 20–80 mm of aluminium around the GPUs and runs the radiators at 363 K, the hottest the GPU junction allows.
+- **Only flown parts in the search.** The optimiser reads each part's readiness from the catalogue and only uses TRL 7+ radiators, lasers and launchers. It now picks one-sided body-mounted radiators (5 kg/m², flown) over the ISS deployable wings (14 kg/m²); the lighter honeycomb panels (TRL 5) are left out.
+- Cost per MW barely moves across the front (~$0.8 B per MW over 20 years, ~3× a ground datacenter; radiation adds ~6–15 %): **architecture decides feasibility and training time, not unit cost**.
+- The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations go back to ~500 km with thin shields and single stations grow much larger beyond heritage (not re-run since the December 2026 calibration).
 
 </details>
 

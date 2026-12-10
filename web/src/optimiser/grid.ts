@@ -23,7 +23,13 @@ export interface GridQuery {
   merchantOnly: boolean;
   /** Also try launch prices that are only projected (mid-2030s). */
   futureLaunch?: boolean;
+  /** Platform parts (solar, radiators, lasers, launchers) limited to TRL >= 7. */
+  provenOnly?: boolean;
 }
+
+/** Readiness a platform part needs in the "flight-proven parts" search. */
+export const PROVEN_TRL = 7;
+const proven = (q: GridQuery) => (x: { evidence?: { trl: number } }) => !q.provenOnly || (x.evidence?.trl ?? 0) >= PROVEN_TRL;
 
 export interface Tech {
   gpu: string; solar: string; radiator: string; launcher: string; isl: string;
@@ -103,12 +109,13 @@ function walker(nodes: number) {
 export function* scenarios(c: CaseId, q: GridQuery): Generator<{ tech: Tech; sc: Scenario }> {
   const gpus = catalog.gpus.filter((g) => !q.merchantOnly || g.availability !== "captive").map((g) => g.id);
   const station = c === "station" || c === "stations_diloco";
-  const isls = catalog.isl_terminals.filter((t) => (c === "formation" ? t.range_km < 50 : t.range_km >= 50)).map((t) => t.id);
+  const ok = proven(q);
+  const isls = catalog.isl_terminals.filter(ok).filter((t) => (c === "formation" ? t.range_km < 50 : t.range_km >= 50)).map((t) => t.id);
   const sizes = station ? SIZES_CELL : SIZES_SAT;
   for (const gpu of gpus)
-    for (const solar of catalog.solar.map((x) => x.id))
-      for (const radiator of catalog.radiators.map((x) => x.id))
-        for (const launcher of catalog.launchers.filter((x) => q.futureLaunch || !x.id.startsWith("future")).map((x) => x.id))
+    for (const solar of catalog.solar.filter(ok).map((x) => x.id))
+      for (const radiator of catalog.radiators.filter(ok).map((x) => x.id))
+        for (const launcher of catalog.launchers.filter(ok).filter((x) => q.futureLaunch || !x.id.startsWith("future")).map((x) => x.id))
           for (const isl of isls)
             for (const satKw of sizes) {
               const gpu_count = Math.max(1, Math.round(satKw / gpuKw(gpu)));

@@ -96,7 +96,11 @@ function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; on
               <b>{limitLabel(r.closest.wall, r.closest.scenario)}</b> ({fmt(r.closest.wall.ratio, 1)}×).
             </p>
           ) : (
-            <p>{tr("No design can train this model this way.", "Aucun design ne peut entraîner ce modèle ainsi.")}</p>
+            <p>
+              {r.evaluated === 0
+                ? tr("No flown part fits this case yet (its short-range lasers are TRL 4).", "Aucune pièce qui a volé ne convient encore à ce cas (ses lasers courte portée sont TRL 4).")
+                : tr("No design can train this model this way.", "Aucun design ne peut entraîner ce modèle ainsi.")}
+            </p>
           )}
           <span className="op-count">{tr(`${fmt(r.evaluated, 0)} designs tried`, `${fmt(r.evaluated, 0)} designs essayés`)}</span>
         </div>
@@ -140,7 +144,7 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
     };
     id = window.setTimeout(step, 400);
     return () => clearTimeout(id);
-  }, [q.fleetMw, q.heritage, q.merchantOnly, q.futureLaunch]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q.fleetMw, q.heritage, q.merchantOnly, q.futureLaunch, q.provenOnly]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const winner = useMemo(() => {
     let w: CaseId | null = null;
@@ -197,6 +201,9 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
           <div className="op-toggles">
             <button className={`chip ${q.heritage ? "on" : ""}`} onClick={() => setQ({ ...q, heritage: !q.heritage })} aria-pressed={q.heritage}>
               {tr("Within flight heritage", "Dans l'expérience de vol")}
+            </button>
+            <button className={`chip ${q.provenOnly ? "on" : ""}`} onClick={() => setQ({ ...q, provenOnly: !q.provenOnly })} aria-pressed={!!q.provenOnly}>
+              {tr("Flown parts only (TRL 7+)", "Pièces qui ont volé (TRL 7+)")}
             </button>
             <button className={`chip ${q.merchantOnly ? "on" : ""}`} onClick={() => setQ({ ...q, merchantOnly: !q.merchantOnly })} aria-pressed={q.merchantOnly}>
               {tr("Chips on sale only", "Puces en vente seulement")}
