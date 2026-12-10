@@ -11,6 +11,7 @@ from typing import Any
 
 from .catalog import Catalog, find
 from .orbit import air_density, debris_flux, orbit_info
+from .radiation import radiation_effects, solar_degradation
 
 BREAKDOWN_KEYS = (
     "compute",
@@ -38,6 +39,8 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     pw = cat["power"]
 
     orbit = orbit_info(d["altitude_km"], d["orbit"], d["inclination_deg"], d["beta_worst_deg"], cat)
+    radiation = radiation_effects(d, gpu, orbit["inclination_deg"], cat)
+    degradation = solar_degradation(solar["degradation_per_year"], d["altitude_km"], orbit["inclination_deg"], cat)
 
     # ---- Power ----------------------------------------------------------
     compute_kw = d["gpu_count"] * gpu["power_kw"]
@@ -52,7 +55,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
 
     recharge_kw = eclipse_energy_kwh / (sun_h * bat["round_trip"]) if sun_h > 0 else 0.0
     array_eol_kw = (load_kw + recharge_kw) / pw["pmad_efficiency"]
-    array_bol_kw = array_eol_kw / (1 - solar["degradation_per_year"]) ** d["lifetime_years"]
+    array_bol_kw = array_eol_kw / (1 - degradation) ** d["lifetime_years"]
     pmad_loss_kw = array_eol_kw * (1 - pw["pmad_efficiency"])
     solar_area = array_bol_kw * 1000 / (ph["solar_constant_w_m2"] * solar["efficiency"] * solar["packing"])
 
@@ -146,6 +149,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
 
     return {
         "orbit": orbit,
+        "radiation": {**radiation, "solar_degradation_per_year": degradation},
         "power": dict(
             compute_kw=compute_kw,
             isl_kw=isl_kw,

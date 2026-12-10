@@ -5,6 +5,7 @@ import type { Catalog, Limit, Scenario } from "./types";
 import { evaluateSatellite, type SatelliteResult } from "./satellite";
 import { debrisFlux, neighbourDistanceKm } from "./orbit";
 import { find } from "./catalog";
+import { restartWaste, type RestartWaste } from "./radiation";
 
 export interface ScenarioResult {
   sat: SatelliteResult;
@@ -21,6 +22,7 @@ export interface ScenarioResult {
     required_gbps_per_node: number; provided_gbps_per_node: number; efficiency: number;
     train_days: number | null; tokens_per_s: number | null; feasible: boolean; note: string;
   };
+  radiation: RestartWaste & { domain_gpus: number };
   cost_usd: { capex: number; total: number; per_mw_20y: number; vs_ground: number };
   limits: Limit[];
   first: Limit | null;
@@ -61,6 +63,8 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
       `Drag makeup over the lifetime (${sat.propulsion.dv_total_m_s.toFixed(0)} m/s). Low orbits burn fuel fast.`),
     lim("debris_sat", "Debris impacts (1–10 cm) over lifetime", "orbit", sat.kpi.debris_hits_lifetime, L.max_expected_debris_hits_lifetime, "hits", true,
       "Expected impacts by objects too small to track and avoid, on the whole deployed area.", true, false, true),
+    lim("tid_lifetime", "Total ionising dose over lifetime (x2 margin)", "radiation", sat.radiation.design_krad, sat.radiation.tid_tolerance_krad, "krad", false,
+      `Trapped-belt dose behind ${sat.radiation.shield_mm.toFixed(1)} mm of aluminium, x2 design margin, against the dose where commercial HBM starts to fail (~2 krad). More shielding or a lower orbit.`),
   ];
 }
 
@@ -126,7 +130,12 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   }
   const provided = node.isl_gbps;
   const bwFactor = required > 0 ? Math.min(1, provided / required) : 1;
-  const efficiency = feasible ? wl.mfu * effFactor * bwFactor : 0;
+  // Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
+  const domain = wl.kind === "training"
+    ? (nodes === 1 || (fits && sc.strategy === "diloco") ? node.gpus : fleet.gpus)
+    : Math.min(minGpus, node.gpus);
+  const rw = restartWaste(domain, sat.radiation, cat, wl.kind);
+  const efficiency = feasible ? wl.mfu * effFactor * bwFactor * rw.goodput : 0;
   const avail = cat.economics.availability;
   let trainDays: number | null = null;
   let tokensPerS: number | null = null;
@@ -155,6 +164,10 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
       lim("station_debris", "Station debris impacts per year", "orbit", debrisFlux(sc.satellite.altitude_km, cat) * (nodeArea / 1e6), SL.max_debris_hits_per_year, "hits/yr", true,
         "Untrackable 1–10 cm impacts per year on the whole sheet; each one needs inspection or a cell swap.", true, false, true),
     );
+  }
+  if (wl.kind === "training") {
+    limits.push(lim("radiation_restarts", "Radiation restarts (marginal compute)", "radiation", rw.marginal, 1, "", true,
+      `Proton hits crash a GPU or its host ~${rw.interrupts_per_day.toFixed(rw.interrupts_per_day < 10 ? 1 : 0)} times a day in this ${Math.round(domain)}-GPU synchronous group; each crash rolls the whole group back to its last checkpoint (${(rw.waste * 100).toFixed(0)} % of the time lost). Above 1, adding GPUs to the group lowers its useful compute.`));
   }
   if (nodes > 1 || (wl.kind === "training" && !fits)) {
     if (required > 0) {
@@ -190,6 +203,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
       required_gbps_per_node: required, provided_gbps_per_node: provided, efficiency,
       train_days: trainDays, tokens_per_s: tokensPerS, feasible, note,
     },
+    radiation: { domain_gpus: domain, ...rw },
     cost_usd: { capex, total, per_mw_20y, vs_ground: per_mw_20y / cat.economics.ground_usd_per_mw_20y },
     limits,
     first: limits[0] ?? null,

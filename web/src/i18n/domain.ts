@@ -102,6 +102,8 @@ const LIMIT_FR: Record<string, string> = {
   isl_bandwidth: "Débit laser par nœud",
   isl_range: "Portée laser jusqu'au voisin",
   cluster_spacing: "Espacement de la formation vs. taille du nœud",
+  tid_lifetime: "Dose ionisante totale sur la durée de vie (marge ×2)",
+  radiation_restarts: "Redémarrages dus aux radiations (calcul marginal)",
   launch_cadence: "Cadence de lancement",
   budget: "Budget",
 };
@@ -175,6 +177,16 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
         : l.detail;
     case "launch_cadence":
       return `${Number.isFinite(r.fleet.launches) ? fmt(r.fleet.launches, 0) : "∞"} lancements à ${launcher?.launches_per_year}/an pour ${launcher ? itemName(launcher) : ""}.`;
+    case "tid_lifetime": {
+      const rad = s.radiation;
+      return `Dose des ceintures de radiations derrière ${rad ? fmt(rad.shield_mm, 1) : "?"} mm d'aluminium, marge de conception ×2, face à la dose où la HBM commerciale commence à lâcher (~2 krad). Plus de blindage ou une orbite plus basse.`;
+    }
+    case "radiation_restarts": {
+      const rw = r.radiation;
+      return rw
+        ? `Les protons font planter un GPU ou son hôte ~${fmt(rw.interrupts_per_day, rw.interrupts_per_day < 10 ? 1 : 0)} fois par jour dans ce groupe synchrone de ${fmt(rw.domain_gpus, 0)} GPU ; chaque plantage ramène tout le groupe à son dernier point de reprise (${fmt(rw.waste * 100, 0)} % du temps perdu). Au-dessus de 1, ajouter des GPU au groupe réduit son calcul utile.`
+        : l.detail;
+    }
     case "budget":
       return "Matériel + lancement + opérations sur la durée de vie du satellite.";
     default:

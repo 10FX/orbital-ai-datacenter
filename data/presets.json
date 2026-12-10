@@ -176,7 +176,7 @@
       "satellite": {
         "gpu": "rubin",
         "gpu_count": 12,
-        "shielding_kg_per_gpu": 1,
+        "shielding_kg_per_gpu": 2,
         "solar": "si_rollout",
         "solar_wings": 2,
         "radiator": "honeycomb_2s",
@@ -218,7 +218,7 @@
       "satellite": {
         "gpu": "rubin",
         "gpu_count": 55,
-        "shielding_kg_per_gpu": 1,
+        "shielding_kg_per_gpu": 2.5,
         "solar": "si_rollout",
         "solar_wings": 2,
         "radiator": "honeycomb_2s",
@@ -260,7 +260,7 @@
       "satellite": {
         "gpu": "rubin",
         "gpu_count": 55,
-        "shielding_kg_per_gpu": 1,
+        "shielding_kg_per_gpu": 2.5,
         "solar": "si_rollout",
         "solar_wings": 2,
         "radiator": "honeycomb_2s",
