@@ -7,7 +7,7 @@ import ConfigPanel from "../components/ConfigPanel";
 import ResultsPanel from "../components/ResultsPanel";
 import GlobeView from "../components/GlobeView";
 import SatelliteView from "../components/SatelliteView";
-import ParetoView from "../components/ParetoView";
+import OptimiserPage from "../optimiser/OptimiserPage";
 import AppHeader, { type Tab } from "../app/AppHeader";
 import StationGallery from "../pages/StationGallery";
 import OrbitPage from "../orbit/OrbitPage";
@@ -174,7 +174,7 @@ export default function Lab() {
         <OrbitPage seed={scenario} webgl={webgl} focus={focus} />
       ) : view === "pareto" ? (
         <main className="lab-pareto">
-          <ParetoView
+          <OptimiserPage
             onLoad={(sc) => {
               setScenario(sc);
               setView("satellite");
