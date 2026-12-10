@@ -1,0 +1,14 @@
+{
+  "name": "orbital-ai-datacenter-showcase",
+  "private": true,
+  "type": "module",
+  "description": "Scripted screenshots and demo video for the README",
+  "scripts": {
+    "shots": "node capture.mjs",
+    "video": "node video.mjs",
+    "all": "node capture.mjs && node video.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.56.0"
+  }
+}

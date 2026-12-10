@@ -1,56 +1,97 @@
-# Orbital AI Datacenter Simulator
+<div align="center">
 
-**Live demo: [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacenter.vercel.app)**
+# Orbital AI Datacenter
 
 **How big can an AI datacenter in orbit get before physics says no?**
 
-An interactive simulator to design satellites, in-orbit-assembled stations and constellations for AI training and inference, with today's hardware (NVIDIA Rubin, roll-out solar wings, two-sided radiators, laser links, Starship and Falcon 9). Change a block, and the budgets (power, heat, mass, stowed volume, deployed area, FLOPS, bandwidth, cost) and the list of physical limits update instantly, in 3D, at real scale.
+An open-source simulator that designs satellites, in-orbit-assembled stations and constellations for AI training and inference with today's hardware, and finds the physical wall that stops each one.
 
-![AI1-class 150 kW satellite at real scale, Earth below at its true size from 600 km](docs/img/satellite.png)
+[**Live demo →**](https://orbital-ai-datacenter.vercel.app) &nbsp;·&nbsp; [Simulator](https://orbital-ai-datacenter.vercel.app/lab) &nbsp;·&nbsp; [Model and equations](docs/MODEL.md) &nbsp;·&nbsp; [Français](#en-français)
 
-*[Version française plus bas](#en-français).*
+[![CI](https://github.com/10FX/orbital-ai-datacenter/actions/workflows/ci.yml/badge.svg)](https://github.com/10FX/orbital-ai-datacenter/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-React%20%C2%B7%20three.js-3178c6)
+![Python](https://img.shields.io/badge/Python-pymoo%20NSGA--II-3776ab)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-## What it shows
+[![Demo: landing page, 3D satellite, 100 MW station, constellation on the globe, optimiser](docs/img/demo.gif)](docs/media/demo.mp4)
 
-| Question | Answer from the model | Where |
+<sub>30-second tour. Click for the full-resolution video (MP4).</sub>
+
+</div>
+
+## In 30 seconds
+
+- **The question.** Frontier AI needs gigawatts. In a dawn-dusk orbit the sun almost never sets and space takes the heat away. So how far can you push an AI datacenter in orbit, and what breaks first?
+- **The answer.** A single satellite tops out near **~220 kW** (its solar wings get too floppy, not the rocket). A station assembled in orbit leaves ISS experience at **~9 MW**, loses too much time to radiation crashes above ~12 MW at 700 km, and becomes too flexible near **~110 MW**. Small-satellite swarms **cannot** train a frontier model: the lasers between them are ~100× too slow. The best architecture, found by a genetic optimiser from scratch, is **a handful of 5–8 MW stations at 400–450 km, trained with DiLoCo**: a 10T-parameter MoE in two months for ~$7.4 B.
+- **The work.** A physics engine (power, heat, mass, structure, orbits, radiation, networking, cost) written twice (TypeScript for the browser, Python for studies) that agree to 6 decimals, a sourced catalogue of real components, a multi-objective optimiser over 19 design variables, an interactive 3D app at real scale, CI on every push, and a live site.
+
+## What the model finds
+
+| Question | Answer | Try it |
 | --- | --- | --- |
-| Mass per kW of compute | ~40 kg/kW, ~160 L/kW stowed, ~6 m²/kW deployed | Satellite budget |
-| What limits one satellite? | Not the launcher: the **stiffness of the solar wings**, around 200 kW with two wings | Growth walls |
-| Biggest satellite on one Starship | ~2.3 MW fits in 100 t, but needs ~14,000 m² of wings (4–5× the ISS) | Preset "Biggest single satellite" |
-| Biggest assembled station | ~9 MW (ISS-class assembly), ~25 MW (debris), ~110 MW (rigidity at ~800 m) | Preset "Assembled station, 100 MW" |
-| Training a 10T MoE across small satellites | Impossible: needs ~44 Tbit/s per satellite, lasers give ~0.4 | Preset "Constellation of 200 small satellites" |
-| Best architecture (NSGA-II over 18 design variables) | Within ISS heritage: **2–10 assembled stations of 6–9 MW**, each holding a full replica, synced with DiLoCo. 10T MoE in 60 days for ~$6.3 B (5 × 8 MW), in 30 days for ~$13 B (10 × 8.5 MW). Beyond heritage: one big station (36 MW for 60 days) | Tab "Optimiser" |
+| Mass per kW of compute | ~42 kg/kW launched, ~160 L/kW stowed, ~6 m²/kW deployed | [Reference satellite](https://orbital-ai-datacenter.vercel.app/lab?preset=ref_100kw) |
+| What stops one satellite? | Not the launcher: the **stiffness of the solar wings**, ~220 kW with two wings | Growth tab |
+| Biggest satellite on one Starship | ~2.3 MW fits in 100 t, but needs ~14,000 m² of wings (4–5× the ISS) | [Biggest single satellite](https://orbital-ai-datacenter.vercel.app/lab?preset=biggest_starship) |
+| Biggest assembled station | ~9 MW (ISS-class mass), ~12 MW (radiation restarts at 700 km), ~25 MW (debris), **~110 MW** (rigidity, ~800 m span) | [100 MW station](https://orbital-ai-datacenter.vercel.app/lab?preset=station_100mw) |
+| Train a 10T MoE across 200 small satellites | Impossible: ~44 Tbit/s needed per satellite, lasers give ~0.4 | [Constellation](https://orbital-ai-datacenter.vercel.app/lab?preset=constellation_sync&view=globe) |
+| Where to fly? | **400–450 km.** Trapped protons crash GPUs every few days; at 800 km a 6 MW station loses half its time to restarts, at 420 km under 10 % | Radiation, below |
+| Best architecture (NSGA-II, 19 variables) | **2–15 stations of 5–8 MW + DiLoCo.** 10T MoE in 60 days for ~$7.4 B (6 × 7.4 MW), in 30 days for ~$16 B (15 × 6.4 MW) | [Optimiser](https://orbital-ai-datacenter.vercel.app/lab?view=pareto) |
 
-| Station of 1,000 docked cells (100 MW) | 200 satellites on the globe, laser links in red: the bottleneck |
+| A 150 kW satellite at real scale | A 100 MW station of 1,000 docked cells |
 | --- | --- |
-| ![Station](docs/img/station.png) | ![Constellation](docs/img/globe.png) |
+| ![Satellite](docs/img/satellite.png) | ![Station](docs/img/station.png) |
+| **200 satellites on the globe: laser links in red are the bottleneck** | **Pareto front of cost vs. training time** |
+| ![Constellation](docs/img/globe.png) | ![Optimiser](docs/img/optimiser.png) |
 
-## Features
+## Architecture
 
-- **Modular satellite configurator**: GPUs (Rubin, Blackwell Ultra), solar cells, number of wings, radiator type and temperature, battery, laser terminals, Hall thrusters, orbit, launcher, lifetime.
-- **Budgets** for every block: mass, stowed volume, deployed area, power, heat, PFLOPS, link bandwidth, cost (hardware, launch, operations) and cost per MW compared with a ground datacenter.
-- **Physical limits**, sorted from the most constraining, each with its physics and an "approx." tag when the input is an estimate: launcher mass and fairing volume, wing stiffness, deployed area vs. ISS heritage, GPU junction temperature, propellant, untrackable debris, laser bandwidth and range, model fit in HBM, launch cadence, budget, station span and assembly experience.
-- **Growth walls**: the engine grows the design (GPUs per satellite, or cells per station) and finds by bisection where each limit binds. This is the "what stops you first" chart.
-- **3D at real scale**: racks, wings, radiators, battery, tanks, terminals and thrusters sized from the budgets, a 1.8 m astronaut and the ISS footprint for scale. Flight-hardware look (solar cells, MLI, radiator tubes, rack LEDs, Hall thruster plumes) and the Earth below at the angular size it has from the chosen altitude. Station view as a sun-facing sheet of docked cells.
-- **Constellation on the globe**: Walker constellations or formation clusters, sun-synchronous dawn-dusk or inclined orbits, Earth with city lights, clouds, ocean glint and a sunlit atmosphere, satellites moving in accelerated real time and dimming in Earth's shadow, pulsing laser links coloured by whether they carry the workload, bloom and filmic tone mapping (dropped automatically on slow devices).
-- **Workloads**: train a 10T or 100T MoE, or serve a 10T MoE; synchronous vs. DiLoCo training; training time and tokens per second.
-- **Constellation optimiser** (pymoo NSGA-II): searches whole architectures (satellite or assembled station, GPU, cell size, wings, radiators, lasers, launcher, altitude, orbit, number of nodes, layout, DiLoCo or synchronous) for the Pareto front of cost, training time and margin to the physical walls, with and without the "heritage" limits. Each target (≤ 30, 60, 100, 180 days) is then polished by a single-objective GA. Every design on the front opens in the 3D simulator in one click.
-- **Shareable designs**: the whole scenario lives in the URL.
-
-## How it is built
-
+```mermaid
+flowchart LR
+  subgraph data["data/ · single source of truth"]
+    C["catalog.json<br/>components, physics, costs<br/>+ sources + approx flags"]
+    P["presets.json<br/>7 scenarios"]
+  end
+  subgraph py["engine/ · Python"]
+    E1["orbitalsim<br/>orbit · satellite · scenario"]
+    O["NSGA-II optimiser<br/>pymoo, 19 variables"]
+    CLI["CLI: evaluate · walls ·<br/>explore · optimise · czml"]
+  end
+  subgraph web["web/ · React + TypeScript"]
+    E2["TS engine<br/>same equations"]
+    UI["Landing page + 3D lab<br/>three.js / R3F"]
+  end
+  C --> E1 & E2
+  P --> E1 & E2
+  E1 --> O --> F["pareto_frontier.json"] --> UI
+  E1 --> R["reference_results.json"] -. "vitest: TS == Python to 1e-6" .-> E2
+  E2 --> UI
 ```
-data/            catalog.json (every component figure + sources + approx flags), presets.json, reference_results.json
-web/             Vite + React + TypeScript + three.js / React Three Fiber app
-  src/engine/    TypeScript physics engine (orbit, satellite, scenario, growth walls)
-engine/          Python twin of the engine: CLI, CZML export for CesiumJS, NSGA-II constellation optimiser (pymoo)
-docs/MODEL.md    the equations, assumptions and known simplifications
-```
 
-- **One source of truth.** All numbers live in [`data/catalog.json`](data/catalog.json), with their sources (NVIDIA, Supermicro, NASA, Tesat, Busek, EnerSys, Turyshev, Google Suncatcher, BCG, ESA) and an `approx` list per item.
-- **Two engines, one model.** The browser needs instant feedback (TypeScript); studies and batch runs are easier in Python. Both implement [the same equations](docs/MODEL.md); `orbitalsim reference` writes the Python results, and the TypeScript test suite checks it matches them to 6 decimals on every preset.
-- **Tested against the research.** The Python tests assert the published orders of magnitude: ~40 kg/kW, ~1 m² of radiator per kW at 350 K, ~1.35 kW of array per kW of compute, mass-limited launchers, the ~200 kW / ~10 MW / ~100 MW walls, ~556 GPUs per 10T replica.
-- **CI** on GitHub Actions runs ruff, pytest, the TypeScript type check, vitest and a production build.
+- **One source of truth.** Every figure lives in [`data/catalog.json`](data/catalog.json) with its source (NVIDIA, Supermicro, NASA, Tesat, Busek, EnerSys, Google Suncatcher, BCG, ESA…) and an `approx` flag when it is an estimate. The UI shows those flags next to each limit.
+- **Two engines, one model.** The browser needs instant feedback, studies need Python. Both implement [the same equations](docs/MODEL.md); a test fails if they drift apart on any preset.
+- **Tested against the research.** Python tests assert the published orders of magnitude (~40 kg/kW, ~1 m² of radiator per kW at 350 K, the ~200 kW / ~10 MW / ~100 MW walls, ~556 GPUs per 10T replica).
+- **Growth walls by bisection.** The engine grows a design (GPUs per satellite, or cells per station) and finds where each of ~15 physical limits binds: launcher mass and fairing, wing and radiator stiffness, GPU junction temperature, radiation dose and restarts, debris, laser bandwidth and range, propellant, launch cadence, assembly heritage.
+- **Radiation.** Trapped protons and electrons (NASA AP8/AE8 via IRBEM) averaged over the orbit, dose behind aluminium, single-event error rates measured by Google on TPUs, and the time lost to restarts with optimal checkpointing (Young), calibrated on Meta's Llama 3 failure log. Checked against Suncatcher: 180 vs. 150 rad/year at 650 km.
+- **Optimiser.** NSGA-II searches whole architectures (satellite or station, GPU, cell size, wings, radiators, shielding, lasers, launcher, altitude, orbit, number of nodes, layout, DiLoCo or synchronous) for the Pareto front of cost, training time and margin to the walls, then each deadline is polished by a single-objective GA.
+
+## How it was built
+
+This project is also an experiment in building with AI, end to end. The question, the scope and every decision are mine; [Claude](https://claude.ai) (Anthropic) worked as research assistant and pair programmer:
+
+1. **Research.** A literature review of orbital compute (Google Suncatcher, Turyshev, NVIDIA, BCG, Bain, ESA) became a sourced catalogue, with every estimate flagged.
+2. **Model first.** Equations written down in [`docs/MODEL.md`](docs/MODEL.md) before code, then checked against the published orders of magnitude.
+3. **Two engines, cross-checked.** Python for studies, TypeScript for the browser, held together by a test.
+4. **Search, not guess.** The final architecture comes out of a multi-objective optimiser, not from intuition.
+5. **Ship it.** CI on every pull request, automatic deploys to Vercel, scripted screenshots and demo video ([`showcase/`](showcase/)).
+
+## Stack
+
+| | |
+| --- | --- |
+| Web | React 19, TypeScript, Vite, three.js / React Three Fiber, postprocessing, Motion |
+| Engine | Python 3, NumPy, pymoo (NSGA-II), uv, ruff, pytest |
+| Quality | vitest, cross-engine reference test, GitHub Actions |
+| Delivery | Vercel (every push to `main` redeploys), Playwright + ffmpeg for the demo media |
 
 ## Run it
 
@@ -58,22 +99,27 @@ docs/MODEL.md    the equations, assumptions and known simplifications
 # Web app
 cd web
 npm install
-npm run dev          # http://localhost:5173
-npm test             # engine tests (incl. TS == Python check)
+npm run dev          # http://localhost:5173 (landing) and /lab (simulator)
+npm test             # engine tests, including TS == Python
 
 # Python engine
 cd engine
 uv sync --extra dev --extra optim
 uv run orbitalsim presets
 uv run orbitalsim evaluate ref_100kw
-uv run orbitalsim walls ref_100kw          # where each limit binds when you grow it
-uv run orbitalsim explore ref_100kw        # grid search + Pareto front (power vs. cost/kW)
-uv run orbitalsim optimise                 # NSGA-II, ~2 min: writes data/pareto_frontier_10t_moe.json for the web app
+uv run orbitalsim walls ref_100kw          # where each limit binds as you grow it
+uv run orbitalsim optimise                 # NSGA-II, ~2 min, writes data/pareto_frontier_10t_moe.json
 uv run orbitalsim czml constellation_sync > fleet.czml   # open in CesiumJS
 uv run pytest
+
+# Screenshots and demo video (Playwright + ffmpeg)
+cd showcase
+npm install && npx playwright install chromium
+npm run all
 ```
 
-Deploy: the `web/` folder is a static Vite app, deployed on Vercel at [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacenter.vercel.app) (`vercel.json` included, root directory `web`, every push to `main` redeploys).
+<details>
+<summary>Example CLI output</summary>
 
 ```
 $ uv run orbitalsim walls ref_100kw
@@ -96,18 +142,22 @@ $ uv run orbitalsim optimise
   Train in ≤ 60 days        Single assembled station       1 × 40.7 MW    60.0 days     7.5 B USD  margin 5.45 (station_mass)
 ```
 
-### What the optimiser says
+</details>
 
-![Pareto front of the constellation optimiser](docs/img/optimiser.png)
+<details>
+<summary>What the optimiser says, in detail</summary>
 
 - **Small-satellite constellations never make the front** for training: the 10T model does not fit in one satellite, and synchronous training across satellites needs ~100× the laser bandwidth available.
-- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (5–8 MW each), as many as the deadline needs. This is the hybrid architecture of the research, found from scratch.
+- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (5–8 MW each), as many as the deadline needs.
 - **Beyond heritage**, one single station wins up to ~40 MW: one replica means no DiLoCo loss. Above that, radiation restarts make several stations cheaper (5 × 18 MW for a one-month run).
-- **Radiation pulls everything down to 400–450 km.** Trapped protons crash a GPU or its host every few days; each crash rolls the whole synchronous group back to its last checkpoint. At 800 km a 6 MW station loses half its time this way, at 420 km under 10 %. The optimiser also adds 1.5–10 kg of aluminium per GPU (13–70 mm) and runs the radiators at 363 K, the hottest the GPU junction allows.
+- **Radiation pulls everything down to 400–450 km.** Each crash rolls the whole synchronous group back to its last checkpoint. The optimiser also adds 1.5–10 kg of aluminium per GPU (13–70 mm) and runs the radiators at 363 K, the hottest the GPU junction allows.
 - Cost per MW barely moves across the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter; radiation adds ~6–15 %): **architecture decides feasibility and training time, not unit cost**.
 - The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations go back to 500 km with thin shields, and one station wins up to ~80 MW beyond heritage.
 
-### Radiation
+</details>
+
+<details>
+<summary>Radiation vs. altitude</summary>
 
 ![Dose and restarts vs. altitude](docs/img/radiation.png)
 
@@ -116,21 +166,19 @@ $ uv run orbitalsim optimise
 | Dose, rad(Si)/year | 26 | 64 | 180 | 410 | 940 | 3,800 |
 | Largest useful synchronous station (2.5 kg/GPU) | ~100 MW | ~47 MW | ~22 MW (600 km) | ~12 MW (700 km) | — | — |
 
-Trapped protons (AP8) and electrons (AE8) are averaged over the orbit and turned into dose behind aluminium (SHIELDOSE-like). The check against Google's Suncatcher paper: 180 vs. 150 rad/year at 650 km. More than 90 % of the dose below 1,000 km comes from the South Atlantic Anomaly; above, the orbit enters the inner Van Allen belt. Dose limits a commercial GPU's life (HBM misbehaves from ~2 krad), and single-event effects measured by Google on a TPU (one silent corruption per ~17 rad, one uncorrectable HBM error per ~44 rad) set how often training restarts. Details in [docs/MODEL.md](docs/MODEL.md#11-radiation).
+More than 90 % of the dose below 1,000 km comes from the South Atlantic Anomaly; above, the orbit enters the inner Van Allen belt. Dose limits a commercial GPU's life (HBM misbehaves from ~2 krad), and single-event effects (one silent corruption per ~17 rad, one uncorrectable HBM error per ~44 rad, measured on a TPU) set how often training restarts. Details in [docs/MODEL.md](docs/MODEL.md#11-radiation).
+
+</details>
 
 ## Limits of the model
 
-This is a first-order engineering model, not a mission design tool. Circular orbits, single-law wing stiffness, order-of-magnitude costs, a coarse debris table, static AP8/AE8 radiation belts without cosmic rays or solar flares, and radiation error rates measured on a Google TPU applied to NVIDIA GPUs. Every estimate is flagged in the catalogue and in the UI. See [docs/MODEL.md](docs/MODEL.md#known-simplifications).
+A first-order engineering model, not a mission design tool: circular orbits, single-law wing stiffness, order-of-magnitude costs, a coarse debris table, static AP8/AE8 belts without cosmic rays or solar flares, and radiation error rates measured on a Google TPU applied to NVIDIA GPUs. Every estimate is flagged in the catalogue and in the UI. See [known simplifications](docs/MODEL.md#known-simplifications).
 
-## Roadmap
-
-- SGP4 / skyfield propagation with J2 drift and real ground-station visibility.
-- CesiumJS view fed by the CZML export.
-- Editable component blocks in the 3D view.
+**Next:** SGP4 propagation with J2 drift and ground-station visibility, CesiumJS view from the CZML export.
 
 ## Sources
 
-Main references (full list with links in [`data/catalog.json`](data/catalog.json)): Turyshev, *arXiv 2604.27197*; Google Project Suncatcher, *arXiv 2511.19468*; NVIDIA Vera Rubin NVL72 space platform; Supermicro GB200 NVL72 datasheet; NASA advanced solar array wing; Tesat SCOT80; Busek BHT-6000; EnerSys ABSL; BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics; ESA Space Environment Report 2026; DiLoCo, *arXiv 2311.08105*; Scaling laws for DiLoCo, *arXiv 2503.09799*; NASA AP8/AE8 trapped-particle models via IRBEM; NIST PSTAR/ESTAR; Meta, *The Llama 3 herd of models*, arXiv 2407.21783; Young (1974) on optimal checkpointing.
+Turyshev, *arXiv 2604.27197* · Google Project Suncatcher, *arXiv 2511.19468* · NVIDIA Vera Rubin NVL72 space platform · Supermicro GB200 NVL72 datasheet · NASA advanced solar array wing · Tesat SCOT80 · Busek BHT-6000 · EnerSys ABSL · BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics · ESA Space Environment Report 2026 · DiLoCo, *arXiv 2311.08105* · Scaling laws for DiLoCo, *arXiv 2503.09799* · NASA AP8/AE8 via IRBEM · NIST PSTAR/ESTAR · Meta, *The Llama 3 herd of models*, arXiv 2407.21783 · Young (1974) on optimal checkpointing. Full list with links in [`data/catalog.json`](data/catalog.json).
 
 Earth textures: three.js examples (MIT), from NASA Visible Earth (public domain).
 
@@ -142,14 +190,12 @@ MIT.
 
 ## En français
 
-Démo en ligne : [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacenter.vercel.app).
+**Jusqu'où peut grandir un data center d'IA en orbite avant qu'une limite physique ne l'arrête ?** [Démo en ligne](https://orbital-ai-datacenter.vercel.app).
 
-**Jusqu'où peut grandir un data center d'IA en orbite avant qu'une limite physique ne l'arrête ?**
+Ce simulateur open source compose un satellite bloc par bloc (GPU, ailes solaires, radiateurs, batterie, liens laser, propulsion, structure), en fait une station assemblée en orbite ou une constellation, et affiche aussitôt les budgets (puissance, chaleur, masse, volume, surface, FLOPS, débit, coût) et les limites physiques, de la plus proche à la plus lointaine, en 3D et à l'échelle réelle.
 
-Ce simulateur permet de composer un satellite à partir de blocs (GPU, panneaux solaires, radiateurs, batterie, liens laser, propulsion, structure), d'en faire une station assemblée en orbite ou une constellation, et de voir aussitôt les budgets (puissance, chaleur, masse, volume rangé, surface déployée, FLOPS, débit, coût) et les limites physiques classées de la plus proche à la plus lointaine, en 3D et à l'échelle réelle, satellite seul ou constellation autour du globe.
+**Résultats.** Environ 42 kg par kW de calcul. Un satellite seul bute vers 220 kW sur la rigidité de ses ailes solaires, pas sur le lanceur. Une station assemblée sort de l'expérience ISS vers 9 MW et devient trop souple vers 110 MW. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) font planter les GPU : au-dessus de 450 km, une grande station perd trop de temps en redémarrages. Une constellation de petits satellites ne peut pas entraîner un modèle de 10 000 milliards de paramètres : les liens laser sont 100 fois trop lents. Un algorithme génétique multi-objectif (NSGA-II, 19 variables) retrouve seul la meilleure architecture : quelques stations de 5 à 8 MW vers 400-450 km, synchronisées par DiLoCo, par exemple 6 × 7,4 MW pour entraîner le modèle en 60 jours pour environ 7,4 milliards de dollars.
 
-Principaux résultats du modèle : ~40 kg/kW ; un satellite seul bute d'abord sur la rigidité des ailes solaires vers 200 kW, pas sur le lanceur ; une station assemblée sort de l'expérience ISS vers 9 MW et devient trop souple vers 100 MW ; une constellation de petits satellites ne peut pas entraîner un modèle de 10T paramètres faute de débit laser ; l'architecture hybride (quelques nœuds de 4 à 8 MW + DiLoCo) entraîne un MoE de 10T en deux à trois mois. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) sont modélisées : dose cumulée selon l'altitude, l'inclinaison et le blindage, erreurs et plantages des GPU, usure des panneaux, temps perdu en redémarrages.
+**Méthode.** Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`. Le moteur existe en Python (études, optimiseur) et en TypeScript (navigateur), et un test vérifie qu'ils donnent les mêmes résultats à 6 décimales.
 
-L'onglet « Optimiser » montre le front de Pareto calculé par un algorithme génétique multi-objectif (NSGA-II, pymoo) sur 19 variables de conception : coût, temps d'entraînement et marge aux limites physiques. Sans dépasser l'héritage ISS, la meilleure solution est toujours quelques stations assemblées de 5 à 8 MW synchronisées par DiLoCo (par exemple 6 × 7,4 MW : 60 jours et ~7,4 milliards de dollars), vers 400-450 km d'altitude : plus haut, les protons piégés font planter les GPU trop souvent. Si l'on accepte d'aller au-delà de l'ISS, une seule grande station l'emporte jusqu'à ~40 MW. Chaque point du front s'ouvre dans le simulateur 3D.
-
-Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`.
+**Construit avec l'IA.** La question, le périmètre et les décisions sont les miens ; Claude (Anthropic) a servi d'assistant de recherche et de binôme de programmation, de la revue de littérature au déploiement, en passant par les tests et la vidéo de démo générée par script.
