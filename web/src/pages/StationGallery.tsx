@@ -1,0 +1,303 @@
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
+import { catalog, presets, projects, projectSources, projectsAsOf } from "../engine/catalog";
+import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
+import type { Project, Scenario } from "../engine/types";
+import { listDesigns, removeDesign, type SavedDesign } from "../app/designs";
+import { fmt, power, ratioColor } from "../format";
+import { limitLabel, presetDescription, presetName } from "../i18n/domain";
+import { PUBLISHED_LABEL, STATUS_LABEL, projectText } from "../i18n/projects";
+import { isFr, tr } from "../i18n/tr";
+import "./components.css";
+import "./station.css";
+
+/** What the builder needs to know about the design it opens. */
+export interface OpenDesign {
+  scenario: Scenario;
+  name: string;
+  /** Saved design id, when the design is one of "My designs". */
+  savedId?: string;
+}
+
+interface Props {
+  onOpen: (d: OpenDesign) => void;
+}
+
+/** Tightest physical limit: whether the model fits is a fleet question, not a design one. */
+const wall = (r: ScenarioResult) => [...r.limits].filter((l) => l.group !== "workload").sort((a, b) => b.ratio - a.ratio)[0] ?? null;
+
+const usdPerKw = (r: ScenarioResult) => r.sat.cost_usd.capex / Math.max(1e-9, r.sat.power.compute_kw);
+
+function Figures({ sc, r }: { sc: Scenario; r: ScenarioResult }) {
+  const station = sc.node.type === "station" && sc.node.cells > 1;
+  const nodes = r.fleet.nodes;
+  return (
+    <>
+      <div className="ccard-head num">
+        {power(r.node.power_kw)}
+        <span className="ccard-head-l">
+          {station ? tr(`per station · ${fmt(sc.node.cells, 0)} cells`, `par station · ${fmt(sc.node.cells, 0)} cellules`) : tr("per satellite", "par satellite")}
+          {nodes > 1 ? ` · ×${fmt(nodes, 0)}` : ""}
+        </span>
+      </div>
+      <div className="ccard-specs">
+        <div>
+          <span className="num">{fmt(r.node.gpus, 0)}</span>
+          <span className="l">{tr("accelerators", "accélérateurs")}</span>
+        </div>
+        <div>
+          <span className="num">{fmt(r.sat.kpi.kg_per_kw, 0)}</span>
+          <span className="l">kg/kW</span>
+        </div>
+        <div>
+          <span className="num">{fmt(usdPerKw(r) / 1000, 0)} k$</span>
+          <span className="l">{tr("per kW", "par kW")}</span>
+        </div>
+      </div>
+      {wall(r) ? (
+        <div className="st-wall">
+          <i style={{ background: ratioColor(wall(r)!.ratio, wall(r)!.soft) }} />
+          {limitLabel(wall(r)!, sc)}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function ProjectCard({ p, r, onOpen }: { p: Project; r: ScenarioResult | null; onOpen: () => void }) {
+  return (
+    <motion.button layout className="ccard st-card" onClick={onOpen} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      <div className="ccard-top">
+        <div>
+          <div className="ccard-cat">{p.company}</div>
+          <div className="ccard-name">{p.name}</div>
+        </div>
+        <span className={`ccard-tag st-${p.status}`}>{tr(...STATUS_LABEL[p.status])}</span>
+      </div>
+      {r && p.design ? (
+        <Figures sc={p.design} r={r} />
+      ) : (
+        <>
+          <p className="st-summary">{projectText(p, "summary")}</p>
+          <div className="st-wall muted">{tr("Not modelled: too little published", "Non modélisé : trop peu publié")}</div>
+        </>
+      )}
+    </motion.button>
+  );
+}
+
+function ProjectSheet({ p, r, onClose, onOpen }: { p: Project | null; r: ScenarioResult | null; onClose: () => void; onOpen: (p: Project) => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <AnimatePresence>
+      {p ? (
+        <motion.div className="sheet-bg" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.aside
+            className="sheet"
+            role="dialog"
+            aria-label={p.name}
+            onClick={(e) => e.stopPropagation()}
+            initial={{ x: 40, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 40, opacity: 0 }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <button className="icon-btn sheet-x" onClick={onClose} aria-label={tr("Close", "Fermer")}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+            <div className="eyebrow">
+              {p.company} · {tr(...STATUS_LABEL[p.status])}
+            </div>
+            <h2 className="sheet-title">{p.name}</h2>
+            <p className="sheet-note st-lead">{projectText(p, "summary")}</p>
+
+            <div className="eyebrow st-h">{tr("Published", "Publié")}</div>
+            <dl className="sheet-list">
+              <div>
+                <dt>{tr("First launch", "Premier lancement")}</dt>
+                <dd>{projectText(p, "first_launch")}</dd>
+              </div>
+              <div>
+                <dt>{tr("Planned", "Prévu")}</dt>
+                <dd>{projectText(p, "planned")}</dd>
+              </div>
+              {Object.entries(p.published).map(([k, v]) => (
+                <div key={k}>
+                  <dt>{PUBLISHED_LABEL[k] ? tr(...PUBLISHED_LABEL[k]) : k}</dt>
+                  <dd className="num">{typeof v === "number" ? fmt(v, 0) : v}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {p.design && r ? (
+              <>
+                <div className="eyebrow st-h">{tr("Our rebuild", "Notre reconstruction")}</div>
+                <p className="sheet-note st-tight">{projectText(p, "reconstruction")}</p>
+                <dl className="sheet-list">
+                  <div className="derived">
+                    <dt>{tr("Compute power", "Puissance de calcul")}</dt>
+                    <dd className="num">{power(r.sat.power.compute_kw)}</dd>
+                  </div>
+                  <div className="derived">
+                    <dt>{tr("Mass", "Masse")}</dt>
+                    <dd className="num">{fmt(r.sat.mass_kg.total / 1000, 1)} t</dd>
+                  </div>
+                  <div className="derived">
+                    <dt>{tr("Solar / radiators", "Solaire / radiateurs")}</dt>
+                    <dd className="num">
+                      {fmt(r.sat.area_m2.solar, 0)} / {fmt(r.sat.area_m2.radiators, 0)} m²
+                    </dd>
+                  </div>
+                  <div className="derived">
+                    <dt>kg/kW</dt>
+                    <dd className="num">{fmt(r.sat.kpi.kg_per_kw, 1)}</dd>
+                  </div>
+                  <div className="derived">
+                    <dt>{tr("Hardware + launch per kW", "Matériel + lancement par kW")}</dt>
+                    <dd className="num">{fmt(usdPerKw(r) / 1000, 0)} k$</dd>
+                  </div>
+                  {wall(r) ? (
+                    <div className="derived">
+                      <dt>{tr("Tightest limit", "Limite la plus serrée")}</dt>
+                      <dd style={{ color: ratioColor(wall(r)!.ratio, wall(r)!.soft) }}>{limitLabel(wall(r)!, p.design)}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <button className="btn btn-primary st-open" onClick={() => onOpen(p)}>
+                  {tr("Open in the builder", "Ouvrir dans le constructeur")}
+                </button>
+              </>
+            ) : (
+              <p className="sheet-approx">{tr("Too little is published to rebuild this one honestly.", "Trop peu est publié pour le reconstruire honnêtement.")}</p>
+            )}
+
+            {p.sources.length ? (
+              <div className="sheet-sources">
+                <div className="eyebrow">{tr("Sources", "Sources")}</div>
+                <ul>
+                  {p.sources.map((s) => {
+                    const src = (projectSources as Record<string, { title: string; url?: string }>)[s] ?? catalog.sources[s];
+                    if (!src) return null;
+                    return <li key={s}>{src.url ? <a href={src.url} target="_blank" rel="noreferrer">{src.title}</a> : src.title}</li>;
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </motion.aside>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+export default function StationGallery({ onOpen }: Props) {
+  const [mine, setMine] = useState<SavedDesign[]>(listDesigns);
+  const [sheet, setSheet] = useState<Project | null>(null);
+  useEffect(() => {
+    const f = () => setMine(listDesigns());
+    window.addEventListener("orbital-designs", f);
+    window.addEventListener("storage", f);
+    return () => {
+      window.removeEventListener("orbital-designs", f);
+      window.removeEventListener("storage", f);
+    };
+  }, []);
+
+  const projResults = useMemo(() => new Map(projects.map((p) => [p.id, p.design ? evaluateScenario(p.design, catalog) : null])), []);
+  const presetResults = useMemo(() => presets.map((p) => evaluateScenario(p, catalog)), []);
+  const mineResults = useMemo(() => mine.map((d) => evaluateScenario(d.scenario, catalog)), [mine]);
+  const asOf = new Date(projectsAsOf).toLocaleDateString(isFr() ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+  const openProject = (p: Project) => p.design && onOpen({ scenario: structuredClone(p.design), name: p.name });
+
+  return (
+    <div className="page st-page">
+      <main className="page-in">
+        <div className="page-head">
+          <h1 className="page-title">{tr("Station", "Station")}</h1>
+          <p className="page-sub">
+            {tr(
+              "The satellites and stations announced so far, rebuilt from catalogue parts, and your own designs. Open any of them to change every part and its quantity.",
+              "Les satellites et stations annoncés à ce jour, reconstruits avec les pièces du catalogue, et vos propres designs. Ouvrez-en un pour changer chaque pièce et sa quantité.",
+            )}
+          </p>
+        </div>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">
+            {tr("Your designs", "Vos designs")}
+            <span className="n">{mine.length}</span>
+          </h2>
+          <div className="ccards">
+            <motion.button
+              className="ccard st-new"
+              onClick={() => onOpen({ scenario: structuredClone(presets[0]), name: tr("My satellite", "Mon satellite") })}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <span className="st-plus" aria-hidden>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+              </span>
+              <span className="ccard-name">{tr("New design", "Nouveau design")}</span>
+              <span className="st-summary">{tr("Starts from the 100 kW reference satellite.", "Part du satellite de référence de 100 kW.")}</span>
+            </motion.button>
+            {mine.map((d, i) => (
+              <div key={d.id} className="st-mine">
+                <motion.button layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(d.scenario), name: d.name, savedId: d.id })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                  <div className="ccard-top">
+                    <div>
+                      <div className="ccard-cat">{new Date(d.updated).toLocaleDateString(isFr() ? "fr-FR" : "en-GB")}</div>
+                      <div className="ccard-name">{d.name}</div>
+                    </div>
+                  </div>
+                  <Figures sc={d.scenario} r={mineResults[i]} />
+                </motion.button>
+                <button className="icon-btn st-del" onClick={() => removeDesign(d.id)} aria-label={tr(`Delete ${d.name}`, `Supprimer ${d.name}`)} title={tr("Delete", "Supprimer")}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">
+            {tr("Known projects", "Projets connus")}
+            <span className="n">{projects.length}</span>
+          </h2>
+          <p className="st-note">
+            {tr(`As published on ${asOf}. Figures below are our rebuild with catalogue parts, not the maker's.`, `Tel que publié au ${asOf}. Les chiffres sont notre reconstruction avec les pièces du catalogue, pas ceux du fabricant.`)}
+          </p>
+          <div className="ccards">
+            {projects.map((p) => (
+              <ProjectCard key={p.id} p={p} r={projResults.get(p.id) ?? null} onOpen={() => setSheet(p)} />
+            ))}
+          </div>
+        </section>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">
+            {tr("Reference architectures", "Architectures de référence")}
+            <span className="n">{presets.length}</span>
+          </h2>
+          <div className="ccards">
+            {presets.map((p, i) => (
+              <motion.button key={p.id} layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(p), name: presetName(p) })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                <div className="ccard-top">
+                  <div className="ccard-name">{presetName(p)}</div>
+                </div>
+                <p className="st-summary clamp">{presetDescription(p)}</p>
+                <Figures sc={p} r={presetResults[i]} />
+              </motion.button>
+            ))}
+          </div>
+        </section>
+      </main>
+      <ProjectSheet p={sheet} r={sheet ? (projResults.get(sheet.id) ?? null) : null} onClose={() => setSheet(null)} onOpen={(p) => { setSheet(null); openProject(p); }} />
+    </div>
+  );
+}

@@ -5,7 +5,7 @@
       "scenario": {
         "id": "ref_100kw",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 35,
@@ -111,7 +111,7 @@
       "scenario": {
         "id": "ai1_150kw",
         "name": "AI1-class satellite, 150 kW",
-        "description": "Close to SpaceX AI1 (~110 m2 of radiators, ~75 GPUs), launched on Starship.",
+        "description": "Close to SpaceX AI1: ~150 kW of compute (53 Rubin GPUs) per satellite, launched on Starship. The Station tab also rebuilds AI1 from its published figures.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 53,
@@ -217,7 +217,7 @@
       "scenario": {
         "id": "biggest_starship",
         "name": "Biggest single satellite on one Starship",
-        "description": "Fills one 100 t Starship with ~2.3 MW of compute. Mass fits, but it needs ~14,000 m2 of wings: 4-5x the ISS, and wings too floppy even split in 12. Deployable structures, not the launcher, are the real wall.",
+        "description": "Fills one 100 t Starship with ~2.3 MW of compute (836 Rubin GPUs). Mass fits, but it needs ~11,000 m² of solar wings, 4-5x the ISS, and the wings are too floppy. Deployable structures, not the launcher, are the real wall.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 836,
@@ -322,7 +322,7 @@
       "scenario": {
         "id": "constellation_sync",
         "name": "Constellation of 200 small satellites, synchronous training",
-        "description": "Option B of the research: 200 x 150 kW. The 10T model does not fit in one satellite, so training needs ~40 Tbit/s per satellite: the laser links are the wall.",
+        "description": "200 x 150 kW satellites training one GPT-6 class model synchronously. One replica needs ~334 GPUs, so it spans several satellites and each would need ~28 Tbit/s of laser links against 0.4: the lasers are the wall.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 53,
@@ -537,7 +537,7 @@
       "scenario": {
         "id": "station_100mw",
         "name": "Assembled station, 100 MW",
-        "description": "1,000 autonomous 100 kW cells docked into a flat sheet ~800 m wide. Rigidity, debris and assembly experience all bind around here.",
+        "description": "1,000 autonomous 100 kW cells docked into a flat sheet ~760 m wide. Ten times the ISS mass; rigidity, debris and radiation dose all bind around here.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 35,
@@ -645,7 +645,7 @@
       "scenario": {
         "id": "hybrid_diloco",
         "name": "Hybrid: 6 stations of 6 MW + DiLoCo",
-        "description": "Recommended architecture: medium assembled nodes, each holding a full model replica, flying 100 km apart and linked by ordinary lasers with low-communication training (DiLoCo).",
+        "description": "Recommended architecture: 6 assembled stations of ~6 MW, each holding a full model replica, 100 km apart and linked by ordinary lasers with low-communication training (DiLoCo). About 220 days for a GPT-6 class run.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 35,
@@ -756,7 +756,7 @@
       "scenario": {
         "id": "bom_undersized",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 35,
@@ -870,7 +870,7 @@
       "scenario": {
         "id": "bom_oversized",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "rubin",
           "gpu_count": 35,
@@ -986,7 +986,7 @@
       "scenario": {
         "id": "bom_mi455x",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "mi455x",
           "gpu_count": 40,
@@ -1093,7 +1093,7 @@
       "scenario": {
         "id": "bom_h100",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "h100",
           "gpu_count": 8,
@@ -1199,7 +1199,7 @@
       "scenario": {
         "id": "bom_tpu_v7",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "tpu_v7",
           "gpu_count": 120,
@@ -1305,7 +1305,7 @@
       "scenario": {
         "id": "bom_b300",
         "name": "Reference satellite, 100 kW",
-        "description": "Research baseline: 55 Rubin GPUs, silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. Expect ~40 kg/kW and a Falcon 9 limited by mass, not volume.",
+        "description": "Research baseline: 35 Rubin GPUs (~98 kW with their Vera hosts), silicon roll-out wings, two-sided radiators at 350 K, dawn-dusk SSO. About 41 kg/kW: a Falcon 9 is limited by mass, not volume.",
         "satellite": {
           "gpu": "b300",
           "gpu_count": 60,

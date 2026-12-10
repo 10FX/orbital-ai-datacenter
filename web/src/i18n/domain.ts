@@ -68,16 +68,16 @@ const nameOf = (list: { id: string; name: string }[], id: string) => {
 const PRESET_FR: Record<string, [string, string]> = {
   ref_100kw: [
     "Satellite de référence, 100 kW",
-    "Base de la recherche : 55 GPU Rubin, ailes silicium déroulables, radiateurs double face à 350 K, orbite héliosynchrone aube-crépuscule. Attendu : ~40 kg/kW et un Falcon 9 limité par la masse, pas par le volume.",
+    "Base de la recherche : 35 GPU Rubin (~98 kW avec leurs hôtes Vera), ailes silicium déroulables, radiateurs double face à 350 K, orbite héliosynchrone aube-crépuscule. Environ 41 kg/kW : un Falcon 9 est limité par la masse, pas par le volume.",
   ],
-  ai1_150kw: ["Satellite classe AI1, 150 kW", "Proche de l'AI1 de SpaceX (~110 m² de radiateurs, ~75 GPU), lancé par Starship."],
+  ai1_150kw: ["Satellite classe AI1, 150 kW", "Proche de l'AI1 de SpaceX : ~150 kW de calcul (53 GPU Rubin) par satellite, lancé par Starship. L'onglet Station reconstruit aussi l'AI1 à partir des chiffres publiés."],
   biggest_starship: [
     "Le plus gros satellite pour un Starship",
-    "Remplit un Starship de 100 t avec ~2,3 MW de calcul. La masse passe, mais il faut ~14 000 m² d'ailes : 4 à 5 fois l'ISS, et des ailes trop souples même coupées en 12. Ce sont les structures déployables, pas le lanceur, qui sont le vrai mur.",
+    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~11 000 m² d'ailes solaires, 4 à 5 fois l'ISS, et des ailes trop souples. Ce sont les structures déployables, pas le lanceur, qui sont le vrai mur.",
   ],
   constellation_sync: [
     "Constellation de 200 petits satellites, entraînement synchrone",
-    "Option B de la recherche : 200 × 150 kW. Le modèle 10T ne tient pas dans un satellite, donc l'entraînement demande ~40 Tbit/s par satellite : les liaisons laser sont le mur.",
+    "200 satellites de 150 kW qui entraînent un modèle classe GPT-6 en synchrone. Une copie du modèle demande ~334 GPU, donc plusieurs satellites, et chacun aurait besoin de ~28 Tbit/s de liens laser contre 0,4 : les lasers sont le mur.",
   ],
   suncatcher_cluster: [
     "Essaim serré en formation (type Suncatcher)",
@@ -85,11 +85,11 @@ const PRESET_FR: Record<string, [string, string]> = {
   ],
   station_100mw: [
     "Station assemblée, 100 MW",
-    "1 000 cellules autonomes de 100 kW amarrées en une plaque d'environ 800 m. La rigidité, les débris et l'expérience d'assemblage bloquent tous vers ce point.",
+    "1 000 cellules autonomes de 100 kW amarrées en une plaque d'environ 760 m. Dix fois la masse de l'ISS ; rigidité, débris et dose de radiation bloquent tous vers ce point.",
   ],
   hybrid_diloco: [
     "Hybride : 6 stations de 6 MW + DiLoCo",
-    "Architecture recommandée : des nœuds assemblés moyens, chacun avec une copie complète du modèle, à 100 km les uns des autres et reliés par des lasers ordinaires, avec un entraînement à faible communication (DiLoCo).",
+    "Architecture recommandée : 6 stations assemblées de ~6 MW, chacune avec une copie complète du modèle, à 100 km les unes des autres et reliées par des lasers ordinaires, avec un entraînement à faible communication (DiLoCo). Environ 220 jours pour un modèle classe GPT-6.",
   ],
 };
 

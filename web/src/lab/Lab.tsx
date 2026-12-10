@@ -9,6 +9,10 @@ import GlobeView from "../components/GlobeView";
 import SatelliteView from "../components/SatelliteView";
 import ParetoView from "../components/ParetoView";
 import AppHeader, { type Tab } from "../app/AppHeader";
+import StationGallery from "../pages/StationGallery";
+import { isSavedId, saveDesign } from "../app/designs";
+import { tr } from "../i18n/tr";
+import "../pages/station.css";
 import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
@@ -53,6 +57,10 @@ export default function Lab() {
   const [webgl] = useState(hasWebGL);
   const [highlight, setHighlight] = useState<string | null>(null);
   const [focus, setFocus] = useState(false);
+  // Station tab: the gallery until a design is opened (a shared link opens the builder directly).
+  const [building, setBuilding] = useState(() => !!fromHash() || !!params.get("preset") || !window.location.pathname.startsWith("/station"));
+  const [saved, setSaved] = useState(false);
+  const gallery = view === "satellite" && !building && !embed;
 
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
   const writeUrl = useRef<() => void>(() => {});
@@ -63,12 +71,13 @@ export default function Lab() {
     q.delete("view");
     const qs = q.toString();
     const path = view === "globe" ? "/orbit" : view === "pareto" ? "/optimiser" : "/station";
-    history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}#s=${enc}`);
+    const hash = view === "satellite" && !building ? "" : `#s=${enc}`;
+    history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${hash}`);
   };
   useEffect(() => {
     const id = setTimeout(() => writeUrl.current(), 300);
     return () => clearTimeout(id);
-  }, [scenario, view]);
+  }, [scenario, view, building]);
   // Flush on unmount: switching language remounts the page from the URL.
   useEffect(() => () => writeUrl.current(), []);
 
@@ -79,6 +88,34 @@ export default function Lab() {
   const result = useMemo(() => evaluateScenario(scenario, catalog), [scenario]);
   const deferred = useDeferredValue(scenario);
   const walls = useMemo(() => scalingWalls(deferred, catalog), [deferred]);
+
+  const builderTop = (
+    <div className="bld-top">
+      <button className="bld-back" onClick={() => { setBuilding(false); window.scrollTo({ top: 0 }); }}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
+        {tr("All designs", "Tous les designs")}
+      </button>
+      <div className="bld-row">
+        <input
+          className="bld-name"
+          value={scenario.name ?? ""}
+          placeholder={tr("Untitled design", "Design sans nom")}
+          onChange={(e) => { setScenario({ ...scenario, name: e.target.value }); setSaved(false); }}
+          aria-label={tr("Design name", "Nom du design")}
+        />
+        <button
+          className="btn btn-ghost btn-sm bld-save"
+          onClick={() => {
+            const d = saveDesign({ id: isSavedId(scenario.id) ? scenario.id : undefined, name: scenario.name?.trim() || tr("Untitled design", "Design sans nom"), scenario });
+            setScenario(d.scenario);
+            setSaved(true);
+          }}
+        >
+          {saved ? tr("Saved", "Enregistré") : isSavedId(scenario.id) ? tr("Save", "Enregistrer") : tr("Save to my designs", "Ajouter à mes designs")}
+        </button>
+      </div>
+    </div>
+  );
 
   const stage = !webgl ? (
     <div className="nogl">
@@ -96,17 +133,20 @@ export default function Lab() {
   if (embed) return <div className="lab-embed">{stage}</div>;
 
   return (
-    <div className={`lab ${view === "pareto" ? "is-pareto" : ""} ${focus ? "is-focus" : ""}`}>
+    <div className={`lab ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""}`}>
       <AppHeader
         tab={TAB_OF[view]}
-        solid={view === "pareto"}
+        solid={view === "pareto" || gallery}
         onTab={(tab) => {
           if (tab === "components") return false;
+          // The Station tab always lands on the gallery, except when already in it.
+          if (tab === "station" && view === "satellite") setBuilding(false);
           setView(VIEW_OF[tab]);
+          window.scrollTo({ top: 0 });
           return true;
         }}
         right={
-          view !== "pareto" ? (
+          view !== "pareto" && !gallery ? (
             <button className="icon-btn focus-btn" onClick={() => setFocus((f) => !f)} title={focus ? t.lab.showPanels : t.lab.hidePanels} aria-label={focus ? t.lab.showPanels : t.lab.hidePanels}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
                 {focus ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}
@@ -116,12 +156,24 @@ export default function Lab() {
         }
       />
 
-      {view === "pareto" ? (
+      {gallery ? (
+        <main className="lab-pareto">
+          <StationGallery
+            onOpen={(d) => {
+              setScenario({ ...d.scenario, name: d.name, id: d.savedId ?? d.scenario.id });
+              setBuilding(true);
+              setSaved(false);
+              window.scrollTo({ top: 0 });
+            }}
+          />
+        </main>
+      ) : view === "pareto" ? (
         <main className="lab-pareto">
           <ParetoView
             onLoad={(sc) => {
               setScenario(sc);
               setView("satellite");
+              setBuilding(true);
               window.scrollTo({ top: 0 });
             }}
           />
@@ -139,7 +191,15 @@ export default function Lab() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                <ConfigPanel scenario={scenario} onChange={setScenario} />
+                <ConfigPanel
+                  scenario={scenario}
+                  onChange={(s) => {
+                    setScenario(s);
+                    setSaved(false);
+                  }}
+                  result={result}
+                  top={view === "satellite" ? builderTop : undefined}
+                />
               </motion.aside>
             ) : null}
             {!focus ? (

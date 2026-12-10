@@ -1,0 +1,31 @@
+.st-card { min-height: 236px; }
+.st-summary { color: var(--text-2); font-size: 13.5px; line-height: 1.55; margin: 0; }
+.st-summary.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.st-wall { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); margin-top: -4px; }
+.st-wall i { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.st-wall.muted { color: var(--text-3); margin-top: auto; }
+.st-note { color: var(--text-3); font-size: 13px; margin: -8px 0 18px; }
+.ccard-tag.st-flying { color: var(--ok); box-shadow: inset 0 0 0 1px rgba(74, 222, 155, 0.35); }
+.ccard-tag.st-licensed { color: var(--accent); box-shadow: inset 0 0 0 1px rgba(138, 180, 255, 0.35); }
+.st-new { align-items: flex-start; justify-content: center; min-height: 236px; background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); border: 0; }
+.st-new .ccard-name { min-height: 0; }
+.st-plus { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-2); color: var(--text); }
+.st-mine { position: relative; display: flex; }
+.st-mine > .ccard { flex: 1; }
+.st-del { position: absolute; top: 12px; right: 12px; opacity: 0; transition: opacity 0.2s var(--ease); }
+.st-mine:hover .st-del, .st-del:focus-visible { opacity: 1; }
+@media (hover: none) { .st-del { opacity: 1; } }
+.st-h { margin: 26px 0 6px; }
+.st-lead { margin-top: 4px; }
+.st-tight { margin: 4px 0 8px; }
+.st-open { margin-top: 22px; width: 100%; justify-content: center; }
+
+/* Builder header inside the config panel */
+.bld-top { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.bld-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-3); font-size: 12.5px; cursor: pointer; padding: 0; }
+.bld-back:hover { color: var(--text); }
+.bld-row { display: flex; gap: 8px; align-items: center; }
+.bld-name { flex: 1; min-width: 0; font: inherit; font-size: 17px; font-weight: 550; letter-spacing: -0.02em; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 4px 6px; margin-left: -6px; }
+.bld-name:hover, .bld-name:focus { background: rgba(255, 255, 255, 0.06); outline: none; }
+.bld-save { flex-shrink: 0; }
+.bld-saved { font-size: 12px; color: var(--ok); }
