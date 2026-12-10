@@ -1,0 +1,123 @@
+// Procedural textures for the satellite model, drawn once on a canvas (no downloads).
+// Each texture covers 1 m x 1 m; parts set `repeat` to their size in metres so the
+// cells, tubes and blankets keep their real dimensions whatever the part's size.
+import * as THREE from "three";
+
+const cache = new Map<string, THREE.CanvasTexture>();
+
+function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, srgb = true) {
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d")!, size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  cache.set(key, t);
+  return t;
+}
+
+function rand(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+/** Solar blanket: 8 x 8 cells of 12.5 cm, dark blue with silver busbars and a thin gap. */
+export const solarTexture = () =>
+  make("solar", 512, (g, s) => {
+    g.fillStyle = "#c9ced8";
+    g.fillRect(0, 0, s, s);
+    const n = 8;
+    const p = s / n;
+    const r = rand(7);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const x = i * p + 2, y = j * p + 2, w = p - 4;
+        const grd = g.createLinearGradient(x, y, x + w, y + w);
+        const k = 0.9 + r() * 0.2;
+        grd.addColorStop(0, `rgb(${18 * k},${32 * k},${78 * k})`);
+        grd.addColorStop(1, `rgb(${10 * k},${20 * k},${55 * k})`);
+        g.fillStyle = grd;
+        g.fillRect(x, y, w, w);
+        g.fillStyle = "rgba(190,200,220,0.55)";
+        for (let b = 1; b < 4; b++) g.fillRect(x + (b * w) / 4 - 0.5, y, 1, w);
+        g.fillStyle = "rgba(190,200,220,0.25)";
+        for (let b = 1; b < 12; b++) g.fillRect(x, y + (b * w) / 12, w, 0.5);
+      }
+  });
+
+/** Roughness for the solar blanket: glassy cells, matte gaps. */
+export const solarRoughness = () =>
+  make("solar-r", 128, (g, s) => {
+    g.fillStyle = "#c0c0c0";
+    g.fillRect(0, 0, s, s);
+    const p = s / 8;
+    g.fillStyle = "#383838";
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) g.fillRect(i * p + 1, j * p + 1, p - 2, p - 2);
+  }, false);
+
+/** Deployable radiator: white panel with coolant tubes every 25 cm and a manifold. */
+export const radiatorTexture = () =>
+  make("radiator", 256, (g, s) => {
+    g.fillStyle = "#e9edf2";
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4; i++) {
+      const x = (i + 0.5) * (s / 4);
+      g.fillStyle = "#b9c2cf";
+      g.fillRect(x - 3, 0, 6, s);
+      g.fillStyle = "#ffffff";
+      g.fillRect(x - 1, 0, 1.5, s);
+    }
+    g.strokeStyle = "rgba(120,130,150,0.35)";
+    g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, s - 1, s - 1);
+  });
+
+/** Gold multi-layer insulation, wrinkled. */
+export const mliTexture = () =>
+  make("mli", 512, (g, s) => {
+    g.fillStyle = "#b8862b";
+    g.fillRect(0, 0, s, s);
+    const r = rand(3);
+    for (let k = 0; k < 900; k++) {
+      const x = r() * s, y = r() * s, w = 8 + r() * 70, h = 2 + r() * 12;
+      const light = r() > 0.5;
+      g.fillStyle = light ? `rgba(255,226,140,${0.08 + r() * 0.2})` : `rgba(90,55,10,${0.08 + r() * 0.2})`;
+      g.save();
+      g.translate(x, y);
+      g.rotate((r() - 0.5) * 1.2);
+      g.fillRect(-w / 2, -h / 2, w, h);
+      g.restore();
+    }
+    g.strokeStyle = "rgba(60,40,10,0.5)";
+    g.lineWidth = 2;
+    g.strokeRect(1, 1, s - 2, s - 2);
+  });
+
+/** Server rack front: blades with status LEDs (also used as the emissive map). */
+export const rackTexture = (emissive = false) =>
+  make(emissive ? "rack-e" : "rack", 256, (g, s) => {
+    g.fillStyle = emissive ? "#000" : "#24272e";
+    g.fillRect(0, 0, s, s);
+    const r = rand(11);
+    const rows = 16;
+    for (let j = 0; j < rows; j++) {
+      const y = (j * s) / rows;
+      if (!emissive) {
+        g.fillStyle = j % 2 ? "#30343d" : "#2a2e36";
+        g.fillRect(6, y + 1, s - 12, s / rows - 2);
+        g.fillStyle = "#1a1c21";
+        for (let v = 0; v < 18; v++) g.fillRect(40 + v * 11, y + 4, 6, s / rows - 8);
+      }
+      for (let l = 0; l < 3; l++) {
+        const on = r() > 0.25;
+        g.fillStyle = on ? (l === 0 ? "#6f5bff" : r() > 0.5 ? "#39c6ff" : "#3ecf8e") : emissive ? "#000" : "#111";
+        g.fillRect(12 + l * 8, y + s / rows / 2 - 2, 4, 4);
+      }
+    }
+  });
