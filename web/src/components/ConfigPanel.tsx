@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import type { SatelliteDesign, Scenario } from "../engine/types";
+import type { ScenarioResult } from "../engine/scenario";
+import { tr } from "../i18n/tr";
 import { fmt, power } from "../format";
 import { t } from "../i18n";
 import { itemName, items, presetDescription, presetName } from "../i18n/domain";
@@ -9,6 +11,48 @@ import { itemName, items, presetDescription, presetName } from "../i18n/domain";
 interface Props {
   scenario: Scenario;
   onChange: (s: Scenario) => void;
+  /** Current result, to show what the automatic sizes come to. */
+  result?: ScenarioResult;
+  /** Replaces the "start from" list (the Station tab puts the design's name and actions here). */
+  top?: ReactNode;
+}
+
+/** A quantity sized by the engine ("Auto") or set by hand. */
+function AutoNum(p: { label: string; value: number | null | undefined; auto: number; unit: string; digits?: number; step?: number; onChange: (v: number | null) => void; hint?: string }) {
+  const isAuto = p.value === null || p.value === undefined;
+  const shown = isAuto ? p.auto : (p.value as number);
+  return (
+    <div className="field">
+      <div className="field-top">
+        <label>{p.label}</label>
+        <span className="field-val">
+          {isAuto ? (
+            <span className="auto-val num">{fmt(shown, p.digits ?? 0)}</span>
+          ) : (
+            <input
+              type="number"
+              value={Number(shown.toFixed(p.digits ?? 0))}
+              step={p.step ?? 1}
+              min={0}
+              onChange={(e) => p.onChange(Math.max(0, Number(e.target.value)))}
+              style={{ width: `${Math.max(3, String(Math.round(shown)).length) + 2}ch` }}
+              aria-label={p.label}
+            />
+          )}
+          <span className="unit">{p.unit}</span>
+          <button
+            className={`auto-btn ${isAuto ? "on" : ""}`}
+            onClick={() => p.onChange(isAuto ? Number(shown.toFixed(p.digits ?? 0)) : null)}
+            aria-pressed={isAuto}
+            title={isAuto ? tr("Set by hand", "Fixer à la main") : tr("Size automatically", "Dimensionner automatiquement")}
+          >
+            Auto
+          </button>
+        </span>
+      </div>
+      {p.hint ? <div className="field-hint">{p.hint}</div> : null}
+    </div>
+  );
 }
 
 function Slider(p: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; hint?: string }) {
@@ -96,12 +140,14 @@ function Group({ title, summary, open, onToggle, children }: { title: string; su
 
 const short = (name: string) => name.replace(/\s*\(.*\)\s*/g, " ").trim();
 
-export default function ConfigPanel({ scenario: sc, onChange }: Props) {
+export default function ConfigPanel({ scenario: sc, onChange, result, top }: Props) {
   const [open, setOpen] = useState<string | null>("compute");
   const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
   const s = sc.satellite;
   const set = (patch: Partial<Scenario>) => onChange({ ...sc, ...patch, id: undefined, name: sc.name?.endsWith(t.config.modified) || !sc.id ? sc.name : `${presetName(sc)} ${t.config.modified}` });
   const sat = <K extends keyof SatelliteDesign>(k: K, v: SatelliteDesign[K]) => set({ satellite: { ...s, [k]: v } });
+  const z = result?.sat.sizing;
+  const autoOpt = (label: string) => ({ id: "", name: label });
   const gpu = catalog.gpus.find((g) => g.id === s.gpu)!;
   const isl = catalog.isl_terminals.find((g) => g.id === s.isl)!;
   const station = sc.node.type === "station";
@@ -110,6 +156,7 @@ export default function ConfigPanel({ scenario: sc, onChange }: Props) {
 
   return (
     <div className="config">
+      {top ? <div className="panel-section">{top}</div> : (
       <div className="panel-section">
         <div className="eyebrow">{t.config.startFrom}</div>
         <div className="presets">
@@ -125,6 +172,7 @@ export default function ConfigPanel({ scenario: sc, onChange }: Props) {
           </motion.p>
         </AnimatePresence>
       </div>
+      )}
 
       <div className="eyebrow pad">{t.config.design}</div>
       <div className="groups">
@@ -132,6 +180,12 @@ export default function ConfigPanel({ scenario: sc, onChange }: Props) {
           <Select label={t.config.gpu} value={s.gpu} options={items(catalog.gpus)} onChange={(v) => sat("gpu", v)} />
           <Slider label={t.config.gpusPerSat} value={s.gpu_count} min={1} max={2000} onChange={(v) => sat("gpu_count", Math.max(1, Math.round(v)))}
             hint={t.config.gpuHint(power(s.gpu_count * gpu.power_kw), fmt(gpu.power_kw, 1), fmt(gpu.mass_kg, 0))} />
+          <Select
+            label={tr("Host (CPUs, switches)", "Hôte (CPU, switchs)")}
+            value={s.host ?? ""}
+            options={[autoOpt(tr("Matching the accelerator", "Celui de l'accélérateur")), ...items(catalog.hosts)]}
+            onChange={(v) => sat("host", v || undefined)}
+          />
           <Slider label={t.config.shielding} unit="kg" value={s.shielding_kg_per_gpu} min={0} max={10} step={0.5} onChange={(v) => sat("shielding_kg_per_gpu", v)} />
         </Group>
 
@@ -139,14 +193,35 @@ export default function ConfigPanel({ scenario: sc, onChange }: Props) {
           <Select label={t.config.solarCells} value={s.solar} options={items(catalog.solar)} onChange={(v) => sat("solar", v)} />
           <Slider label={t.config.solarWings} value={s.solar_wings} min={1} max={16} onChange={(v) => sat("solar_wings", Math.max(1, Math.round(v)))}
             hint={t.config.wingsHint} />
+          <AutoNum label={tr("Solar array (start of life)", "Panneaux (début de vie)")} unit="kW" value={s.solar_kw} auto={z?.solar_kw.required ?? 0} onChange={(v) => sat("solar_kw", v)}
+            hint={z && !z.solar_kw.auto ? tr(`Needs ${fmt(z.solar_kw.required, 0)} kW.`, `Il en faut ${fmt(z.solar_kw.required, 0)} kW.`) : undefined} />
           <Select label={t.config.battery} value={s.battery} options={items(catalog.batteries)} onChange={(v) => sat("battery", v)} />
+          <AutoNum label={tr("Battery energy", "Énergie de la batterie")} unit="kWh" value={s.battery_kwh} auto={z?.battery_kwh.required ?? 0} digits={1} step={0.5} onChange={(v) => sat("battery_kwh", v)}
+            hint={z && !z.battery_kwh.auto ? tr(`Needs ${fmt(z.battery_kwh.required, 1)} kWh.`, `Il en faut ${fmt(z.battery_kwh.required, 1)} kWh.`) : undefined} />
           <Slider label={t.config.eclipseLoad} unit="%" value={Math.round(s.eclipse_load_fraction * 100)} min={0} max={100} onChange={(v) => sat("eclipse_load_fraction", v / 100)} />
+          <Select label={tr("Power conditioning", "Conditionnement électrique")} value={s.pmad ?? catalog.pmad[0].id} options={items(catalog.pmad)} onChange={(v) => sat("pmad", v)} />
         </Group>
 
         <Group title={t.config.thermal} summary={`${fmt(s.radiator_temp_k, 0)} K`} open={open === "thermal"} onToggle={() => toggle("thermal")}>
           <Select label={t.config.radiators} value={s.radiator} options={items(catalog.radiators)} onChange={(v) => sat("radiator", v)} />
           <Slider label={t.config.radTemp} unit="K" value={s.radiator_temp_k} min={280} max={400} onChange={(v) => sat("radiator_temp_k", v)}
             hint={t.config.radHint(catalog.thermal_loop.chip_to_radiator_dt_k, gpu.t_junction_max_k)} />
+          <AutoNum label={tr("Radiator area", "Surface de radiateurs")} unit="m²" value={s.radiator_m2} auto={z?.radiator_m2.required ?? 0} onChange={(v) => sat("radiator_m2", v)}
+            hint={z && !z.radiator_m2.auto && result ? tr(`Runs at ${fmt(result.sat.thermal.radiator_temp_k, 0)} K to reject the heat.`, `Tourne à ${fmt(result.sat.thermal.radiator_temp_k, 0)} K pour évacuer la chaleur.`) : undefined} />
+        </Group>
+
+        <Group title={tr("Attitude & avionics", "Attitude et avionique")} summary={result ? `${result.sat.adcs.units} × ${short(itemName(catalog.adcs.find((a) => a.id === result.sat.parts.adcs)!)).split(" ").slice(0, 2).join(" ")}` : ""} open={open === "adcs"} onToggle={() => toggle("adcs")}>
+          <Select
+            label={tr("Attitude control", "Contrôle d'attitude")}
+            value={s.adcs ?? ""}
+            options={[autoOpt(tr("Lightest that holds the momentum", "Le plus léger qui tient le moment")), ...items(catalog.adcs)]}
+            onChange={(v) => sat("adcs", v || undefined)}
+          />
+          <AutoNum label={tr("Units", "Unités")} unit="" value={s.adcs_count} auto={z?.adcs_units.required ?? 4} onChange={(v) => sat("adcs_count", v === null ? null : Math.round(v))}
+            hint={result ? tr(`Must store ${fmt(result.sat.adcs.momentum_nms, 0)} N·m·s, one unit spare.`, `Doit stocker ${fmt(result.sat.adcs.momentum_nms, 0)} N·m·s, une unité en secours.`) : undefined} />
+          <Select label={tr("Avionics", "Avionique")} value={s.avionics ?? catalog.avionics[0].id} options={items(catalog.avionics)} onChange={(v) => sat("avionics", v)} />
+          <Select label={tr("Ground link", "Liaison sol")} value={s.downlink ?? catalog.downlinks[0].id} options={items(catalog.downlinks)} onChange={(v) => sat("downlink", v)} />
+          <Slider label={tr("Ground terminals", "Terminaux sol")} value={s.downlink_count ?? 1} min={0} max={8} onChange={(v) => sat("downlink_count", Math.round(v))} />
         </Group>
 
         <Group title={t.config.links} summary={`${fmt(s.isl_count * isl.gbps, 0)} Gb/s`} open={open === "links"} onToggle={() => toggle("links")}>
