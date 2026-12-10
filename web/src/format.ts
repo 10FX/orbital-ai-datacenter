@@ -69,3 +69,11 @@ export const COMPONENT_LABELS: Record<string, string> = {
   propellant: "Propellant",
   structure: "Structure, harness",
 };
+
+const SUP: Record<string, string> = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+/** Scientific notation for big counts: 9.3×10²⁶. */
+export const sci = (x: number, digits = 1): string => {
+  if (!Number.isFinite(x) || x === 0) return fmt(x, digits);
+  const e = Math.floor(Math.log10(Math.abs(x)));
+  return `${fmt(x / 10 ** e, digits)}×10${String(e).split("").map((c) => SUP[c] ?? c).join("")}`;
+};

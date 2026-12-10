@@ -3,22 +3,33 @@ import { createRoot } from "react-dom/client";
 import { getLang, onLangChange } from "./i18n";
 import "./styles.css";
 
-// Two pages: the story ("/") and the simulator ("/lab"). Old shared links
-// (?view=, ?preset=, #s=) used to open the simulator at "/", so keep them working.
+// Pages: the story ("/") and four app tabs: /components, /station, /orbit, /optimiser.
+// Old links keep working: "/" with ?view=/?preset=/#s= and "/lab" open the simulator.
 const legacy = /[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=");
-if (!location.pathname.startsWith("/lab") && legacy) {
+if (location.pathname === "/" && legacy) {
   history.replaceState(null, "", `/lab${location.search}${location.hash}`);
 }
-const isLab = location.pathname.startsWith("/lab");
+if (location.pathname.startsWith("/lab")) {
+  const q = new URLSearchParams(location.search);
+  const v = q.get("view");
+  q.delete("view");
+  const path = v === "globe" ? "/orbit" : v === "pareto" ? "/optimiser" : "/station";
+  const qs = q.toString();
+  history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${location.hash}`);
+}
+const path = location.pathname.replace(/\/+$/, "") || "/";
+const page = path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
 
 const Landing = lazy(() => import("./site/Landing"));
 const Lab = lazy(() => import("./lab/Lab"));
+const Components = lazy(() => import("./pages/Components"));
 
 function Root() {
   const [lang, setLang] = useState(getLang);
   useEffect(() => onLangChange(setLang), []);
-  // Changing language remounts the page; the simulator restores its state from the URL.
-  return isLab ? <Lab key={lang} /> : <Landing key={lang} />;
+  // Changing language remounts the page; the app pages restore their state from the URL.
+  if (page === "components") return <Components key={lang} />;
+  return page === "lab" ? <Lab key={lang} /> : <Landing key={lang} />;
 }
 
 createRoot(document.getElementById("root")!).render(
