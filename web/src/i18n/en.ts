@@ -230,7 +230,8 @@ const en = {
     realScale: "Real scale.",
     satCaption: (wl: string, ww: string, n: number, rl: string, rw: string, racks: number) =>
       ` Wings ${wl} m × ${ww} m (${n}), radiators ${rl} m × ${rw} m, ${racks} rack${racks > 1 ? "s" : ""}.`,
-    satNote: (alt: string) => `Astronaut = 1.8 m. Bus walls cut away to show the racks. Sun from +X, Earth below at its true size from ${alt} km. Hover a block for its mass and volume.`,
+    satNote: (alt: string) => `Every part at its real size: NVL72 racks with 1U trays (one pulled out to show 4 GPUs), ISS-type battery units and radiator panels, roll-out wings, carbon argon tanks, Hall thrusters, laser terminals. Astronaut = 1.8 m. Near bus walls cut away. Sun from +X, Earth below at its true size from ${alt} km. Hover a part for its mass and volume.`,
+    rackNote: (ratio: string) => `Racks are drawn at ground NVL72 size; the engine budgets the catalogue's packed volume, ${ratio}× smaller for this GPU.`,
     issFootprint: "ISS footprint (109 m × 73 m)",
     stowedL: "L stowed",
     rack: (i: number, n: number) => `rack ${i}/${n}`,
@@ -238,6 +239,8 @@ const en = {
     wing: (i: number, n: number, dims: string, hz: string) => `wing ${i}/${n}: ${dims} m, first mode ${hz} Hz`,
     panel: (i: number, n: number, dims: string, k: string) => `panel ${i}/${n}: ${dims} m at ${k} K`,
     manifold: "pumped coolant manifold",
+    harness: "power harness: wings → PMAD → racks",
+    recenter: "Recenter",
     argon: "argon",
     islTotal: (n: number, name: string, gbps: string) => `${n} × ${name}, ${gbps} Gbit/s total`,
     hall: (n: number) => `${n} Hall thrusters`,

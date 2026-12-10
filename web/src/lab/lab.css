@@ -165,7 +165,7 @@
 }
 .lab .overlay b { color: var(--text); font-weight: 550; }
 .lab .overlay .muted { color: var(--text-3); margin-top: 2px; }
-.lab .overlay.tr { top: 76px; bottom: auto; padding: 8px 14px; }
+.lab .overlay.tr { top: 76px; bottom: auto; padding: 8px 14px; display: flex; align-items: center; gap: 14px; }
 .lab.is-focus .overlay { max-width: min(640px, calc(100vw - 48px)); }
 .lab .overlay .row { display: flex !important; align-items: center; gap: 12px; margin: 0; }
 .lab .overlay .row label { color: var(--text-2); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
