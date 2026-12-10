@@ -34,18 +34,18 @@ def test_reference_satellite_matches_research():
     s = evaluate_satellite(ref()["satellite"], CAT)
     assert 37 <= s["kpi"]["kg_per_kw"] <= 44  # ~37-40 kg/kW in the research
     assert 140 <= s["kpi"]["l_per_kw"] <= 180  # ~165 L/kW stowed
-    assert 5.0 <= s["kpi"]["m2_per_kw"] <= 7.0  # ~6 m2/kW deployed
+    assert 7.5 <= s["kpi"]["m2_per_kw"] <= 10.0  # ~8.7 m2/kW deployed with wings calibrated on iROSA (research: ~6)
     assert 95 <= s["area_m2"]["radiators"] <= 120  # ~105 m2, AI1 announces 110 m2
     assert 1.25 <= s["power"]["array_bol_kw"] / s["power"]["compute_kw"] <= 1.4  # 1.35 kW BOL per kW
     assert s["launch"]["binding"] == "mass"  # Falcon 9 is mass-limited
     assert 0.01 <= s["mass_kg"]["propellant"] / s["mass_kg"]["total"] <= 0.03  # 1-2 %
 
 
-def test_first_wall_of_a_single_satellite_is_around_200_kw():
+def test_first_wall_of_a_single_satellite_is_around_140_kw():
     walls = scaling_walls(ref(), CAT)
     first = walls[0]
     assert first["id"] == "solar_wing_stiffness"
-    assert 150 <= first["max_power_kw"] <= 300
+    assert 110 <= first["max_power_kw"] <= 170  # ~140 kW with real (iROSA) wing power per m2; ~210 kW before
 
 
 def test_station_walls_follow_the_research():

@@ -128,7 +128,7 @@ export default function Components() {
   }, []);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const readiness = useMemo(() => {
-    const parts = CATEGORIES.flatMap((c) => c.items()).map((it) => it.evidence).filter((e): e is Evidence => !!e);
+    const parts = [...CATEGORIES.flatMap((c) => c.items()), ...SYSTEMS().map((x) => x.data)].map((it) => it.evidence).filter((e): e is Evidence => !!e);
     return STATUS_ORDER.map((st) => ({ st, n: parts.filter((e) => e.status === st).length })).filter((x) => x.n > 0);
   }, []);
   const cats = CATEGORIES.filter((c) => group === "all" || c.group === group);

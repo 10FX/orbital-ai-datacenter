@@ -42,10 +42,10 @@ describe("physics sanity", () => {
     expect(r.sat.kpi.kg_per_kw).toBeLessThan(44);
     expect(r.sat.launch.binding).toBe("mass");
   });
-  test("first scaling wall of one satellite is the wing stiffness near 200 kW", () => {
+  test("first scaling wall of one satellite is the wing stiffness near 140 kW (wings calibrated on iROSA)", () => {
     const walls = scalingWalls(ref, catalog);
     expect(walls[0].id).toBe("solar_wing_stiffness");
-    expect(walls[0].max_power_kw!).toBeGreaterThan(150);
-    expect(walls[0].max_power_kw!).toBeLessThan(300);
+    expect(walls[0].max_power_kw!).toBeGreaterThan(110);
+    expect(walls[0].max_power_kw!).toBeLessThan(170);
   });
 });

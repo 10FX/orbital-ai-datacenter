@@ -14,6 +14,7 @@ const L = (x: [string, string]) => (isFr() ? x[1] : x[0]);
 function verdictLabel(v: Verdict): string {
   switch (v) {
     case "match": return tr("Matches", "Concorde");
+    case "calibrated": return tr("Calibrated", "Calé");
     case "optimistic": return tr("Engine optimistic", "Moteur optimiste");
     case "pessimistic": return tr("Engine cautious", "Moteur prudent");
   }
@@ -102,7 +103,7 @@ export default function Validation() {
             )}
           </p>
           <div className="vsum">
-            {(["match", "optimistic", "pessimistic"] as Verdict[]).map((v) => (
+            {(["match", "calibrated", "optimistic", "pessimistic"] as Verdict[]).filter((v) => count(v) > 0).map((v) => (
               <div key={v} className={`vsum-i v-${v}`}>
                 <span className="num">{count(v)}</span>
                 <span>{verdictLabel(v)}</span>
@@ -124,8 +125,8 @@ export default function Validation() {
           <h2 className="comp-sec-title">{tr("What it means for the results", "Ce que ça change pour les résultats")}</h2>
           <p>
             {tr(
-              "Two gaps flatter large satellites: radiators that are lighter than anything flown, and solar wings that are about a third smaller than real ones. Both bring the mass and stiffness limits closer than the simulator shows today. Small demonstrators come out heavier than in reality, which is the safe side.",
-              "Deux écarts avantagent les grands satellites : des radiateurs plus légers que tout ce qui a volé, et des ailes solaires environ un tiers plus petites que les vraies. Les deux rapprochent les limites de masse et de rigidité par rapport à ce qu'affiche le simulateur aujourd'hui. Les petits démonstrateurs ressortent plus lourds qu'en réalité, ce qui est le côté prudent.",
+              "Solar wings are now calibrated on iROSA, so they come out ~1.5x larger than before and a single satellite hits its stiffness limit near 140 kW instead of 210. The light radiator most designs use is still a target: the ISS panels, three times heavier, are the flown alternative, and the optimiser's flight-proven search only uses radiators that have flown. Small demonstrators come out heavier than in reality, which is the safe side.",
+              "Les ailes solaires sont désormais calées sur iROSA : elles sortent ~1,5 fois plus grandes qu'avant, et un satellite seul atteint sa limite de rigidité vers 140 kW au lieu de 210. Le radiateur léger qu'utilisent la plupart des designs reste une cible : les panneaux de l'ISS, trois fois plus lourds, sont l'alternative qui a volé, et la recherche « éprouvé en vol » de l'optimiseur n'utilise que des radiateurs qui ont volé. Les petits démonstrateurs ressortent plus lourds qu'en réalité, ce qui est le côté prudent.",
             )}
           </p>
         </section>

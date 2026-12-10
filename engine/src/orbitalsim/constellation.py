@@ -25,26 +25,22 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from .catalog import Catalog
+from .catalog import Catalog, load_catalog
 from .scenario import evaluate_scenario
 
 # Limits set by the scenario (money, schedule) rather than by physics.
 PROGRAMME_LIMITS = ("budget", "launch_cadence")
 
-# Technology sets. "current" = flown or announced hardware (TRL >= 7); "near_term" adds the
-# catalogue's target items (lightweight radiators, short-range DWDM links, 150 t Starship).
-TECH = {
-    "current": dict(
-        radiators=("honeycomb_2s", "single_sided"),
-        isl=("scot80", "lct_100g"),
-        launchers=("falcon9", "starship_v3"),
-    ),
-    "near_term": dict(
-        radiators=("honeycomb_2s", "lightweight_2s", "single_sided"),
-        isl=("scot80", "lct_100g", "dwdm_short"),
-        launchers=("falcon9", "starship_v3", "starship_v3_150"),
-    ),
-}
+# Technology sets, read from each part's readiness level in the catalogue.
+# "current" = flown or about to fly (TRL >= 7); "near_term" adds design targets (TRL >= 4:
+# lightweight and modern honeycomb radiators, short-range DWDM links, 150 t Starship).
+TECH_MIN_TRL = {"current": 7, "near_term": 4}
+
+
+def tech_set(cat: Catalog, tech: str) -> dict[str, tuple[str, ...]]:
+    lo = TECH_MIN_TRL[tech]
+    pick = lambda k: tuple(x["id"] for x in cat[k] if x["evidence"]["trl"] >= lo)  # noqa: E731
+    return dict(radiators=pick("radiators"), isl=pick("isl_terminals"), launchers=pick("launchers"))
 
 
 @dataclass(frozen=True)
@@ -67,8 +63,8 @@ class Var:
         return int(round(x)) if self.kind == "int" else x
 
 
-def design_space(tech: str = "current") -> list[Var]:
-    t = TECH[tech]
+def design_space(tech: str = "current", cat: Catalog | None = None) -> list[Var]:
+    t = tech_set(cat if cat is not None else load_catalog(), tech)
     return [
         Var("node_type", "choice", ("satellite", "station")),
         Var("gpu", "choice", ("rubin", "b300")),
@@ -296,7 +292,7 @@ def optimise(
     from pymoo.operators.mutation.pm import PM
     from pymoo.optimize import minimize
 
-    space = design_space(tech)
+    space = design_space(tech, cat)
 
     class Problem(ElementwiseProblem):
         def __init__(self):

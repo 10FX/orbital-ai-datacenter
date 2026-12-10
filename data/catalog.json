@@ -630,7 +630,7 @@
       "id": "si_rollout",
       "name": "Silicon cells on roll-out wings (ROSA type)",
       "efficiency": 0.22,
-      "packing": 0.9,
+      "packing": 0.56,
       "w_per_kg": 100,
       "kw_per_m3_stowed": 40,
       "degradation_per_year": 0.025,
@@ -642,7 +642,8 @@
         "efficiency",
         "degradation_per_year",
         "usd_per_w",
-        "aspect_ratio"
+        "aspect_ratio",
+        "packing"
       ],
       "sources": [
         "nasa_saw",
@@ -650,7 +651,7 @@
         "turyshev",
         "nasa_irosa"
       ],
-      "notes": "~100 W/kg at wing level, ~5 m2 per kW of compute. A rigid panel takes ~4x the stowed volume.",
+      "notes": "Same wing as iROSA (packing 0.65 of the wing area) with silicon cells, which lose more when hot (~14 % at 60 C vs ~8 % for III-V): packing 0.56, ~170 W/m2 at beginning of life. ~100 W/kg at wing level. A rigid panel takes ~4x the stowed volume.",
       "evidence": {
         "status": "qualified",
         "trl": 6,
@@ -662,7 +663,7 @@
       "id": "iii_v_rollout",
       "name": "III-V multijunction cells on roll-out wings",
       "efficiency": 0.3,
-      "packing": 0.9,
+      "packing": 0.6,
       "w_per_kg": 130,
       "kw_per_m3_stowed": 45,
       "degradation_per_year": 0.01,
@@ -675,7 +676,8 @@
         "kw_per_m3_stowed",
         "degradation_per_year",
         "usd_per_w",
-        "aspect_ratio"
+        "aspect_ratio",
+        "packing"
       ],
       "sources": [
         "nasa_saw",
@@ -683,7 +685,7 @@
         "nasa_irosa",
         "americaspace_irosa"
       ],
-      "notes": "~3.7 m2 per kW of compute, much more expensive per watt.",
+      "notes": "Packing = share of the whole wing that turns light into power at cell efficiency, including booms, gaps between cells and the loss of hot cells (~60 C). Calibrated on iROSA: >28 kW on 19 m x 6 m, i.e. ~246 W/m2 at beginning of life. Much more expensive per watt than silicon.",
       "evidence": {
         "status": "flown",
         "trl": 9,
@@ -695,7 +697,7 @@
   "radiators": [
     {
       "id": "honeycomb_2s",
-      "name": "Two-sided honeycomb panels, pumped liquid loop",
+      "name": "Two-sided honeycomb panels, pumped liquid loop (modern target)",
       "faces": 2,
       "emissivity": 0.9,
       "absorbed_w_m2_per_face": 250,
@@ -712,12 +714,37 @@
         "spacex_ai1",
         "nasa_atcs"
       ],
-      "notes": "~1,000 W/m2 net at 350 K, ~1 m2 per kW. Consistent with the 110 m2 announced for SpaceX AI1.",
+      "notes": "~1,000 W/m2 net at 350 K, ~1 m2 per kW, at 5 kg/m2: the mass that recent studies assume. Nothing this light has flown at this size: the ISS panels weigh 14 kg/m2. Consistent with the 110 m2 announced for SpaceX AI1.",
+      "evidence": {
+        "status": "concept",
+        "trl": 5,
+        "heritage": "Same principle as the ISS radiators, but 3x lighter and run at 350 K: a design target from recent studies, not flown.",
+        "heritage_fr": "Même principe que les radiateurs de l'ISS, mais 3 fois plus léger et à 350 K : une cible de conception d'études récentes, pas un matériel qui a volé."
+      }
+    },
+    {
+      "id": "iss_heritage",
+      "name": "Deployable ammonia-loop panels (ISS heritage)",
+      "faces": 2,
+      "emissivity": 0.9,
+      "absorbed_w_m2_per_face": 250,
+      "kg_per_m2": 14.2,
+      "thickness_m": 0.04,
+      "aspect_ratio": 3,
+      "approx": [
+        "thickness_m",
+        "aspect_ratio",
+        "absorbed_w_m2_per_face"
+      ],
+      "sources": [
+        "nasa_atcs"
+      ],
+      "notes": "Six ISS radiator ORUs: 23.3 m x 3.4 m, 1,123 kg each (14.2 kg/m2 with the deployment mechanism), 70 kW in all at ~280 K. Running near 350 K needs a loop fluid and lines rated for higher pressure than the ISS ammonia loop.",
       "evidence": {
         "status": "flown",
-        "trl": 7,
-        "heritage": "Deployable two-sided pumped-loop radiators fly on the ISS (6 x 79 m2, 70 kW) at ~280 K. Running them at 350 K and 5 kg/m2 has not flown.",
-        "heritage_fr": "Des radiateurs déployables double face à boucle pompée volent sur l'ISS (6 x 79 m², 70 kW) vers 280 K. À 350 K et 5 kg/m², rien n'a volé."
+        "trl": 9,
+        "heritage": "Flying on the ISS since 2002: six deployable panels reject 70 kW. Proven at ~280 K, not yet at 350 K.",
+        "heritage_fr": "En vol sur l'ISS depuis 2002 : six panneaux déployables rejettent 70 kW. Éprouvé vers 280 K, pas encore à 350 K."
       }
     },
     {
