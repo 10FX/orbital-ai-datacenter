@@ -133,15 +133,16 @@ export function TextLabel({ text, position, height = 0.022, color }: { text: str
   );
 }
 
-/** ISS footprint (~109 m truss x ~73 m), drawn flat for scale. */
-export function ScaleRefs({ y, x = 0 }: { y: number; x?: number }) {
-  const rect = (w: number, d: number): [number, number, number][] => [
-    [x - w / 2, y, -d / 2], [x + w / 2, y, -d / 2], [x + w / 2, y, d / 2], [x - w / 2, y, d / 2], [x - w / 2, y, -d / 2],
-  ];
+/** ISS footprint (~109 m truss x ~73 m), drawn flat for scale (or upright, facing the sun, beside a station). */
+export function ScaleRefs({ y, x = 0, z = 0, upright = false }: { y: number; x?: number; z?: number; upright?: boolean }) {
+  const rect = (w: number, d: number): [number, number, number][] =>
+    upright
+      ? [[0, y - w / 2, z - d / 2], [0, y + w / 2, z - d / 2], [0, y + w / 2, z + d / 2], [0, y - w / 2, z + d / 2], [0, y - w / 2, z - d / 2]]
+      : [[x - w / 2, y, -d / 2], [x + w / 2, y, -d / 2], [x + w / 2, y, d / 2], [x - w / 2, y, d / 2], [x - w / 2, y, -d / 2]];
   return (
     <group>
       <Line points={rect(73, 109)} color="#ffb547" lineWidth={1.2} dashed dashSize={2} gapSize={1} transparent opacity={0.8} />
-      <TextLabel text={t.views.issFootprint} position={[x, y + 0.5, -58]} color="#ffb547" />
+      <TextLabel text={t.views.issFootprint} position={upright ? [0, y + 40, z] : [x, y + 0.5, -58]} color="#ffb547" />
     </group>
   );
 }

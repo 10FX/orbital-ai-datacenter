@@ -4,8 +4,7 @@
 // size it has from the orbit's altitude, with the sun along +X (dawn-dusk orbit).
 import { Canvas } from "@react-three/fiber";
 import { Grid, OrbitControls, Stars } from "@react-three/drei";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
+import { Suspense, useMemo, useState } from "react";
 import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
@@ -14,12 +13,12 @@ import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR } from "../i18n/domain";
 import Effects from "./Effects";
 import { isMobile } from "./earth";
-import { radiatorTexture, solarRoughness, solarTexture } from "./textures";
 import { KitProvider, useKit } from "./hardware/kit";
 import { HoverProvider, type HoverApi } from "./hardware/parts";
 import { SatelliteHardware, satLayout } from "./hardware/Satellite";
+import { StationCells, stationGrid } from "./hardware/Station";
 import { RACK } from "./hardware/dims";
-import { Astronaut, CameraKeeper, EarthBelow, Lights, ScaleRefs, SUN_DIR, SunDisc, earthDistance } from "./hardware/scene";
+import { Astronaut, CameraKeeper, EarthBelow, Lights, ScaleRefs, SunDisc, earthDistance } from "./hardware/scene";
 
 interface Props {
   scenario: Scenario;
@@ -29,85 +28,6 @@ interface Props {
 }
 
 interface Hover { key: string; extra: string; x: number; y: number }
-const HIGHLIGHT = new THREE.Color("#39c6ff");
-
-function StationModel({ result, highlight }: { result: ScenarioResult; highlight: string | null }) {
-  const cells = result.node.cells;
-  const side = Math.sqrt(result.sat.area_m2.total);
-  // Each square cell is split as in the budget: solar blanket, then a strip of radiator.
-  const fs = result.sat.area_m2.solar / result.sat.area_m2.total;
-  const cols = Math.ceil(Math.sqrt(cells));
-  const rowsN = Math.ceil(cells / cols);
-  const solarRef = useRef<THREE.InstancedMesh>(null);
-  const radRef = useRef<THREE.InstancedMesh>(null);
-  const pitch = side * 1.02;
-  const solarMat = useMemo(() => {
-    // Coarser than the real 12.5 cm cells: at station scale the real pitch only makes moire.
-    const map = solarTexture().clone();
-    map.repeat.set(side / 6, (side * fs) / 6);
-    map.needsUpdate = true;
-    const rough = solarRoughness().clone();
-    rough.repeat.copy(map.repeat);
-    rough.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ map, roughnessMap: rough, color: "#b8c4dc", metalness: 0.35, roughness: 1, envMapIntensity: 0.9 });
-  }, [side, fs]);
-  const radMat = useMemo(() => {
-    const map = radiatorTexture().clone();
-    map.repeat.set(side / 2, (side * (1 - fs)) / 2);
-    map.needsUpdate = true;
-    return new THREE.MeshStandardMaterial({ map, metalness: 0.05, roughness: 0.55 });
-  }, [side, fs]);
-  useEffect(() => {
-    solarMat.emissive.set(highlight === "solar" ? HIGHLIGHT : "#000000");
-    solarMat.emissiveIntensity = highlight === "solar" ? 0.4 : 0;
-    radMat.emissive.set(highlight === "radiators" ? HIGHLIGHT : "#000000");
-    radMat.emissiveIntensity = highlight === "radiators" ? 0.4 : 0;
-  }, [highlight, solarMat, radMat]);
-  useEffect(() => {
-    const m = new THREE.Matrix4();
-    for (let i = 0; i < cells; i++) {
-      const x = ((i % cols) - (cols - 1) / 2) * pitch;
-      const z = (Math.floor(i / cols) - (rowsN - 1) / 2) * pitch;
-      m.makeTranslation(x, 0, z - (side * (1 - fs)) / 2);
-      solarRef.current?.setMatrixAt(i, m);
-      m.makeTranslation(x, 0, z + (side * fs) / 2);
-      radRef.current?.setMatrixAt(i, m);
-    }
-    if (solarRef.current) solarRef.current.instanceMatrix.needsUpdate = true;
-    if (radRef.current) radRef.current.instanceMatrix.needsUpdate = true;
-  }, [cells, cols, rowsN, pitch, side, fs]);
-  // Docking truss along the seams between cells, on the shaded side.
-  const truss = useMemo(() => {
-    const pts: number[] = [];
-    const w = cols * pitch, d = rowsN * pitch;
-    for (let i = 0; i <= cols; i++) {
-      const x = (i - cols / 2) * pitch;
-      pts.push(x, -0.4, -d / 2, x, -0.4, d / 2);
-    }
-    for (let j = 0; j <= rowsN; j++) {
-      const z = (j - rowsN / 2) * pitch;
-      pts.push(-w / 2, -0.4, z, w / 2, -0.4, z);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
-    return g;
-  }, [cols, rowsN, pitch]);
-  // The sheet faces the sun, like any solar array.
-  const quat = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), SUN_DIR), []);
-  return (
-    <group quaternion={quat}>
-      <instancedMesh ref={solarRef} args={[undefined, solarMat, cells]} key={`s${cells}`}>
-        <boxGeometry args={[side, 0.3, side * fs]} />
-      </instancedMesh>
-      <instancedMesh ref={radRef} args={[undefined, radMat, cells]} key={`r${cells}`}>
-        <boxGeometry args={[side, 0.3, side * (1 - fs)]} />
-      </instancedMesh>
-      <lineSegments geometry={truss}>
-        <lineBasicMaterial color="#9aa3b2" transparent opacity={0.5} />
-      </lineSegments>
-    </group>
-  );
-}
 
 export default function SatelliteView({ scenario, result, highlight, onHover, bare = false }: Props & { bare?: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
@@ -123,7 +43,8 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
   const station = scenario.node.type === "station";
   const s = result.sat;
   const lay = useMemo(() => satLayout(s, scenario.satellite), [s, scenario.satellite]);
-  const size = station ? result.node.span_m * 0.85 : lay.radius;
+  const cellGrid = useMemo(() => (station ? stationGrid(s, scenario.satellite, result.node.cells) : null), [station, s, scenario.satellite, result.node.cells]);
+  const size = cellGrid ? Math.max(cellGrid.spanY, cellGrid.spanZ) * 0.5 : lay.radius;
   const gpu = catalog.gpus.find((g) => g.id === scenario.satellite.gpu);
   const host = catalog.hosts.find((h) => h.id === s.parts.host);
   const packedL = gpu && host ? (gpu.stowed_l + host.l_per_gpu) * gpu.gpus_per_rack : 0;
@@ -146,7 +67,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         </Suspense>
         <KitProvider value={kit}>
           <HoverProvider value={hoverApi}>
-            {station ? <StationModel result={result} highlight={highlight} /> : (
+            {station ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} /> : (
               <>
                 <SatelliteHardware s={s} design={scenario.satellite} />
                 <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />
@@ -154,15 +75,15 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
             )}
           </HoverProvider>
         </KitProvider>
-        {bare ? null : <ScaleRefs y={station ? 0 : -size * 0.9} x={station ? result.node.span_m / 2 + 60 : 0} />}
+        {bare ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
         {grid ? (
-          <Grid position={[0, station ? -2.5 : -size * 0.9 - 0.5, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
+          <Grid position={station ? [-20, 0, 0] : [0, -size * 0.9 - 0.5, 0]} rotation={station ? [0, 0, Math.PI / 2] : [0, 0, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
         ) : null}
         <OrbitControls makeDefault enableDamping autoRotate={spin} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
         <CameraKeeper size={size} reset={reset} />
         <Effects bloom={0.9} threshold={0.9} />
       </Canvas>
-      {hover && !station ? (
+      {hover ? (
         <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           <b>{(getLang() === "fr" ? COMPONENT_LABELS_FR : COMPONENT_LABELS)[hover.key]}</b> · {mass(s.mass_kg[hover.key as keyof typeof s.mass_kg] as number)} ·{" "}
           {fmt(s.volume_l[hover.key as keyof typeof s.volume_l] as number, 0)} {t.views.stowedL}
@@ -181,6 +102,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         {station ? (
           <>
             {t.views.stationCaption(fmt(result.node.cells, 0), fmt(result.node.span_m, 0), fmt(result.node.area_m2 / 1e6, 3), fmt(result.node.mass_kg / 1000, 0))}
+            {cellGrid ? <div className="muted">{t.views.stationDrawn(fmt(cellGrid.spanZ, 0), fmt(cellGrid.spanY, 0), fmt(result.node.span_m, 0))}</div> : null}
             <div className="muted">{t.views.stationNote(fmt(scenario.satellite.altitude_km, 0))}</div>
           </>
         ) : (

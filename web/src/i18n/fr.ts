@@ -225,6 +225,7 @@ const fr: Dict = {
   views: {
     scaleGrid: (s) => `Grille d'échelle (${s})`,
     stationCaption: (cells, span, km2, t) => `${cells} cellules amarrées en une plaque de ${span} m × ${span} m (${km2} km²), ${t} t.`,
+    stationDrawn: (z, y, span) => `Dessinées comme de vrais satellites côte à côte, ailes et radiateurs sans se toucher : ${z} m × ${y} m. Les ${span} m du moteur supposent des panneaux jointifs. Les cellules les plus proches de la caméra montrent toutes leurs pièces.`,
     stationNote: (alt) => `Pointillés : emprise de l'ISS. Terre dessinée à sa vraie taille depuis ${alt} km.`,
     realScale: "Échelle réelle.",
     satCaption: (wl, ww, n, rl, rw, racks) => ` Ailes ${wl} m × ${ww} m (${n}), radiateurs ${rl} m × ${rw} m, ${racks} baie${racks > 1 ? "s" : ""}.`,
