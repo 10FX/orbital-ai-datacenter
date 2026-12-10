@@ -8,6 +8,7 @@ import Seg from "../ui/Seg";
 import Logo from "../ui/Logo";
 import { LangSwitch, rich, t } from "../i18n";
 import "./landing.css";
+import { tr } from "../i18n/tr";
 
 const GlobeView = lazy(() => import("../components/GlobeView"));
 const GITHUB = "https://github.com/10FX/orbital-ai-datacenter";
@@ -128,11 +129,12 @@ function Nav() {
         <nav className="nav-links">
           <a href="#findings">{t.nav.findings}</a>
           <a href="#method">{t.nav.method}</a>
-          <a href="/lab?view=pareto">{t.nav.optimiser}</a>
+          <a href="/components">{tr("Components", "Composants")}</a>
+          <a href="/optimiser">{t.nav.optimiser}</a>
           <a href={GITHUB} target="_blank" rel="noreferrer">{t.common.github}</a>
         </nav>
         <LangSwitch />
-        <a className="btn btn-primary btn-sm" href="/lab">
+        <a className="btn btn-primary btn-sm" href="/station">
           {t.common.openSimulator}
         </a>
       </div>
@@ -176,7 +178,7 @@ function Hero({ f, a }: { f: ReturnType<typeof useFigures>; a: Answer }) {
           {t.hero.lede}
         </motion.p>
         <motion.div className="cta-row" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.5 }}>
-          <a className="btn btn-primary" href="/lab">
+          <a className="btn btn-primary" href="/station">
             {t.common.openTheSimulator} <span className="arrow">→</span>
           </a>
           <a className="btn btn-ghost" href="#findings">
@@ -423,7 +425,7 @@ function Answer({ a }: { a: Answer }) {
           <a className="btn btn-primary" href={a.href}>
             {t.answer.explore} <span className="arrow">→</span>
           </a>
-          <a className="btn btn-ghost" href="/lab?view=pareto">
+          <a className="btn btn-ghost" href="/optimiser">
             {t.answer.allDesigns}
           </a>
         </Reveal>
@@ -469,7 +471,7 @@ function Closing() {
             <span className="dim">{t.closing.title2}</span>
           </h2>
           <div className="cta-row center">
-            <a className="btn btn-primary" href="/lab">
+            <a className="btn btn-primary" href="/station">
               {t.common.openTheSimulator} <span className="arrow">→</span>
             </a>
             <a className="btn btn-ghost" href={GITHUB} target="_blank" rel="noreferrer">
