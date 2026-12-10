@@ -6,7 +6,7 @@
 
 An interactive simulator to design satellites, in-orbit-assembled stations and constellations for AI training and inference, with today's hardware (NVIDIA Rubin, roll-out solar wings, two-sided radiators, laser links, Starship and Falcon 9). Change a block, and the budgets (power, heat, mass, stowed volume, deployed area, FLOPS, bandwidth, cost) and the list of physical limits update instantly, in 3D, at real scale.
 
-![Reference 100 kW satellite at real scale](docs/img/satellite.png)
+![AI1-class 150 kW satellite at real scale, Earth below at its true size from 600 km](docs/img/satellite.png)
 
 *[Version française plus bas](#en-français).*
 
@@ -31,8 +31,8 @@ An interactive simulator to design satellites, in-orbit-assembled stations and c
 - **Budgets** for every block: mass, stowed volume, deployed area, power, heat, PFLOPS, link bandwidth, cost (hardware, launch, operations) and cost per MW compared with a ground datacenter.
 - **Physical limits**, sorted from the most constraining, each with its physics and an "approx." tag when the input is an estimate: launcher mass and fairing volume, wing stiffness, deployed area vs. ISS heritage, GPU junction temperature, propellant, untrackable debris, laser bandwidth and range, model fit in HBM, launch cadence, budget, station span and assembly experience.
 - **Growth walls**: the engine grows the design (GPUs per satellite, or cells per station) and finds by bisection where each limit binds. This is the "what stops you first" chart.
-- **3D at real scale**: racks, wings, radiators, battery, tanks, terminals and thrusters sized from the budgets, a 1.8 m astronaut and the ISS footprint for scale. Station view as a sheet of docked cells.
-- **Constellation on the globe**: Walker constellations or formation clusters, sun-synchronous dawn-dusk or inclined orbits, day/night Earth, satellites moving in accelerated real time, laser links coloured by whether they carry the workload.
+- **3D at real scale**: racks, wings, radiators, battery, tanks, terminals and thrusters sized from the budgets, a 1.8 m astronaut and the ISS footprint for scale. Flight-hardware look (solar cells, MLI, radiator tubes, rack LEDs, Hall thruster plumes) and the Earth below at the angular size it has from the chosen altitude. Station view as a sun-facing sheet of docked cells.
+- **Constellation on the globe**: Walker constellations or formation clusters, sun-synchronous dawn-dusk or inclined orbits, Earth with city lights, clouds, ocean glint and a sunlit atmosphere, satellites moving in accelerated real time and dimming in Earth's shadow, pulsing laser links coloured by whether they carry the workload, bloom and filmic tone mapping (dropped automatically on slow devices).
 - **Workloads**: train a 10T or 100T MoE, or serve a 10T MoE; synchronous vs. DiLoCo training; training time and tokens per second.
 - **Shareable designs**: the whole scenario lives in the URL.
 

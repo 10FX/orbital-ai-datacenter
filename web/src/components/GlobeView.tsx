@@ -1,145 +1,248 @@
 // Fleet on the globe: real orbits (circular, Keplerian), nodes moving in real time
 // (accelerated), laser links coloured by whether they carry the workload.
-import { Canvas, useFrame, useLoader } from "@react-three/fiber";
+// Earth: day/night textures, clouds, ocean glint and an atmosphere lit by the sun.
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
-import { Suspense, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
 import { fleetSlots, slotPosition, type OrbitalSlot } from "../engine/orbit";
 import type { ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import { fmt } from "../format";
+import Effects from "./Effects";
+import { isMobile, makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "./earth";
 
 const R = catalog.physics.earth_radius_km;
 const SUN = new THREE.Vector3(1, 0.15, 0.25).normalize();
 const MAX_DRAWN = 6000;
 
 function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
-  const base = import.meta.env.BASE_URL;
-  const [day, night] = useLoader(THREE.TextureLoader, [`${base}textures/earth_atmos_2048.jpg`, `${base}textures/earth_lights_2048.png`]);
-  day.colorSpace = THREE.SRGBColorSpace;
-  night.colorSpace = THREE.SRGBColorSpace;
+  const tex = useEarthTextures();
   const mesh = useRef<THREE.Mesh>(null);
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { dayMap: { value: day }, nightMap: { value: night }, sunDir: { value: SUN } },
-        vertexShader: `
-          varying vec2 vUv; varying vec3 vN;
-          void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `
-          uniform sampler2D dayMap; uniform sampler2D nightMap; uniform vec3 sunDir;
-          varying vec2 vUv; varying vec3 vN;
-          void main() {
-            float d = dot(normalize(vN), sunDir);
-            vec3 dayC = texture2D(dayMap, vUv).rgb * (0.15 + 1.1 * max(d, 0.0));
-            vec3 nightC = texture2D(nightMap, vUv).rgb * vec3(1.0, 0.85, 0.6) * 1.4;
-            float k = smoothstep(-0.12, 0.18, d);
-            gl_FragColor = vec4(mix(nightC + dayC * 0.05, dayC, k), 1.0);
-            #include <colorspace_fragment>
-          }`,
-      }),
-    [day, night],
-  );
+  const material = useMemo(() => makeEarthMaterial(tex, SUN), [tex]);
   useFrame(() => {
-    // Earth turns under the inertial orbits: 360 deg per sidereal day.
+    // Earth turns under the inertial orbits: 360 deg per sidereal day. Clouds drift slowly.
     if (mesh.current) mesh.current.rotation.y = (timeRef.current / 86164) * Math.PI * 2;
+    material.uniforms.cloudShift.value = (timeRef.current / 86164) * 0.02;
   });
   return (
     <mesh ref={mesh} material={material}>
-      <sphereGeometry args={[1, 96, 64]} />
+      <sphereGeometry args={[1, 128, 96]} />
     </mesh>
   );
 }
 
 function Atmosphere() {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending,
-        vertexShader: `varying vec3 vN; varying vec3 vV;
-          void main() { vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `varying vec3 vN; varying vec3 vV;
-          void main() { float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(0.35, 0.6, 1.0, 1.0) * f * 1.4; }`,
-      }),
-    [],
-  );
+  const material = useMemo(() => makeAtmosphereMaterial(SUN, new THREE.Vector3(), 1, 0.016, 1.5), []);
   return (
-    <mesh material={material} scale={1.06}>
-      <sphereGeometry args={[1, 64, 48]} />
+    <mesh material={material} scale={1.1}>
+      <sphereGeometry args={[1, 96, 64]} />
     </mesh>
   );
 }
 
+function Sun() {
+  const glow = useGlowTexture();
+  const p = useMemo(() => SUN.clone().multiplyScalar(60), []);
+  return (
+    <group position={p}>
+      <sprite scale={[26, 26, 1]}>
+        <spriteMaterial map={glow} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} color={[2.2, 2.0, 1.7]} />
+      </sprite>
+      <mesh>
+        <sphereGeometry args={[0.9, 24, 16]} />
+        <meshBasicMaterial color={[8, 7, 5.5]} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+const orbitMaterial = new THREE.LineBasicMaterial({ color: "#4f8fff", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+
 function OrbitLines({ slots }: { slots: OrbitalSlot[] }) {
   const lines = useMemo(() => {
     const seen = new Set<number>();
-    const out: THREE.BufferGeometry[] = [];
+    const out: THREE.Line[] = [];
     for (const s of slots) {
       if (seen.has(s.plane)) continue;
       seen.add(s.plane);
       const pts: THREE.Vector3[] = [];
       const period = 2 * Math.PI * Math.sqrt(s.radiusKm ** 3 / catalog.physics.mu_km3_s2);
-      for (let k = 0; k <= 180; k++) {
-        const [x, y, z] = slotPosition({ ...s, u0Deg: 0 }, (k / 180) * period, catalog);
+      for (let k = 0; k <= 240; k++) {
+        const [x, y, z] = slotPosition({ ...s, u0Deg: 0 }, (k / 240) * period, catalog);
         pts.push(new THREE.Vector3(x / R, y / R, z / R));
       }
-      out.push(new THREE.BufferGeometry().setFromPoints(pts));
+      out.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), orbitMaterial));
     }
     return out;
   }, [slots]);
+  useEffect(() => () => lines.forEach((l) => l.geometry.dispose()), [lines]);
   return (
     <group>
-      {lines.map((g, i) => (
-        <primitive key={i} object={new THREE.Line(g, new THREE.LineBasicMaterial({ color: "#5aa9ff", transparent: true, opacity: 0.28 }))} />
+      {lines.map((l, i) => (
+        <primitive key={i} object={l} />
       ))}
     </group>
   );
 }
 
+// Nodes: soft glowing points, white in sunlight, dim red in Earth's shadow.
+const nodeVertex = /* glsl */ `
+  attribute vec3 color;
+  uniform float size;
+  uniform float pixelRatio;
+  varying vec3 vColor;
+  void main() {
+    vColor = color;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_PointSize = max(2.5 * pixelRatio, size * pixelRatio * 900.0 / -mv.z);
+    gl_Position = projectionMatrix * mv;
+  }`;
+const nodeFragment = /* glsl */ `
+  varying vec3 vColor;
+  void main() {
+    float r = length(gl_PointCoord - 0.5) * 2.0;
+    if (r > 1.0) discard;
+    float core = smoothstep(0.45, 0.0, r);
+    float halo = pow(1.0 - r, 2.0);
+    gl_FragColor = vec4(vColor * (core * 2.4 + halo * 0.7), 1.0);
+  }`;
+
+// Laser links: a dim beam with bright pulses running from node to node.
+const linkVertex = /* glsl */ `
+  attribute float along;
+  varying float vAlong;
+  void main() {
+    vAlong = along;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+const linkFragment = /* glsl */ `
+  uniform vec3 color;
+  uniform float time;
+  varying float vAlong;
+  void main() {
+    float p = fract(vAlong * 3.0 - time * 0.9);
+    float pulse = smoothstep(0.78, 0.97, p) * smoothstep(1.0, 0.97, p);
+    gl_FragColor = vec4(color * (0.55 + pulse * 3.0), 1.0);
+  }`;
+
 function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs }: {
   slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][];
 }) {
-  const inst = useRef<THREE.InstancedMesh>(null);
-  const linkGeo = useMemo(() => new THREE.BufferGeometry(), []);
-  const linkPos = useMemo(() => new Float32Array(linkPairs.length * 6), [linkPairs]);
-  useMemo(() => linkGeo.setAttribute("position", new THREE.BufferAttribute(linkPos, 3)), [linkGeo, linkPos]);
-  const m = useMemo(() => new THREE.Matrix4(), []);
-  const pos = useMemo(() => new Float32Array(slots.length * 3), [slots]);
-  const size = station ? 0.03 : slots.length > 500 ? 0.008 : 0.014;
+  const dpr = useThree((s) => s.viewport.dpr);
+  const nodes = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(slots.length * 3), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(slots.length * 3), 3));
+    return g;
+  }, [slots]);
+  const links = useMemo(() => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linkPairs.length * 6), 3));
+    const along = new Float32Array(linkPairs.length * 2);
+    for (let k = 0; k < linkPairs.length; k++) along[k * 2 + 1] = 1;
+    g.setAttribute("along", new THREE.BufferAttribute(along, 1));
+    return g;
+  }, [linkPairs]);
+  useEffect(() => () => {
+    nodes.dispose();
+    links.dispose();
+  }, [nodes, links]);
 
-  useFrame((_, dt) => {
+  const size = station ? 0.07 : slots.length > 500 ? 0.016 : 0.03;
+  const nodeMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { size: { value: size }, pixelRatio: { value: dpr } },
+        vertexShader: nodeVertex,
+        fragmentShader: nodeFragment,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [size, dpr],
+  );
+  const linkMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { color: { value: new THREE.Color(linkOk ? "#2cff9a" : "#ff3b55") }, time: { value: 0 } },
+        vertexShader: linkVertex,
+        fragmentShader: linkFragment,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [linkOk],
+  );
+  const lit = station ? [1.6, 1.25, 0.6] : [1.1, 1.15, 1.3];
+  const dark = [0.5, 0.12, 0.1];
+
+  useFrame((state, dt) => {
     timeRef.current += dt * speed;
     const t = timeRef.current;
+    const pos = nodes.attributes.position.array as Float32Array;
+    const col = nodes.attributes.color.array as Float32Array;
     for (let i = 0; i < slots.length; i++) {
       const [x, y, z] = slotPosition(slots[i], t, catalog);
-      pos[i * 3] = x / R; pos[i * 3 + 1] = y / R; pos[i * 3 + 2] = z / R;
-      m.makeTranslation(x / R, y / R, z / R);
-      inst.current?.setMatrixAt(i, m);
+      const px = x / R, py = y / R, pz = z / R;
+      pos[i * 3] = px;
+      pos[i * 3 + 1] = py;
+      pos[i * 3 + 2] = pz;
+      // Cylindrical Earth shadow.
+      const s = px * SUN.x + py * SUN.y + pz * SUN.z;
+      const qx = px - s * SUN.x, qy = py - s * SUN.y, qz = pz - s * SUN.z;
+      const c = s < 0 && qx * qx + qy * qy + qz * qz < 1 ? dark : lit;
+      col[i * 3] = c[0];
+      col[i * 3 + 1] = c[1];
+      col[i * 3 + 2] = c[2];
     }
-    if (inst.current) inst.current.instanceMatrix.needsUpdate = true;
+    nodes.attributes.position.needsUpdate = true;
+    nodes.attributes.color.needsUpdate = true;
+    const lp = links.attributes.position.array as Float32Array;
     for (let k = 0; k < linkPairs.length; k++) {
       const [a, b] = linkPairs[k];
-      linkPos.set([pos[a * 3], pos[a * 3 + 1], pos[a * 3 + 2], pos[b * 3], pos[b * 3 + 1], pos[b * 3 + 2]], k * 6);
+      lp[k * 6] = pos[a * 3];
+      lp[k * 6 + 1] = pos[a * 3 + 1];
+      lp[k * 6 + 2] = pos[a * 3 + 2];
+      lp[k * 6 + 3] = pos[b * 3];
+      lp[k * 6 + 4] = pos[b * 3 + 1];
+      lp[k * 6 + 5] = pos[b * 3 + 2];
     }
-    (linkGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    links.attributes.position.needsUpdate = true;
+    linkMat.uniforms.time.value = state.clock.elapsedTime;
   });
 
   return (
     <group>
-      <instancedMesh ref={inst} args={[undefined, undefined, slots.length]} key={slots.length}>
-        <boxGeometry args={[size, size, size]} />
-        <meshBasicMaterial color={station ? "#ffd27a" : "#ffffff"} />
-      </instancedMesh>
-      <lineSegments geometry={linkGeo}>
-        <lineBasicMaterial color={linkOk ? "#3ecf8e" : "#ff5d6c"} transparent opacity={0.75} />
-      </lineSegments>
+      <lineSegments geometry={links} material={linkMat} frustumCulled={false} />
+      <points geometry={nodes} material={nodeMat} frustumCulled={false} />
     </group>
   );
 }
 
+/** Opening move: the camera glides in from afar. */
+function Intro({ from, to }: { from: THREE.Vector3; to: THREE.Vector3 }) {
+  const camera = useThree((s) => s.camera);
+  const start = useRef<number | null>(null);
+  useFrame((state) => {
+    if (start.current === null) start.current = state.clock.elapsedTime;
+    const k = Math.min(1, (state.clock.elapsedTime - start.current) / 2.8);
+    if (k >= 1) return;
+    const e = 1 - Math.pow(1 - k, 3);
+    camera.position.lerpVectors(from, to, e);
+    camera.lookAt(0, 0, 0);
+  });
+  return null;
+}
+
+const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
+const CAM_TO = new THREE.Vector3(0.4, 1.25, 3.9);
+
 export default function GlobeView({ scenario, result }: { scenario: Scenario; result: ScenarioResult }) {
   const [speed, setSpeed] = useState(60);
+  const [spin, setSpin] = useState(true);
+  const mobile = useMemo(isMobile, []);
   const timeRef = useRef(0);
   const allSlots = useMemo(() => fleetSlots(scenario, catalog), [scenario]);
   const slots = useMemo(() => allSlots.slice(0, MAX_DRAWN), [allSlots]);
@@ -174,19 +277,23 @@ export default function GlobeView({ scenario, result }: { scenario: Scenario; re
   const o = result.sat.orbit;
   return (
     <>
-      <Canvas camera={{ fov: 40, position: [2.2, 1.6, 3.2], near: 0.01, far: 200 }} style={{ background: "#03050b" }}>
-        <Stars radius={60} depth={30} count={6000} factor={3} fade />
+      <Canvas
+        camera={{ fov: 40, position: CAM_FROM.toArray(), near: 0.01, far: 300 }}
+        dpr={mobile ? [1, 1.5] : [1, 2]}
+        gl={{ antialias: false, powerPreference: "high-performance" }}
+        style={{ background: "#010208" }}
+      >
+        <Stars radius={90} depth={40} count={mobile ? 3000 : 7000} factor={3.2} saturation={0.2} fade speed={0.3} />
+        <Sun />
         <Suspense fallback={null}>
           <Earth timeRef={timeRef} />
         </Suspense>
         <Atmosphere />
-        <mesh position={SUN.clone().multiplyScalar(40)}>
-          <sphereGeometry args={[0.8, 24, 16]} />
-          <meshBasicMaterial color="#fff3c4" />
-        </mesh>
         <OrbitLines slots={slots} />
         <Fleet slots={slots} timeRef={timeRef} speed={speed} linkOk={linkOk} station={station} linkPairs={linkPairs} />
-        <OrbitControls makeDefault enablePan={false} minDistance={1.3} maxDistance={12} />
+        <Intro from={CAM_FROM} to={CAM_TO} />
+        <OrbitControls makeDefault enablePan={false} enableDamping minDistance={1.25} maxDistance={12} autoRotate={spin} autoRotateSpeed={0.35} onStart={() => setSpin(false)} />
+        <Effects bloom={1.1} threshold={0.75} />
       </Canvas>
       <div className="overlay tr">
         <div className="row" style={{ gridTemplateColumns: "1fr 150px", margin: 0 }}>
@@ -208,7 +315,7 @@ export default function GlobeView({ scenario, result }: { scenario: Scenario; re
               Links are <span style={{ color: linkOk ? "var(--ok)" : "var(--bad)" }}>{linkOk ? "sufficient" : "the bottleneck"}</span> for the workload.
             </>
           )}
-          {allSlots.length > MAX_DRAWN ? ` Showing ${MAX_DRAWN} of ${allSlots.length}.` : ""} Sun is the yellow dot (+X).
+          {allSlots.length > MAX_DRAWN ? ` Showing ${MAX_DRAWN} of ${allSlots.length}.` : ""} Sun at +X. Red dots are in Earth's shadow.
         </div>
       </div>
     </>

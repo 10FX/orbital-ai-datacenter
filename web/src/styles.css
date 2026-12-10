@@ -96,3 +96,4 @@ a { color: var(--accent2); }
   .topbar a { margin-left: auto; }
   .row { grid-template-columns: 1fr 140px; }
 }
+.check { display: flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; font-size: 12px; }
