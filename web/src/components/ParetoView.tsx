@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { presets } from "../engine/catalog";
 import type { Scenario } from "../engine/types";
-import { fmt } from "../format";
+import { busd, fmt } from "../format";
 import Seg from "../ui/Seg";
+import { rich, t } from "../i18n";
+import { archetype, highlightLabel, itemName, paretoLimit } from "../i18n/domain";
 
 // Output of `orbitalsim optimise` (engine/src/orbitalsim/constellation.py).
 export interface Design {
@@ -54,19 +56,6 @@ const ARCH_COLORS: Record<string, string> = {
   "Satellite swarm, sync": "#ff9f5a",
 };
 
-const LIMIT_LABELS: Record<string, string> = {
-  station_mass: "station mass vs. ISS",
-  station_span: "station span",
-  station_debris: "station debris hits",
-  solar_wing_stiffness: "solar wing stiffness",
-  radiator_stiffness: "radiator stiffness",
-  deployed_area: "deployed area vs. ISS arrays",
-  debris_sat: "debris hits per cell",
-  isl_bandwidth: "laser link bandwidth",
-  launch_mass: "launcher mass",
-  launch_volume: "fairing volume",
-  cluster_spacing: "formation spacing",
-};
 
 function mergeDeep<T>(base: T, patch: Record<string, unknown>): T {
   const out = structuredClone(base) as Record<string, unknown>;
@@ -80,8 +69,9 @@ export function designScenario(data: ParetoData, d: Design): Scenario {
   const base = presets.find((p) => p.id === data.base_preset) ?? presets[0];
   const sc = mergeDeep(base, d.patch);
   sc.id = undefined;
-  sc.name = `Optimised: ${d.nodes} × ${fmt(d.node_mw, 1)} MW ${d.node_type}${d.nodes > 1 ? "s" : ""}`;
-  sc.description = `${d.archetype}. Found by the NSGA-II optimiser: ${fmt(d.train_days, 0)} days to train, $${fmt(d.cost_busd, 1)} B.`;
+  const type = d.node_type === "station" ? t.pareto.stationWord : t.pareto.satelliteWord;
+  sc.name = t.pareto.optimisedName(d.nodes, fmt(d.node_mw, 1), type);
+  sc.description = t.pareto.optimisedDesc(archetype(d.archetype), fmt(d.train_days, 0), busd(d.cost_busd));
   return sc;
 }
 
@@ -112,7 +102,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
   const pts = useMemo(() => (m ? m.designs.filter((d) => d.train_days <= 1000) : []), [m]);
   useEffect(() => setSel(m?.highlights[1]?.index ?? null), [m]);
 
-  if (!data || !m) return <div className="pareto-loading muted">Loading the optimiser results…</div>;
+  if (!data || !m) return <div className="pareto-loading muted">{t.pareto.loading}</div>;
 
   const xs = [10, 1000];
   const costs = pts.map((d) => d.cost_busd);
@@ -131,21 +121,18 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
     <div className="pareto">
       <div className="pareto-head">
         <div>
-          <div className="kicker-sm">Optimiser · {data.workload.name}</div>
-          <h2>The best designs, found by search.</h2>
-          <p className="muted">
-            {data.algorithm.name} explored {m.evaluations.toLocaleString("en-US")} architectures (satellite or assembled station, GPU, cell size,
-            wings, radiators, lasers, launcher, altitude, radiation shielding, orbit, node count, layout, DiLoCo or synchronous). Each dot is a design no other design
-            beats on cost, training time and margin to the physical walls at once. Budget ≤ ${fmt(data.budget_busd, 0)} B, deployment ≤{" "}
-            {data.deploy_years} years, current technology.
-          </p>
+          <div className="kicker-sm">
+            {t.pareto.kicker} · {itemName(data.workload)}
+          </div>
+          <h2>{t.pareto.title}</h2>
+          <p className="muted">{t.pareto.intro(data.algorithm.name, fmt(m.evaluations, 0), busd(data.budget_busd, 0), data.deploy_years)}</p>
         </div>
         <Seg<"heritage" | "beyond_heritage">
           value={mode}
           onChange={setMode}
           options={[
-            { id: "heritage", label: "Within heritage" },
-            { id: "beyond_heritage", label: "Beyond heritage" },
+            { id: "heritage", label: t.pareto.heritage },
+            { id: "beyond_heritage", label: t.pareto.beyond },
           ]}
         />
       </div>
@@ -162,11 +149,17 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
           {ticks(ys[0], ys[1]).map((t) => (
             <g key={`y${t}`}>
               <line x1={M.l} x2={W - M.r} y1={Y(t)} y2={Y(t)} className="grid" />
-              <text x={M.l - 8} y={Y(t) + 4} textAnchor="end">${t}B</text>
+              <text x={M.l - 8} y={Y(t) + 4} textAnchor="end">
+                {busd(t, 1)}
+              </text>
             </g>
           ))}
-          <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" className="axis">Days to train (log)</text>
-          <text transform={`translate(14 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" className="axis">Total cost over 5 years (log)</text>
+          <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" className="axis">
+            {t.pareto.xAxis}
+          </text>
+          <text transform={`translate(14 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" className="axis">
+            {t.pareto.yAxis}
+          </text>
           <polyline className="front" points={front.map((p) => `${X(p.train_days)},${Y(p.cost_busd)}`).join(" ")} />
           {m.designs.map((p, i) =>
             p.train_days > 1000 ? null : (
@@ -201,42 +194,13 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
         </svg>
 
         <div className="pareto-notes">
-          <h3>What the front says</h3>
-          {mode === "heritage" ? (
-            <ul>
-              <li>
-                Every winning design is a handful of <b>assembled stations close to the ISS mass limit</b> (5–8 MW each), each holding a full copy
-                of the model and synced with DiLoCo. The deadline only sets how many: about 3 for six months, 6 for two months, 15 for one month.
-              </li>
-              <li>
-                <b>No satellite design makes the front.</b> The 10T model needs ~556 GPUs (~1 MW) per copy; a satellite that big needs more wing
-                area than the ISS, and splitting the model across small satellites needs ~100× the laser bandwidth available.
-              </li>
-              <li>
-                <b>Radiation pulls every design down to 400–450 km</b>: trapped protons crash a GPU or its host every few days and each crash rolls
-                the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW station, under 10 % at 420 km).
-              </li>
-              <li>
-                Cost per MW hardly changes along the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter). The architecture decides
-                what is feasible and how fast, not the unit cost.
-              </li>
-            </ul>
-          ) : (
-            <ul>
-              <li>
-                If stations may grow past the ISS, <b>one single station wins</b> up to ~40 MW: one copy of the model means no DiLoCo loss. Above
-                that, radiation restarts in one huge synchronous group cost more than DiLoCo: a one-month run uses 5 stations of 18 MW.
-              </li>
-              <li>
-                A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an
-                uncorrectable HBM error crashes the job is the other deciding assumption: if not, one station wins up to ~80 MW at ~500 km.
-              </li>
-            </ul>
-          )}
-          <p className="muted">
-            Model edges: radiation uses static AP8/AE8 belts and error rates measured on a Google TPU, without cosmic rays or solar flares;
-            radiators stop at 363 K where the GPU junction reaches 105 °C; in-orbit assembly has no cost beyond 12 % of extra structure.
-          </p>
+          <h3>{t.pareto.frontTitle}</h3>
+          <ul>
+            {(mode === "heritage" ? t.pareto.heritageNotes : t.pareto.beyondNotes).map((n) => (
+              <li key={n}>{rich(n)}</li>
+            ))}
+          </ul>
+          <p className="muted">{t.pareto.edges}</p>
         </div>
         </div>
 
@@ -245,62 +209,65 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             {archetypes.map((a) => (
               <div key={a}>
                 <span className="sw" style={{ background: ARCH_COLORS[a] ?? "#ccc" }} />
-                {a}
+                {archetype(a)}
               </div>
             ))}
           </div>
           {d ? (
             <div className="pcard">
               <h3>
-                <span>{hiIdx.get(shown!) ?? "Selected design"}</span>
+                <span>{highlightLabel(hiIdx.get(shown!) ?? "") || t.pareto.selected}</span>
               </h3>
               <div className="pd-title">
-                {d.nodes} × {fmt(d.node_mw, 1)} MW {d.node_type === "station" ? "assembled station" : "satellite"}
-                {d.nodes > 1 ? "s" : ""}
+                {t.pareto.designTitle(d.nodes, fmt(d.node_mw, 1), d.node_type === "station")}
               </div>
               <div className="kpis">
-                <div className="kpi"><div className="v">{fmt(d.train_days, 0)} d</div><div className="l">to train</div></div>
-                <div className="kpi"><div className="v">${fmt(d.cost_busd, 1)} B</div><div className="l">total, 5 years</div></div>
-                <div className="kpi"><div className="v">{fmt(d.fleet_mw, 0)} MW</div><div className="l">{d.gpus.toLocaleString("en-US")} GPUs</div></div>
-                <div className="kpi"><div className="v">{fmt(d.node_mass_t, 0)} t</div><div className="l">per node, {fmt(d.node_span_m, 0)} m</div></div>
-                <div className="kpi"><div className="v">{fmt(d.efficiency * 100, 0)} %</div><div className="l">compute efficiency</div></div>
-                <div className="kpi"><div className="v">{d.launches}</div><div className="l">launches, {fmt(d.launch_years, 1)} yr</div></div>
+                <div className="kpi"><div className="v">{fmt(d.train_days, 0)} {t.pareto.dayShort}</div><div className="l">{t.pareto.toTrain}</div></div>
+                <div className="kpi"><div className="v">{busd(d.cost_busd)}</div><div className="l">{t.pareto.total5}</div></div>
+                <div className="kpi"><div className="v">{fmt(d.fleet_mw, 0)} MW</div><div className="l">{fmt(d.gpus, 0)} GPU</div></div>
+                <div className="kpi"><div className="v">{fmt(d.node_mass_t, 0)} t</div><div className="l">{t.pareto.perNode(fmt(d.node_span_m, 0))}</div></div>
+                <div className="kpi"><div className="v">{fmt(d.efficiency * 100, 0)} %</div><div className="l">{t.pareto.efficiency}</div></div>
+                <div className="kpi"><div className="v">{d.launches}</div><div className="l">{t.pareto.launches(fmt(d.launch_years, 1))}</div></div>
               </div>
               <div className="hint">
-                Closest wall: {LIMIT_LABELS[d.closest_limit ?? ""] ?? d.closest_limit} at {fmt(d.margin * 100, 0)} %.
-                {d.soft_over.length ? ` Beyond heritage on: ${d.soft_over.map((s) => LIMIT_LABELS[s] ?? s).join(", ")}.` : " Within everything flown so far."}
-                {d.run_cost_busd ? ` One training run uses $${fmt(d.run_cost_busd, 2)} B of the fleet's 5-year cost.` : ""}
+                {t.pareto.closestWall(paretoLimit(d.closest_limit), fmt(d.margin * 100, 0))}
+                {d.soft_over.length ? t.pareto.beyondOn(d.soft_over.map((x) => paretoLimit(x)).join(", ")) : t.pareto.within}
+                {d.run_cost_busd ? t.pareto.runCost(busd(d.run_cost_busd, 2)) : ""}
               </div>
               <button className="btn btn-primary full" onClick={() => onLoad(designScenario(data, d))}>
-                Open this design in the simulator
+                {t.pareto.open}
               </button>
             </div>
           ) : null}
 
           <div className="pcard">
-            <h3><span>Recommended picks</span></h3>
+            <h3>
+              <span>{t.pareto.picks}</span>
+            </h3>
             {m.highlights.map((h) => {
               const p = m.designs[h.index];
               return (
                 <button key={h.label} className={`preset ${sel === h.index ? "on" : ""}`} onClick={() => setSel(h.index)}>
-                  <b>{h.label}</b>
-                  {p.nodes} × {fmt(p.node_mw, 1)} MW {p.node_type}
-                  {p.nodes > 1 ? "s" : ""} · {fmt(p.train_days, 0)} days · ${fmt(p.cost_busd, 1)} B
+                  <b>{highlightLabel(h.label)}</b>
+                  {t.pareto.pickLine(p.nodes, fmt(p.node_mw, 1), p.node_type === "station" ? t.pareto.stationWord : t.pareto.satelliteWord, fmt(p.train_days, 0), busd(p.cost_busd))}
                 </button>
               );
             })}
           </div>
 
           <div className="pcard">
-            <h3><span>Convergence (hypervolume)</span><span>{hv.length ? `gen ${hv[hv.length - 1].generation}` : ""}</span></h3>
+            <h3>
+              <span>{t.pareto.convergence}</span>
+              <span>{hv.length ? t.pareto.gen(hv[hv.length - 1].generation) : ""}</span>
+            </h3>
             <svg viewBox="0 0 300 60" className="hv">
               <polyline
                 points={hv.map((h, i) => `${(i / Math.max(1, hv.length - 1)) * 296 + 2},${58 - (h.hypervolume / hvMax) * 54}`).join(" ")}
               />
             </svg>
             <div className="hint">
-              Population {data.algorithm.pop_size}, {data.algorithm.generations} generations, {data.algorithm.seeds.length} seeds, then each pick
-              polished by a single-objective GA. Regenerate with <code>orbitalsim optimise</code>.
+              {t.pareto.algoNote(data.algorithm.pop_size, data.algorithm.generations, data.algorithm.seeds.length)}
+              <code>orbitalsim optimise</code>.
             </div>
           </div>
         </div>
