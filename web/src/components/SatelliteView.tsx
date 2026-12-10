@@ -503,7 +503,7 @@ function Lights() {
   );
 }
 
-export default function SatelliteView({ scenario, result, highlight, onHover }: Props) {
+export default function SatelliteView({ scenario, result, highlight, onHover, bare = false }: Props & { bare?: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
   const [grid, setGrid] = useState(false);
   const [spin, setSpin] = useState(true);
@@ -524,7 +524,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover }: 
         camera={{ fov: 45, position: [40, 25, 40] }}
         dpr={mobile ? [1, 1.5] : [1, 2]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
-        style={{ background: "#010208" }}
+        style={{ background: "#000" }}
       >
         <Lights />
         <Stars radius={D * 2.5} depth={D * 0.5} count={mobile ? 2500 : 5000} factor={D * 0.09} saturation={0.2} fade />
@@ -533,7 +533,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover }: 
           <EarthBelow size={size} altitudeKm={scenario.satellite.altitude_km} periodMin={s.orbit.period_min} />
         </Suspense>
         {station ? <StationModel result={result} highlight={highlight} /> : <SatelliteModel scenario={scenario} result={result} highlight={highlight} setHover={setHover} onHover={onHover} />}
-        <ScaleRefs y={station ? 0 : -size * 0.9} x={station ? result.node.span_m / 2 + 60 : 0} />
+        {bare ? null : <ScaleRefs y={station ? 0 : -size * 0.9} x={station ? result.node.span_m / 2 + 60 : 0} />}
         {grid ? (
           <Grid position={[0, station ? -2.5 : -size * 0.9 - 0.5, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
         ) : null}
@@ -547,6 +547,8 @@ export default function SatelliteView({ scenario, result, highlight, onHover }: 
           {hover.extra ? <div className="muted">{hover.extra}</div> : null}
         </div>
       ) : null}
+      {!bare ? (
+        <>
       <div className="overlay tr">
         <label className="check">
           <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> Scale grid ({station ? "10 m / 100 m" : "1 m / 10 m"})
@@ -565,6 +567,8 @@ export default function SatelliteView({ scenario, result, highlight, onHover }: 
           </>
         )}
       </div>
+        </>
+      ) : null}
     </>
   );
 }

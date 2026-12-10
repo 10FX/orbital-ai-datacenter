@@ -16,7 +16,7 @@ export const si = (x: number | null | undefined, digits = 2): string => {
 
 export const usd = (x: number) => `$${si(x)}`;
 export const power = (kw: number) => (kw >= 1000 ? `${fmt(kw / 1000, 2)} MW` : `${fmt(kw, 0)} kW`);
-export const mass = (kg: number) => (kg >= 1000 ? `${fmt(kg / 1000, 2)} t` : `${fmt(kg, 0)} kg`);
+export const mass = (kg: number) => (kg >= 100000 ? `${fmt(kg / 1000, 0)} t` : kg >= 1000 ? `${fmt(kg / 1000, 2)} t` : `${fmt(kg, 0)} kg`);
 
 export function ratioColor(ratio: number, soft = false): string {
   if (ratio > 1) return soft ? "var(--warn)" : "var(--bad)";
@@ -25,16 +25,16 @@ export function ratioColor(ratio: number, soft = false): string {
 }
 
 export const COMPONENT_COLORS: Record<string, string> = {
-  compute: "#7c5cff",
-  shielding: "#9aa4b2",
-  solar: "#2f6fed",
-  radiators: "#dfe7f3",
-  thermal_loop: "#41c7c7",
-  battery: "#3ecf8e",
-  isl: "#ff5d8f",
-  propulsion: "#ffb547",
-  propellant: "#ff8a3d",
-  structure: "#8892a6",
+  compute: "#8ab4ff",
+  shielding: "#7a7a85",
+  solar: "#4c6fff",
+  radiators: "#e8e8ee",
+  thermal_loop: "#5fd4d0",
+  battery: "#4ade9b",
+  isl: "#ff7eb6",
+  propulsion: "#f5c451",
+  propellant: "#ff9f5a",
+  structure: "#45454f",
 };
 
 export const COMPONENT_LABELS: Record<string, string> = {
