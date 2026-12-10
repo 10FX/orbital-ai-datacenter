@@ -268,7 +268,7 @@ const en = {
     frontTitle: "What the front says",
     heritageNotes: [
       "Every winning design is a handful of **assembled stations close to the ISS mass limit** (5–8 MW each), each holding a full copy of the model and synced with DiLoCo. The deadline only sets how many: about 4 for six months, 8 for 100 days, 15 for two months.",
-      "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~100× the laser bandwidth available.",
+      "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~70× the laser bandwidth available.",
       "**Radiation pulls every design down to 400–450 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW station, under 10 % at 420 km).",
       "Cost per MW hardly changes along the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.",
     ],

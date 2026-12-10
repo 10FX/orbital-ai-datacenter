@@ -66,14 +66,17 @@ export default function Lab() {
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
   const writeUrl = useRef<() => void>(() => {});
   writeUrl.current = () => {
-    // The Orbit tab keeps its own groups in the URL.
-    if (view === "globe" && !embed) return;
+    // The Orbit tab keeps its own groups in the URL; the Optimiser needs none.
+    if ((view === "globe" && !embed) || view === "pareto") {
+      if (view === "pareto") history.replaceState(null, "", `/optimiser${window.location.search}`);
+      return;
+    }
     const enc = btoa(encodeURIComponent(JSON.stringify(scenario)));
     const q = new URLSearchParams(window.location.search);
     q.delete("preset");
     q.delete("view");
     const qs = q.toString();
-    const path = view === "globe" ? "/orbit" : view === "pareto" ? "/optimiser" : "/station";
+    const path = view === "globe" ? "/orbit" : "/station";
     const hash = view === "satellite" && !building ? "" : `#s=${enc}`;
     history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${hash}`);
   };
@@ -85,8 +88,9 @@ export default function Lab() {
   useEffect(() => () => writeUrl.current(), []);
 
   useEffect(() => {
-    document.title = t.meta.labTitle;
-  }, []);
+    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : "Station";
+    document.title = `${name} · Orbital`;
+  }, [view]);
 
   const result = useMemo(() => evaluateScenario(scenario, catalog), [scenario]);
   const deferred = useDeferredValue(scenario);

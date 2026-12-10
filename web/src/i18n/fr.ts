@@ -265,7 +265,7 @@ const fr: Dict = {
     frontTitle: "Ce que dit le front",
     heritageNotes: [
       "Tous les designs gagnants sont quelques **stations assemblées proches de la masse de l'ISS** (5 à 8 MW chacune), chacune avec une copie complète du modèle et synchronisées avec DiLoCo. Le délai fixe seulement leur nombre : environ 4 pour six mois, 8 pour 100 jours, 15 pour deux mois.",
-      "**Aucun design à base de satellites n'entre dans le front.** Le modèle classe GPT-6 demande ~334 GPU Rubin (~0,9 MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~100× le débit laser disponible.",
+      "**Aucun design à base de satellites n'entre dans le front.** Le modèle classe GPT-6 demande ~334 GPU Rubin (~0,9 MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~70× le débit laser disponible.",
       "**Les radiations ramènent tous les designs vers 400–450 km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (la moitié du temps perdu à 800 km pour une station de 6 MW, moins de 10 % à 420 km).",
       "Le coût par MW change à peine le long du front (~0,7 Md$ par MW sur 20 ans, ~2,5× un data center au sol). L'architecture décide de ce qui est faisable et en combien de temps, pas du coût unitaire.",
     ],
