@@ -785,18 +785,20 @@
       "approx": [
         "absorbed_w_m2_per_face",
         "thickness_m",
-        "aspect_ratio"
+        "aspect_ratio",
+        "body_area_factor"
       ],
       "sources": [
         "turyshev"
       ],
-      "notes": "Up to ~12.5 kg/kW: one face only.",
+      "notes": "Up to ~12.5 kg/kW: one face only. Mounted on the bus walls, so its area is capped by the bus: 4 x V^(2/3), the four side walls of a cube the size of the bus (hardware volume / fill factor; the sun face and the wing side are left out). Enough for a ~1 kW demonstrator, not for a 100 kW satellite.",
       "evidence": {
         "status": "flown",
         "trl": 9,
         "heritage": "Body-mounted radiators fly on almost every satellite.",
         "heritage_fr": "Les radiateurs fixés sur la caisse volent sur presque tous les satellites."
-      }
+      },
+      "body_area_factor": 4
     }
   ],
   "thermal_loop": {

@@ -148,7 +148,7 @@ A test pins each verdict, so a change to the engine or the catalogue that flips 
 ## Known simplifications
 
 - Circular orbits, no J2 drift in the 3D view, cylindrical shadow.
-- Body-mounted radiators have no size cap yet: at MW scale the optimiser can use more one-sided panel than a real bus could carry.
+- Body-mounted radiators are capped at 4 × V^(2/3) (four side walls of a cube the size of the packed bus); real buses vary in shape.
 - Single-law stiffness; real wings depend on boom design and tension.
 - Costs are order-of-magnitude (GPU list prices, 1,000 USD/kg bus, 3 %/year operations).
 - Debris flux is a coarse table to recalibrate with ESA MASTER.

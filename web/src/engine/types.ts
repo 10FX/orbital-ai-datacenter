@@ -47,6 +47,8 @@ export interface Radiator extends Sourced {
   id: string; name: string;
   faces: number; emissivity: number; absorbed_w_m2_per_face: number;
   kg_per_m2: number; thickness_m: number; aspect_ratio: number;
+  /** Body-mounted panels only: area cap = factor x (bus hardware volume, m3)^(2/3). */
+  body_area_factor?: number;
 }
 export interface Battery extends Sourced {
   id: string; name: string;

@@ -95,6 +95,24 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
                 "adcs_momentum", "Attitude control momentum", "structure", a["momentum_nms"], cap, "N·m·s", True, "Quarter-orbit momentum."
             )
         )
+    # Body-mounted radiators sit on the bus walls: their area cannot exceed what the bus offers.
+    rad = find(cat["radiators"], sc["satellite"]["radiator"])
+    if rad.get("body_area_factor"):
+        v = sat["volume_l"]
+        bus_m3 = max(0.0, v["raw"] - v["solar"] - v["radiators"]) / cat["structure"]["stowed_fill_factor"] / 1000
+        wall = rad["body_area_factor"] * bus_m3 ** (2 / 3)
+        checked.append(
+            _lim(
+                "body_radiator_area",
+                "Body-mounted radiator area",
+                "thermal",
+                sat["area_m2"]["radiators"],
+                wall,
+                "m²",
+                True,
+                "One-sided panels on the bus walls; beyond that, radiators must be deployed.",
+            )
+        )
     return checked + [
         _lim(
             "launch_mass",
