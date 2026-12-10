@@ -1,0 +1,135 @@
+import { motion } from "motion/react";
+import { useEffect, useMemo } from "react";
+import AppHeader from "../app/AppHeader";
+import { catalog } from "../engine/catalog";
+import { fmt } from "../format";
+import { isFr, tr } from "../i18n/tr";
+import { runBench, type BenchResult, type Verdict } from "./benchmarks";
+import "../app/app.css";
+import "../pages/components.css";
+import "./validation.css";
+
+const L = (x: [string, string]) => (isFr() ? x[1] : x[0]);
+
+function verdictLabel(v: Verdict): string {
+  switch (v) {
+    case "match": return tr("Matches", "Concorde");
+    case "optimistic": return tr("Engine optimistic", "Moteur optimiste");
+    case "pessimistic": return tr("Engine cautious", "Moteur prudent");
+  }
+}
+
+function gapText(r: BenchResult): string {
+  const ratio = r.value / r.reality;
+  if (ratio >= 2 || ratio <= 0.5) return `×${fmt(ratio, ratio < 1 ? 2 : 1)}`;
+  const p = Math.round(r.gap * 100);
+  return p === 0 ? "0 %" : `${p > 0 ? "+" : "−"}${fmt(Math.abs(p), 0)} %`;
+}
+
+/** Gap on a log scale from ÷4 to ×4, with the tolerance band shaded. */
+function GapBar({ r }: { r: BenchResult }) {
+  const pos = (ratio: number) => 50 + (Math.max(-2, Math.min(2, Math.log2(ratio))) / 2) * 50;
+  const lo = pos(1 - r.tolerance);
+  const hi = pos(1 + r.tolerance);
+  return (
+    <div className={`gapbar v-${r.verdict}`} role="img" aria-label={`${tr("Engine vs reality", "Moteur vs réalité")}: ${gapText(r)}`}>
+      <div className="gapbar-track">
+        <span className="gapbar-band" style={{ left: `${lo}%`, width: `${hi - lo}%` }} />
+        <span className="gapbar-zero" />
+        <motion.span className="gapbar-dot" initial={{ left: "50%" }} whileInView={{ left: `${pos(r.value / r.reality)}%` }} viewport={{ once: true }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} />
+      </div>
+      <div className="gapbar-l">
+        <span>÷4</span>
+        <span>{tr("reality", "réalité")}</span>
+        <span>×4</span>
+      </div>
+    </div>
+  );
+}
+
+function Row({ r }: { r: BenchResult }) {
+  return (
+    <motion.article className="vrow" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.4 }}>
+      <div className="vrow-head">
+        <div>
+          <div className="eyebrow">{r.craft}</div>
+          <h3 className="vrow-title">{L(r.title)}</h3>
+        </div>
+        <span className={`vpill v-${r.verdict}`}>{verdictLabel(r.verdict)}</span>
+      </div>
+      <div className="vrow-figs">
+        <div>
+          <div className="vfig num">{fmt(r.reality, r.digits)} <span>{r.unit}</span></div>
+          <div className="vfig-l">{r.basis === "measured" ? tr("Measured", "Mesuré") : tr("Announced", "Annoncé")}</div>
+          <div className="vfig-n">{L(r.realityNote)}</div>
+        </div>
+        <div>
+          <div className="vfig num">{fmt(r.value, r.digits)} <span>{r.unit}</span></div>
+          <div className="vfig-l">{tr("Engine", "Moteur")} <b className="num">{gapText(r)}</b></div>
+          <div className="vfig-n">{L(r.modelNote)}</div>
+        </div>
+        <GapBar r={r} />
+      </div>
+      <p className="vrow-read">{L(r.reading)}</p>
+      <div className="vrow-src">
+        {r.sources.map((s) => {
+          const src = catalog.sources[s];
+          return src.url ? <a key={s} href={src.url} target="_blank" rel="noreferrer">{src.title}</a> : <span key={s}>{src.title}</span>;
+        })}
+      </div>
+    </motion.article>
+  );
+}
+
+export default function Validation() {
+  const results = useMemo(() => runBench(), []);
+  useEffect(() => {
+    document.title = tr("Validation · Orbital", "Validation · Orbital");
+  }, []);
+  const count = (v: Verdict) => results.filter((r) => r.verdict === v).length;
+  const measured = results.filter((r) => r.basis === "measured");
+  const announced = results.filter((r) => r.basis === "announced");
+  return (
+    <div className="page val-page">
+      <AppHeader tab={null} />
+      <main className="page-in">
+        <div className="page-head">
+          <h1 className="page-title">{tr("Validation", "Validation")}</h1>
+          <p className="page-sub">
+            {tr(
+              "The engine recomputes spacecraft that really fly, and each result is set against what was measured. Nothing is tuned to fit: every gap is shown as it is.",
+              "Le moteur recalcule des engins qui volent vraiment, et chaque résultat est confronté à la mesure. Rien n'est ajusté pour coller : chaque écart est montré tel quel.",
+            )}
+          </p>
+          <div className="vsum">
+            {(["match", "optimistic", "pessimistic"] as Verdict[]).map((v) => (
+              <div key={v} className={`vsum-i v-${v}`}>
+                <span className="num">{count(v)}</span>
+                <span>{verdictLabel(v)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("Measured in orbit", "Mesuré en orbite")} <span className="n">{measured.length}</span></h2>
+          <div className="vrows">{measured.map((r) => <Row key={r.id} r={r} />)}</div>
+        </section>
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("Announced designs", "Designs annoncés")} <span className="n">{announced.length}</span></h2>
+          <div className="vrows">{announced.map((r) => <Row key={r.id} r={r} />)}</div>
+        </section>
+
+        <section className="comp-sec vnext">
+          <h2 className="comp-sec-title">{tr("What it means for the results", "Ce que ça change pour les résultats")}</h2>
+          <p>
+            {tr(
+              "Two gaps flatter large satellites: radiators that are lighter than anything flown, and solar wings that are about a third smaller than real ones. Both bring the mass and stiffness limits closer than the simulator shows today. Small demonstrators come out heavier than in reality, which is the safe side.",
+              "Deux écarts avantagent les grands satellites : des radiateurs plus légers que tout ce qui a volé, et des ailes solaires environ un tiers plus petites que les vraies. Les deux rapprochent les limites de masse et de rigidité par rapport à ce qu'affiche le simulateur aujourd'hui. Les petits démonstrateurs ressortent plus lourds qu'en réalité, ce qui est le côté prudent.",
+            )}
+          </p>
+        </section>
+      </main>
+    </div>
+  );
+}

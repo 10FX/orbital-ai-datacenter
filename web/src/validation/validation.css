@@ -1,0 +1,40 @@
+.v-match { --vc: var(--ok); }
+.v-optimistic { --vc: var(--warn); }
+.v-pessimistic { --vc: var(--accent); }
+
+.vsum { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 36px; }
+.vsum-i { display: flex; flex-direction: column; gap: 4px; }
+.vsum-i .num { font-size: 44px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; color: var(--vc); }
+.vsum-i span:last-child { font-size: 13px; color: var(--text-3); }
+
+.vrows { display: flex; flex-direction: column; gap: 14px; }
+.vrow { padding: 24px 26px 22px; border-radius: var(--radius); background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--line); }
+.vrow-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.vrow-title { font-size: 19px; font-weight: 550; letter-spacing: -0.02em; margin: 4px 0 0; }
+.vpill { flex-shrink: 0; font-size: 12px; padding: 4px 11px; border-radius: 999px; color: var(--vc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vc) 45%, transparent); background: color-mix(in srgb, var(--vc) 9%, transparent); white-space: nowrap; }
+.vrow-figs { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 28px; align-items: start; margin-top: 22px; }
+.vfig { font-size: 30px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
+.vfig span { font-size: 13px; font-weight: 450; color: var(--text-3); letter-spacing: 0; }
+.vfig-l { font-size: 12.5px; color: var(--text-2); margin-top: 6px; }
+.vfig-l b { font-weight: 500; color: var(--vc); margin-left: 6px; }
+.vrow-figs > div:nth-child(1) .vfig-l b { display: none; }
+.vfig-n { font-size: 12px; color: var(--text-3); margin-top: 3px; line-height: 1.45; }
+.gapbar { padding-top: 10px; }
+.gapbar-track { position: relative; height: 26px; }
+.gapbar-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-2); }
+.gapbar-band { position: absolute; top: 6px; bottom: 6px; border-radius: 4px; background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.gapbar-zero { position: absolute; left: 50%; top: 3px; bottom: 3px; width: 1px; background: var(--text-3); }
+.gapbar-dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--vc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--vc) 22%, transparent); }
+.gapbar-l { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-3); margin-top: 4px; }
+.vrow-read { font-size: 14px; line-height: 1.6; color: var(--text-2); margin: 20px 0 0; max-width: 62em; }
+.vrow-src { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; font-size: 12px; color: var(--text-3); }
+.vrow-src a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.vrow-src a:hover { color: var(--text-2); }
+.vnext p { font-size: 15.5px; line-height: 1.65; color: var(--text-2); max-width: 46em; margin: 0; }
+
+@media (max-width: 760px) {
+  .vrow { padding: 20px 18px; }
+  .vrow-figs { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .gapbar { grid-column: 1 / -1; }
+  .vfig { font-size: 24px; }
+}

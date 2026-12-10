@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import AppHeader from "../app/AppHeader";
-import { catalog } from "../engine/catalog";
 import { itemName } from "../i18n/domain";
 import { noteOf } from "../i18n/notes";
 import { tr } from "../i18n/tr";
 import { CATEGORIES, GROUPS, SYSTEMS, type Category, type Group, type Item } from "./componentSpecs";
+import { heritageOf, MaturityBlock, MaturityTag, SourceList, STATUS_ORDER, statusLabel } from "./Maturity";
+import type { Evidence } from "../engine/types";
 import "../app/app.css";
 import "./components.css";
 
@@ -17,12 +18,11 @@ function Approx({ on }: { on: boolean }) {
 
 function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => void }) {
   const ax = new Set(item.approx ?? []);
-  const tag = item.availability === "captive" ? tr("Maker only", "Réservé au fabricant") : (item.year as number) && (item.year as number) < 2025 ? tr("Has flown", "A volé") : null;
   return (
     <motion.button layout className="ccard" onClick={onOpen} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
       <div className="ccard-top">
         <div className="ccard-name">{itemName(item)}</div>
-        {tag ? <span className="ccard-tag">{tag}</span> : null}
+        <MaturityTag e={item.evidence} />
       </div>
       <div className="ccard-head num">
         <Approx on={ax.has(cat.headline.key)} />
@@ -72,6 +72,7 @@ function Sheet({ open, onClose }: { open: Open; onClose: () => void }) {
             <div className="sheet-head num">
               {open.cat.headline.show(open.item)} <span>{open.cat.headline.label()}</span>
             </div>
+            <MaturityBlock e={open.item.evidence} />
             <dl className="sheet-list">
               {open.cat.fields.map((fd) => (
                 <div key={fd.key}>
@@ -95,18 +96,7 @@ function Sheet({ open, onClose }: { open: Open; onClose: () => void }) {
                 <span className="approx">≈</span> {tr("Estimated, not published by the maker.", "Estimation, non publiée par le fabricant.")}
               </p>
             ) : null}
-            {(open.item.sources ?? []).length ? (
-              <div className="sheet-sources">
-                <div className="eyebrow">{tr("Sources", "Sources")}</div>
-                <ul>
-                  {(open.item.sources ?? []).map((s) => {
-                    const src = catalog.sources[s];
-                    if (!src) return null;
-                    return <li key={s}>{src.url ? <a href={src.url} target="_blank" rel="noreferrer">{src.title}</a> : src.title}</li>;
-                  })}
-                </ul>
-              </div>
-            ) : null}
+            <SourceList ids={open.item.sources} />
           </motion.aside>
         </motion.div>
       ) : null}
@@ -137,6 +127,10 @@ export default function Components() {
     return c;
   }, []);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const readiness = useMemo(() => {
+    const parts = CATEGORIES.flatMap((c) => c.items()).map((it) => it.evidence).filter((e): e is Evidence => !!e);
+    return STATUS_ORDER.map((st) => ({ st, n: parts.filter((e) => e.status === st).length })).filter((x) => x.n > 0);
+  }, []);
   const cats = CATEGORIES.filter((c) => group === "all" || c.group === group);
   const systems = SYSTEMS().filter((s) => group === "all" || s.group === group);
 
@@ -152,6 +146,18 @@ export default function Components() {
               `Toutes les pièces d'un data center d'IA en orbite, avec leurs chiffres et leur provenance. ${total} pièces et modèles, ceux avec lesquels le simulateur construit.`,
             )}
           </p>
+          <div className="readiness" aria-label={tr("Readiness of the parts", "Maturité des pièces")}>
+            {readiness.map(({ st, n }) => (
+              <span key={st} className={`mtag s-${st}`}>
+                <i aria-hidden />
+                {statusLabel(st)}
+                <b className="num">{n}</b>
+              </span>
+            ))}
+            <a className="readiness-link" href="/validation">
+              {tr("How the engine compares with real spacecraft", "Le moteur face aux vrais engins")} →
+            </a>
+          </div>
         </div>
         <div className="chips" role="tablist">
           <button className={`chip ${group === "all" ? "on" : ""}`} onClick={() => setGroup("all")}>
@@ -187,7 +193,10 @@ export default function Components() {
             <div className="ccards">
               {systems.map((s) => (
                 <div key={s.id} className="ccard static">
-                  <div className="ccard-name">{s.name}</div>
+                  <div className="ccard-top">
+                    <div className="ccard-name">{s.name}</div>
+                    <MaturityTag e={s.data.evidence} />
+                  </div>
                   <dl className="sys-list">
                     {s.fields.map((fd) => (
                       <div key={fd.key}>
@@ -196,6 +205,7 @@ export default function Components() {
                       </div>
                     ))}
                   </dl>
+                  {s.data.evidence ? <p className="sys-heritage">{heritageOf(s.data.evidence)}</p> : null}
                 </div>
               ))}
             </div>

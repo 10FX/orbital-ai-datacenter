@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { getLang, onLangChange } from "./i18n";
 import "./styles.css";
 
-// Pages: the story ("/") and four app tabs: /components, /station, /orbit, /optimiser.
+// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser) and /validation.
 // Old links keep working: "/" with ?view=/?preset=/#s= and "/lab" open the simulator.
 const legacy = /[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=");
 if (location.pathname === "/" && legacy) {
@@ -18,17 +18,19 @@ if (location.pathname.startsWith("/lab")) {
   history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${location.hash}`);
 }
 const path = location.pathname.replace(/\/+$/, "") || "/";
-const page = path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
+const page = path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
 
 const Landing = lazy(() => import("./site/Landing"));
 const Lab = lazy(() => import("./lab/Lab"));
 const Components = lazy(() => import("./pages/Components"));
+const Validation = lazy(() => import("./validation/Validation"));
 
 function Root() {
   const [lang, setLang] = useState(getLang);
   useEffect(() => onLangChange(setLang), []);
   // Changing language remounts the page; the app pages restore their state from the URL.
   if (page === "components") return <Components key={lang} />;
+  if (page === "validation") return <Validation key={lang} />;
   return page === "lab" ? <Lab key={lang} /> : <Landing key={lang} />;
 }
 

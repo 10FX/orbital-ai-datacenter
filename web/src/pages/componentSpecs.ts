@@ -2,12 +2,12 @@
 // fields are listed, and which ratios are derived. Values come straight from data/catalog.json.
 import { catalog } from "../engine/catalog";
 import { trainingFlops } from "../engine/scenario";
-import type { Catalog, Model } from "../engine/types";
+import type { Catalog, Evidence, Model } from "../engine/types";
 import { fmt, sci, usd as money } from "../format";
 import { tr } from "../i18n/tr";
 import { itemName } from "../i18n/domain";
 
-export type Item = { id: string; name: string; approx?: string[]; sources?: string[]; notes?: string } & Record<string, unknown>;
+export type Item = { id: string; name: string; approx?: string[]; sources?: string[]; notes?: string; evidence?: Evidence } & Record<string, unknown>;
 
 export interface Field {
   key: string;
@@ -65,7 +65,7 @@ export const CATEGORIES: Category[] = [
     headline: num("pflops_fp8", () => "FP8", "PFLOPS", 1),
     card: [num("power_kw", L.power, "kW", 1), num("hbm_gb", () => "HBM", "GB", 0), usd("price_usd", L.price)],
     fields: [
-      text("maker", () => tr("Maker", "Fabricant")), num("year", () => tr("Year", "Année"), "", 0),
+      text("maker", () => tr("Maker", "Fabricant")), text("year", () => tr("Year", "Année")),
       f("availability", () => tr("Who can fly it", "Qui peut l'embarquer"), (it) => (it.availability === "merchant" ? tr("Anyone (sold)", "Tout le monde (vendu)") : tr("Its maker only", "Son fabricant seulement"))),
       num("pflops_fp8", () => "FP8", "PFLOPS", 2), num("pflops_fp4_train", () => tr("FP4 dense (training)", "FP4 dense (entraînement)"), "PFLOPS", 1), num("pflops_fp4", () => tr("FP4 peak", "FP4 crête"), "PFLOPS", 1),
       num("hbm_gb", () => "HBM", "GB", 0), num("power_kw", () => tr("Chip power", "Puissance de la puce"), "kW", 2),

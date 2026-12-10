@@ -127,6 +127,24 @@ Check: Google's Suncatcher paper quotes ~150 rad/year at 650 km dawn-dusk behind
 
 **Solar cells.** The catalogue's degradation per year holds at 600 km SSO and scales with the square root of the dose behind a 0.2 mm cover glass (damage saturates): 2.5 %/year for silicon at 600 km, ~5 %/year at 1,000 km, ~13 %/year at 1,400 km.
 
+## 12. Readiness and validation
+
+**Readiness.** Every part in `catalog.json` carries an `evidence` block: `status` (flown, qualified, announced, ground only, concept), a NASA technology readiness level (`trl`, 1-9) and a sentence on what proves it. Every source has a `date` (publication, or `checked YYYY-MM` for live pages). Tests fail if a part has no readiness or a flown part sits below TRL 6.
+
+**Validation bench** ([`web/src/validation/benchmarks.ts`](../web/src/validation/benchmarks.ts), page `/validation`). The engine recomputes quantities that were measured on real spacecraft, without tuning:
+
+| Case | Measured | Engine | Reading |
+| --- | --- | --- | --- |
+| ISS orbital period | 92.92 min | 92.91 min | match |
+| ISS radiators, W per m² at ~280 K | 147 | 127 | match (very temperature-sensitive) |
+| ISS radiators, kg per m² | 14.2 | 5 | engine optimistic: modern target, never flown at size |
+| iROSA, W per m² of wing (BOL) | 246 | 367 | engine optimistic: no cell heating, booms or gaps |
+| Starcloud-1 mass | 60 kg | 100 kg | engine cautious below a few kW |
+| Suncatcher M1, TPUs on ~1 kW | 1 | 1.4 | match (power only; heat build-up not modelled) |
+| SpaceX AI1 radiator (announced) | 110 m² | 148 m² | engine cautious |
+
+A test pins each verdict, so a change to the engine or the catalogue that flips one has to be deliberate.
+
 ## Known simplifications
 
 - Circular orbits, no J2 drift in the 3D view, cylindrical shadow.
