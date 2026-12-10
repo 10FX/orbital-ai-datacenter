@@ -146,8 +146,8 @@ export default function Lab() {
         solid={view === "pareto" || gallery}
         onTab={(tab) => {
           if (tab === "components") return false;
-          // The Station tab always lands on the gallery, except when already in it.
-          if (tab === "station" && view === "satellite") setBuilding(false);
+          // The Station tab always lands on the gallery.
+          if (tab === "station") setBuilding(false);
           setView(VIEW_OF[tab]);
           window.scrollTo({ top: 0 });
           return true;

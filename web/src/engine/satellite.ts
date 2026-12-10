@@ -63,6 +63,9 @@ export function partsOf(d: SatelliteDesign, cat: Catalog) {
 }
 
 const given = (x: number | null | undefined): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0;
+// Floors that keep a zero hand-set solar array or radiator from dividing by zero.
+const MIN_AREA_M2 = 0.01;
+const MIN_LENGTH_M = 0.01;
 
 export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteResult {
   const gpu = find(cat.gpus, d.gpu);
@@ -132,12 +135,13 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     const emitted = rad.emissivity * ph.stefan_boltzmann * d.radiator_temp_k ** 4;
     flux_w_m2 = rad.faces * Math.max(1, emitted - rad.absorbed_w_m2_per_face);
     radiator_required = (heat_kw * 1000) / flux_w_m2;
-    if (given(d.radiator_m2) && d.radiator_m2 > 0) {
-      // Fixed area: the radiator runs as hot as it must to reject the heat.
-      radiator_area = d.radiator_m2;
-      const perFace = (heat_kw * 1000) / (radiator_area * rad.faces) + rad.absorbed_w_m2_per_face;
+    if (given(d.radiator_m2)) {
+      // Fixed area: the radiator runs as hot as it must to reject the heat. A zero area is
+      // hand-set (undersized), not "auto": floor it so the junction limit reports it.
+      radiator_area = Math.max(0, d.radiator_m2);
+      const perFace = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + rad.absorbed_w_m2_per_face;
       radiator_temp = (perFace / (rad.emissivity * ph.stefan_boltzmann)) ** 0.25;
-      flux_w_m2 = (heat_kw * 1000) / radiator_area;
+      flux_w_m2 = (heat_kw * 1000) / Math.max(radiator_area, MIN_AREA_M2);
     } else {
       radiator_area = radiator_required;
       radiator_temp = d.radiator_temp_k;
@@ -173,12 +177,12 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   const wings = Math.max(1, d.solar_wings);
   const wingArea = solar_area / wings;
   const wing_length = Math.sqrt(wingArea * solar.aspect_ratio);
-  const wing_mode = solar.ref_first_mode_hz * (solar.ref_wing_length_m / wing_length) ** 2;
+  const wing_mode = solar.ref_first_mode_hz * (solar.ref_wing_length_m / Math.max(wing_length, MIN_LENGTH_M)) ** 2;
   const radPanels = wings; // one radiator wing per solar wing, flown edge-on to the sun
   const radArea = radiator_area / radPanels; // planform area of one radiator wing
   const rad_length = Math.sqrt(radArea * rad.aspect_ratio);
   const rad_width = rad_length / rad.aspect_ratio;
-  const rad_mode = solar.ref_first_mode_hz * (solar.ref_wing_length_m / rad_length) ** 2;
+  const rad_mode = solar.ref_first_mode_hz * (solar.ref_wing_length_m / Math.max(rad_length, MIN_LENGTH_M)) ** 2;
 
   // ---- Masses (kg) -------------------------------------------------------
   const m: Breakdown = {
@@ -283,7 +287,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     adcs: { torque_mn_m: torque * 1000, momentum_nms: momentum, units: adcsUnits, units_required: adcsRequired },
     sizing: {
       solar_kw: { required: array_required_bol, installed: array_bol_kw, auto: !given(d.solar_kw) },
-      radiator_m2: { required: radiator_required, installed: radiator_area, auto: !(given(d.radiator_m2) && d.radiator_m2 > 0) },
+      radiator_m2: { required: radiator_required, installed: radiator_area, auto: !given(d.radiator_m2) },
       battery_kwh: { required: battery_required, installed: battery_kwh, auto: !given(d.battery_kwh) },
       adcs_units: { required: adcsRequired, installed: adcsUnits, auto: !given(d.adcs_count) },
     },

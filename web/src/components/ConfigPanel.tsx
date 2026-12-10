@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { isSavedId } from "../app/designs";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import type { SatelliteDesign, Scenario } from "../engine/types";
@@ -144,7 +145,14 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top }: Pro
   const [open, setOpen] = useState<string | null>("compute");
   const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
   const s = sc.satellite;
-  const set = (patch: Partial<Scenario>) => onChange({ ...sc, ...patch, id: undefined, name: sc.name?.endsWith(t.config.modified) || !sc.id ? sc.name : `${presetName(sc)} ${t.config.modified}` });
+  // A saved design keeps its id and name while edited (so saving updates it); a preset
+  // becomes an unnamed variant ("… (modified)").
+  const set = (patch: Partial<Scenario>) =>
+    onChange(
+      isSavedId(sc.id)
+        ? { ...sc, ...patch }
+        : { ...sc, ...patch, id: undefined, name: sc.name?.endsWith(t.config.modified) || !sc.id ? sc.name : `${presetName(sc)} ${t.config.modified}` },
+    );
   const sat = <K extends keyof SatelliteDesign>(k: K, v: SatelliteDesign[K]) => set({ satellite: { ...s, [k]: v } });
   const z = result?.sat.sizing;
   const autoOpt = (label: string) => ({ id: "", name: label });
