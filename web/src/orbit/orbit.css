@@ -1,0 +1,29 @@
+.og { position: relative; }
+.og-dot { position: absolute; left: 4px; top: 18px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+.og-dot.sm { position: static; display: inline-block; width: 7px; height: 7px; flex-shrink: 0; box-shadow: none; }
+.og .group-head { padding-left: 20px; }
+.og .group-title { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-name { font: inherit; font-size: 13.5px; color: var(--text); background: rgba(255, 255, 255, 0.05); border: 0; border-radius: 10px; padding: 9px 12px; }
+.og-name:focus { outline: 1px solid var(--line-2); }
+.og-remove { align-self: flex-start; background: none; border: 0; padding: 4px 0; color: var(--text-3); font-size: 12.5px; cursor: pointer; }
+.og-remove:hover { color: var(--bad); }
+.og-add { padding-bottom: 20px; }
+.og-pick { display: flex; flex-direction: column; gap: 14px; }
+.og-pick > div { display: flex; flex-direction: column; gap: 1px; }
+.og-pick .eyebrow { margin: 0 0 4px 10px; }
+.og-big { font-size: 40px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.05; }
+.og-sub { color: var(--text-2); font-size: 13px; line-height: 1.5; margin: 8px 0 6px; }
+.og-kpis { display: grid; grid-template-columns: 1fr 1fr; margin: 10px 20px 4px; border-top: 1px solid var(--line); }
+.og-kpis > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.og-kpis > div:nth-child(odd) { border-right: 1px solid var(--line); }
+.og-kpis > div:nth-child(even) { padding-left: 16px; }
+.og-kpis b { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.og-kpis span { font-size: 12px; color: var(--text-3); }
+.og-row { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.og-row:last-of-type { border-bottom: 0; }
+.og-row-name { flex: 1; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-row-val { color: var(--text-2); white-space: nowrap; font-size: 12px; }
+.og-row-days { min-width: 64px; text-align: right; color: var(--text-2); white-space: nowrap; }
+.og-row .muted { color: var(--text-3); }
+.og-pair { display: inline-flex; gap: 3px; }
+.og-foot { color: var(--text-3); font-size: 12px; line-height: 1.5; margin: 10px 0 8px; }

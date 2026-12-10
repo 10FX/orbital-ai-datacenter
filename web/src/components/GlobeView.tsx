@@ -18,7 +18,7 @@ const R = catalog.physics.earth_radius_km;
 const SUN = new THREE.Vector3(1, 0.15, 0.25).normalize();
 const MAX_DRAWN = 6000;
 
-function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
+export function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
   const tex = useEarthTextures();
   const mesh = useRef<THREE.Mesh>(null);
   const material = useMemo(() => makeEarthMaterial(tex, SUN), [tex]);
@@ -34,7 +34,7 @@ function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
   );
 }
 
-function Atmosphere() {
+export function Atmosphere() {
   const material = useMemo(() => makeAtmosphereMaterial(SUN, new THREE.Vector3(), 1, 0.016, 1.5), []);
   return (
     <mesh material={material} scale={1.1}>
@@ -43,7 +43,7 @@ function Atmosphere() {
   );
 }
 
-function Sun() {
+export function Sun() {
   const glow = useGlowTexture();
   const p = useMemo(() => SUN.clone().multiplyScalar(60), []);
   return (
@@ -61,7 +61,8 @@ function Sun() {
 
 const orbitMaterial = new THREE.LineBasicMaterial({ color: "#4f8fff", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
 
-function OrbitLines({ slots }: { slots: OrbitalSlot[] }) {
+export function OrbitLines({ slots, color }: { slots: OrbitalSlot[]; color?: string }) {
+  const material = useMemo(() => (color ? new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }) : orbitMaterial), [color]);
   const lines = useMemo(() => {
     const seen = new Set<number>();
     const out: THREE.Line[] = [];
@@ -74,10 +75,10 @@ function OrbitLines({ slots }: { slots: OrbitalSlot[] }) {
         const [x, y, z] = slotPosition({ ...s, u0Deg: 0 }, (k / 240) * period, catalog);
         pts.push(new THREE.Vector3(x / R, y / R, z / R));
       }
-      out.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), orbitMaterial));
+      out.push(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), material));
     }
     return out;
-  }, [slots]);
+  }, [slots, material]);
   useEffect(() => () => lines.forEach((l) => l.geometry.dispose()), [lines]);
   return (
     <group>
@@ -128,8 +129,12 @@ const linkFragment = /* glsl */ `
     gl_FragColor = vec4(color * (0.55 + pulse * 3.0), 1.0);
   }`;
 
-function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor }: {
+export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true }: {
   slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][]; linkColor?: string;
+  /** Sunlit node colour (RGB, may exceed 1 for glow). */
+  tint?: number[];
+  /** Whether this fleet moves the shared clock (only one fleet should). */
+  advance?: boolean;
 }) {
   const dpr = useThree((s) => s.viewport.dpr);
   const nodes = useMemo(() => {
@@ -176,11 +181,11 @@ function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor }:
       }),
     [linkOk, linkColor],
   );
-  const lit = station ? [1.6, 1.25, 0.6] : [1.1, 1.15, 1.3];
+  const lit = tint ?? (station ? [1.6, 1.25, 0.6] : [1.1, 1.15, 1.3]);
   const dark = [0.5, 0.12, 0.1];
 
   useFrame((state, dt) => {
-    timeRef.current += dt * speed;
+    if (advance) timeRef.current += dt * speed;
     const t = timeRef.current;
     const pos = nodes.attributes.position.array as Float32Array;
     const col = nodes.attributes.color.array as Float32Array;
@@ -223,7 +228,7 @@ function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor }:
 }
 
 /** Opening move: the camera glides in from afar. */
-function Intro({ from, to }: { from: THREE.Vector3; to: THREE.Vector3 }) {
+export function Intro({ from, to }: { from: THREE.Vector3; to: THREE.Vector3 }) {
   const camera = useThree((s) => s.camera);
   const start = useRef<number | null>(null);
   useFrame((state) => {
@@ -235,6 +240,29 @@ function Intro({ from, to }: { from: THREE.Vector3; to: THREE.Vector3 }) {
     camera.lookAt(0, 0, 0);
   });
   return null;
+}
+
+/** In-plane ring links + links to the same index in the next plane (if within range). */
+export function fleetLinkPairs(scenario: Scenario, count: number, neighbourKm: number): [number, number][] {
+  const pairs: [number, number][] = [];
+  const isl = catalog.isl_terminals.find((t) => t.id === scenario.satellite.isl)!;
+  if (scenario.satellite.isl_count === 0 || count < 2) return pairs;
+  const { planes, per_plane, layout } = scenario.fleet;
+  const idx = (p: number, j: number) => p * per_plane + j;
+  if (layout === "cluster") {
+    for (let i = 0; i + 1 < count; i++) pairs.push([i, i + 1]);
+    return pairs;
+  }
+  for (let p = 0; p < planes; p++) {
+    for (let j = 0; j < per_plane; j++) {
+      if (per_plane > 1 && (per_plane > 2 || j === 0)) pairs.push([idx(p, j), idx(p, (j + 1) % per_plane)]);
+      if (planes > 1 && scenario.satellite.isl_count >= 4 && neighbourKm < isl.range_km) {
+        const q = (p + 1) % planes;
+        if (q !== 0 || planes > 2) pairs.push([idx(p, j), idx(q, j)]);
+      }
+    }
+  }
+  return pairs.filter(([a, b]) => a < count && b < count);
 }
 
 const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
@@ -261,28 +289,7 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
   const linkOk = (!bw || bw.ratio <= 1) && (!range || range.ratio <= 1);
   const station = scenario.node.type === "station";
 
-  // In-plane ring links + links to the same index in the next plane (if within range).
-  const linkPairs = useMemo(() => {
-    const pairs: [number, number][] = [];
-    const isl = catalog.isl_terminals.find((t) => t.id === scenario.satellite.isl)!;
-    if (scenario.satellite.isl_count === 0 || slots.length < 2) return pairs;
-    const { planes, per_plane, layout } = scenario.fleet;
-    const idx = (p: number, j: number) => p * per_plane + j;
-    if (layout === "cluster") {
-      for (let i = 0; i + 1 < slots.length; i++) pairs.push([i, i + 1]);
-      return pairs;
-    }
-    for (let p = 0; p < planes; p++) {
-      for (let j = 0; j < per_plane; j++) {
-        if (per_plane > 1 && (per_plane > 2 || j === 0)) pairs.push([idx(p, j), idx(p, (j + 1) % per_plane)]);
-        if (planes > 1 && scenario.satellite.isl_count >= 4 && result.fleet.neighbour_km < isl.range_km) {
-          const q = (p + 1) % planes;
-          if (q !== 0 || planes > 2) pairs.push([idx(p, j), idx(q, j)]);
-        }
-      }
-    }
-    return pairs.filter(([a, b]) => a < slots.length && b < slots.length);
-  }, [scenario, slots.length, result.fleet.neighbour_km]);
+  const linkPairs = useMemo(() => fleetLinkPairs(scenario, slots.length, result.fleet.neighbour_km), [scenario, slots.length, result.fleet.neighbour_km]);
 
   const o = result.sat.orbit;
   return (
