@@ -63,7 +63,10 @@ def test_10t_training_needs_about_560_gpus_per_replica():
 def test_hybrid_diloco_trains_10t_in_about_two_months():
     r = evaluate_scenario(PRESETS["hybrid_diloco"], CAT)
     # ~20k Rubin GPUs; research: ~12k GPUs in ~100 days -> same GPU-days
-    gpu_days = r["fleet"]["gpus"] * r["workload"]["train_days"]
+    # radiation restarts cost ~1/3 of the time in 3,300-GPU synchronous groups (see test_radiation.py)
+    goodput = r["radiation"]["goodput"]
+    assert 0.5 < goodput < 0.9
+    gpu_days = r["fleet"]["gpus"] * r["workload"]["train_days"] * goodput
     assert 1.0e6 <= gpu_days <= 1.5e6
 
 

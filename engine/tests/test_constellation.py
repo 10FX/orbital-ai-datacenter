@@ -42,7 +42,7 @@ def test_research_hybrid_is_feasible_within_heritage():
     a = assess(BASE, CAT, strict=True)
     assert a["violation"] == 0
     cost, days, margin = a["objectives"]
-    assert 50 <= days <= 90 and margin < 1
+    assert 50 <= days <= 120 and margin < 1  # ~100 days once radiation restarts are counted
 
 
 def test_sync_constellation_is_infeasible():

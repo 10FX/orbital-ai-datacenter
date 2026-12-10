@@ -38,6 +38,14 @@ REFERENCE_KEYS = [
     "workload.train_days",
     "workload.min_gpus_per_replica",
     "cost_usd.total",
+    "sat.radiation.shield_mm",
+    "sat.radiation.dose_rad_per_yr",
+    "sat.radiation.design_krad",
+    "sat.radiation.saa_share",
+    "sat.radiation.interrupts_per_gpu_yr",
+    "sat.radiation.solar_degradation_per_year",
+    "radiation.goodput",
+    "radiation.marginal",
 ]
 
 
