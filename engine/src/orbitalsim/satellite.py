@@ -101,7 +101,10 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         eclipse_h, sun_h = orbit["eclipse_min"] / 60, orbit["sun_min"] / 60
         eclipse_energy_kwh = load_kw * d["eclipse_load_fraction"] * eclipse_h
         reserve_kwh = housekeeping_kw * cat["power"]["safe_mode_reserve_h"]
-        battery_required = (eclipse_energy_kwh + reserve_kwh) / bat["depth_of_discharge"]
+        # Size the pack for its end-of-life capacity: one charge cycle per eclipse.
+        cycles = d["lifetime_years"] * 365.25 * 1440 / orbit["period_min"] if orbit["eclipse_fraction"] > 0 else 0.0
+        battery_eol = max(0.5, 1 - bat.get("fade_per_1000_cycles", 0) * cycles / 1000)
+        battery_required = (eclipse_energy_kwh + reserve_kwh) / bat["depth_of_discharge"] / battery_eol
         battery_kwh = d["battery_kwh"] if battery_set else battery_required
 
         recharge_kw = eclipse_energy_kwh / (sun_h * bat["round_trip"]) if sun_h > 0 else 0.0
@@ -296,7 +299,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             junction_k=junction_k,
             junction_max_k=gpu["t_junction_max_k"],
         ),
-        "battery": dict(energy_kwh=battery_kwh, required_kwh=battery_required),
+        "battery": dict(energy_kwh=battery_kwh, required_kwh=battery_required, eol_share=battery_eol),
         "adcs": dict(torque_mn_m=torque * 1000, momentum_nms=momentum, units=adcs_units, units_required=adcs_required),
         "sizing": dict(
             solar_kw=dict(required=array_required_bol, installed=array_bol_kw, auto=not solar_kw_set),

@@ -15,7 +15,7 @@ Circular orbit at altitude *h*, radius *r = R⊕ + h*.
 - Compute *P_c = N_gpu × (P_gpu + P_host)*: the chip (2.3 kW for Rubin) plus its share of the host part (Vera CPUs, NVLink switches, NICs: 0.5 kW per GPU), i.e. ~200 kW per NVL72 rack as NVIDIA quotes (190–230 kW).
 - Housekeeping is the sum of the parts: avionics, ground link, attitude-control units, and the thermal-loop pumps (12 W per kW of heat).
 - Load *P_load = P_c + P_isl + P_housekeeping*.
-- Battery keeps a fraction of the load through the worst eclipse plus a 30 min safe-mode reserve, sized at 30 % depth of discharge (≈30,000 LEO cycles).
+- Battery keeps a fraction of the load through the worst eclipse plus a 30 min safe-mode reserve, sized at 30 % depth of discharge (≈30,000 LEO cycles) and for its end-of-life capacity (one cycle per eclipse, `fade_per_1000_cycles`).
 - Array, end of life: *P_EOL = (P_load + E_eclipse / (t_sun × η_batt)) / η_PMAD*.
 - Array, start of life: *P_BOL = P_EOL / (1 − d)^years*. With silicon cells this gives ≈1.3 kW of array per kW of compute.
 - Area *A = P_BOL / (1361 W/m² × η_cell × packing)*, mass from the wing-level W/kg, stowed volume from kW/m³.
@@ -144,6 +144,16 @@ Check: Google's Suncatcher paper quotes ~150 rad/year at 650 km dawn-dusk behind
 | SpaceX AI1 radiator (announced) | 110 m² | 148 m² | engine cautious |
 
 A test pins each verdict, so a change to the engine or the catalogue that flips one has to be deliberate. The NSGA-II search reads its technology sets from these readiness levels (`current` = TRL 7+, `near_term` = TRL 4+), and the Optimiser tab has a *Flown parts only* switch.
+
+## 13. Test in orbit (time domain)
+
+The steady-state engine sizes each part for the worst orbit. The `/mission` page (TS only, `web/src/mission/simulate.ts`) then flies the design. Catalogue parameters in `mission`.
+
+- **One orbit, every 30 s.** Eclipse centred on the anti-sun point, length from the orbit. In sunlight the arrays (`array_bol x age x PMAD efficiency`) feed the load and recharge the battery (round-trip loss); in eclipse compute drops to `eclipse_load_fraction` and the battery carries the bus. Compute stops when the charge reaches `capacity x (1 - DoD) + safe-mode reserve`; below `capacity x (1 - DoD)` housekeeping browns out.
+- **Radiator temperature** from one lumped thermal mass, `C = 900 J/kg/K x (radiators + loop + 30 % of compute and host)`: `C dT/dt = Q - A x faces x (eps sigma T^4 - absorbed)`, with the absorbed flux halved in eclipse (Earth infrared only). GPU junction = radiator + loop dT scaled by the heat flow. Four orbits are run and the last one is shown, so the cycle has settled.
+- **Life, month by month** to 1.5x the design life: arrays lose `solar_degradation_per_year`; the battery loses `fade_per_1000_cycles` per 1,000 eclipses (ISS Li-ion target: 60,000 cycles); dose builds up at the orbit's rate (x2 design margin vs. HBM tolerance); propellant runs down at the drag rate; expected 1-10 cm debris hits add up. Each month replays one orbit to get the compute delivered.
+- **Decay without thrust:** `da/dt = -rho sqrt(mu a) Cd A_frontal / m`, integrated down to 200 km. A design without thrusters ends at re-entry.
+- **Finding fed back to the engine:** the first runs showed every battery falling short within weeks, because the engine sized packs for day one. Both engines now size the pack for its end-of-life capacity (`battery.eol_share`).
 
 ## Known simplifications
 

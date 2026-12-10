@@ -54,6 +54,8 @@ export interface Battery extends Sourced {
   id: string; name: string;
   cell_wh_per_kg: number; pack_wh_per_kg: number; wh_per_l: number;
   depth_of_discharge: number; round_trip: number;
+  /** Capacity lost per 1,000 charge cycles (share of new). */
+  fade_per_1000_cycles?: number;
 }
 export interface IslTerminal extends Sourced {
   id: string; name: string;
@@ -121,6 +123,11 @@ export interface Catalog {
     pump_w_per_kw_heat: number; usd_per_kw_heat: number;
   } & Sourced;
   power: { safe_mode_reserve_h: number } & Sourced;
+  /** Time-domain test (Test in orbit page). */
+  mission: {
+    heat_capacity_j_kg_k: number; compute_thermal_share: number; eclipse_absorbed_fraction: number;
+    reentry_altitude_km: number; step_s: number;
+  } & Sourced;
   adcs_model: { cp_cg_offset_fraction: number; srp_n_m2: number; margin: number; gg_error_deg: number } & Sourced;
   structure: { factor_on_rest: number; l_per_kw_compute: number; stowed_fill_factor: number } & Sourced;
   networking: {

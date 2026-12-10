@@ -137,3 +137,13 @@ def test_body_mounted_radiators_only_fit_small_satellites():
     sc["satellite"].update(gpu_count=1, gpu="h100")
     small = next(x for x in evaluate_scenario(sc, CAT)["limits"] if x["id"] == "body_radiator_area")
     assert small["ratio"] < lim["ratio"]
+
+
+def test_battery_is_sized_for_its_end_of_life_capacity():
+    cat = load_catalog()
+    sc = copy.deepcopy(next(p for p in load_presets() if p["id"] == "ref_100kw"))
+    sat = evaluate_satellite(sc["satellite"], cat)
+    assert 0.75 < sat["battery"]["eol_share"] < 0.95
+    sc["satellite"]["lifetime_years"] = 1
+    young = evaluate_satellite(sc["satellite"], cat)
+    assert young["battery"]["eol_share"] > sat["battery"]["eol_share"]

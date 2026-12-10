@@ -226,6 +226,11 @@
       "title": "AmericaSpace, new Boeing-built solar arrays for the ISS (iROSA: 19 m x 6 m)",
       "url": "https://www.americaspace.com/2021/01/13/new-boeing-built-solar-arrays-to-provide-power-hike-for-space-station/",
       "date": "2021-01"
+    },
+    "iss_li_ion": {
+      "title": "P. Dalton (NASA), International Space Station Lithium-Ion Battery: 10-year / 60,000-cycle life target",
+      "url": "https://ntrs.nasa.gov/api/citations/20160012048/downloads/20160012048.pdf",
+      "date": "2016"
     }
   },
   "physics": {
@@ -835,15 +840,18 @@
       "wh_per_l": 300,
       "depth_of_discharge": 0.3,
       "round_trip": 0.9,
+      "fade_per_1000_cycles": 0.0033,
       "approx": [
         "pack_wh_per_kg",
         "wh_per_l",
-        "depth_of_discharge"
+        "depth_of_discharge",
+        "fade_per_1000_cycles"
       ],
       "sources": [
-        "enersys_absl"
+        "enersys_absl",
+        "iss_li_ion"
       ],
-      "notes": "Depth of discharge limited to ~20-30 % in LEO to reach ~30,000 cycles (5 years).",
+      "notes": "Depth of discharge limited to ~20-30 % in LEO to reach ~30,000 cycles (5 years). Capacity fades ~0.33 % per 1,000 cycles (~20 % over the 60,000 cycles the ISS packs target); the engine sizes the pack for its end-of-life capacity.",
       "evidence": {
         "status": "flown",
         "trl": 9,
@@ -863,6 +871,22 @@
       "estimate"
     ],
     "notes": "Housekeeping is now the sum of the parts (avionics, attitude control, downlink, pumps). PMAD is its own part. Safe-mode reserve: hours of housekeeping the battery keeps after a fault."
+  },
+  "mission": {
+    "heat_capacity_j_kg_k": 900,
+    "compute_thermal_share": 0.3,
+    "eclipse_absorbed_fraction": 0.5,
+    "reentry_altitude_km": 200,
+    "step_s": 30,
+    "approx": [
+      "compute_thermal_share",
+      "eclipse_absorbed_fraction"
+    ],
+    "sources": [
+      "estimate",
+      "nasa_atcs"
+    ],
+    "notes": "Time-domain test only (Test in orbit page). Thermal mass = radiators + loop + 30 % of the compute and host hardware, at the specific heat of aluminium. In eclipse a radiator still absorbs Earth infrared, taken as half of its sunlit absorbed flux. Below ~200 km a satellite re-enters within days."
   },
   "isl_terminals": [
     {
