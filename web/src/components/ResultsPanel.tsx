@@ -18,7 +18,7 @@ interface Props {
   onHighlight: (id: string | null) => void;
 }
 
-const BREAKDOWN = ["compute", "shielding", "solar", "radiators", "thermal_loop", "battery", "isl", "propulsion", "propellant", "structure"] as const;
+const BREAKDOWN = ["compute", "host", "shielding", "solar", "radiators", "thermal_loop", "battery", "pmad", "isl", "downlink", "adcs", "avionics", "propulsion", "propellant", "structure"] as const;
 type Tab = "mass" | "limits" | "growth" | "fleet";
 
 function LimitRow({ l, r, sc }: { l: Limit; r: ScenarioResult; sc: Scenario }) {
@@ -65,7 +65,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
   const unit = station ? t.results.unitCells : t.results.unitGpus;
   const maxWall = Math.max(1, ...walls.map((w) => w.max_power_kw ?? 0));
   const currentKw = station ? r.node.power_kw : s.power.compute_kw;
-  const training = r.workload.kind === "training";
   const verdict = hardFail ? t.results.notFeasible : softFail ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible;
   const top = hardFail ?? first;
   const figure = hardFail ? t.results.timesLimit(fmt(hardFail.ratio, 1)) : first ? (first.ratio > 1 ? t.results.pastHeritage(fmt(first.ratio, 1)) : t.results.pctLimit(Math.round(first.ratio * 100))) : "";
@@ -208,9 +207,9 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                 <Stat v={`${fmt(r.workload.efficiency * 100, 1)} %`} l={t.results.mfu} />
               </div>
               <div className="big-answer">
-                <div className="stat-l">{training ? t.results.timeToTrain : t.results.tokensServed}</div>
+                <div className="stat-l">{t.results.timeToTrain}</div>
                 <div className="big-answer-v num">
-                  {training ? (r.workload.train_days === null ? "—" : `${fmt(r.workload.train_days, 0)} ${t.results.days}`) : `${si(r.workload.tokens_per_s ?? 0, 1)}/s`}
+                  {r.workload.train_days === null ? "—" : `${fmt(r.workload.train_days, 0)} ${t.results.days}`}
                 </div>
                 <div className="stat-l">{itemName({ id: scenario.workload, name: r.workload.name })}</div>
               </div>

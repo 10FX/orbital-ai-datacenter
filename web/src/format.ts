@@ -36,26 +36,36 @@ export function ratioColor(ratio: number, soft = false): string {
 
 export const COMPONENT_COLORS: Record<string, string> = {
   compute: "#8ab4ff",
+  host: "#6b8fd6",
   shielding: "#7a7a85",
   solar: "#4c6fff",
   radiators: "#e8e8ee",
   thermal_loop: "#5fd4d0",
   battery: "#4ade9b",
+  pmad: "#9b8cff",
   isl: "#ff7eb6",
+  downlink: "#ffb3d4",
+  adcs: "#c9a7ff",
+  avionics: "#b0b0bb",
   propulsion: "#f5c451",
   propellant: "#ff9f5a",
   structure: "#45454f",
 };
 
 export const COMPONENT_LABELS: Record<string, string> = {
-  compute: "Compute (GPU racks)",
+  compute: "Compute (GPUs)",
+  host: "Hosts (CPUs, switches)",
   shielding: "Radiation shielding",
   solar: "Solar wings",
   radiators: "Radiators",
   thermal_loop: "Thermal loop",
   battery: "Battery",
+  pmad: "Power conditioning (PMAD)",
   isl: "Laser terminals",
+  downlink: "Ground link",
+  adcs: "Attitude control",
+  avionics: "Avionics",
   propulsion: "Thrusters + tanks",
   propellant: "Propellant",
-  structure: "Structure, ADCS, harness",
+  structure: "Structure, harness",
 };

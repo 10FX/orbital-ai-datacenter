@@ -55,8 +55,10 @@ export function doseRate(altitudeKm: number, inclinationDeg: number, thicknessMm
 /** Aluminium-equivalent thickness around the compute, from the shielding mass per GPU. */
 export function shieldThicknessMm(d: SatelliteDesign, gpu: Gpu, cat: Catalog) {
   const R = cat.radiation;
+  const hostId = d.host ?? gpu.host;
+  const hostL = cat.hosts.find((h) => h.id === hostId)?.l_per_gpu ?? 0;
   const n = Math.max(1, Math.min(d.gpu_count, gpu.gpus_per_rack));
-  const volumeM3 = (n * gpu.stowed_l) / 1000;
+  const volumeM3 = (n * (gpu.stowed_l + hostL)) / 1000;
   const areaPerGpu = (6 * volumeM3 ** (2 / 3)) / n;
   const added = (d.shielding_kg_per_gpu / (areaPerGpu * R.shield_density_kg_m3)) * 1000;
   return { area_per_gpu_m2: areaPerGpu, added_mm: added, total_mm: added + R.inherent_shielding_mm_al };

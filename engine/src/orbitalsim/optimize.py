@@ -38,7 +38,10 @@ def explore(base: dict, cat: Catalog, grid: dict[str, list] | None = None, allow
         for k, v in zip(keys, combo, strict=True):
             _set(sc, k, v)
         res = evaluate_scenario(sc, cat)
-        violated = [lim["id"] for lim in res["limits"] if lim["ratio"] > 1 and not (allow_soft and lim["soft"])]
+        # Hardware only: whether the model to train fits is a fleet question, not a satellite one.
+        violated = [
+            lim["id"] for lim in res["limits"] if lim["ratio"] > 1 and lim["group"] != "workload" and not (allow_soft and lim["soft"])
+        ]
         rows.append(
             {
                 **dict(zip(keys, combo, strict=True)),

@@ -42,7 +42,7 @@ def test_research_hybrid_is_feasible_within_heritage():
     a = assess(BASE, CAT, strict=True)
     assert a["violation"] == 0
     cost, days, margin = a["objectives"]
-    assert 50 <= days <= 120 and margin < 1  # ~100 days once radiation restarts are counted
+    assert 120 <= days <= 300 and margin < 1  # GPT-6 class (~9e26 FLOP): ~7 months once radiation restarts are counted
 
 
 def test_sync_constellation_is_infeasible():
@@ -65,8 +65,8 @@ def test_small_run_finds_feasible_stations():
 
 
 def test_committed_front_is_consistent_with_the_engine():
-    """data/pareto_frontier_10t_moe.json must match the current catalogue (re-run `orbitalsim optimise` otherwise)."""
-    data = json.loads((data_dir() / "pareto_frontier_10t_moe.json").read_text(encoding="utf-8"))
+    """data/pareto_frontier.json must match the current catalogue (re-run `orbitalsim optimise` otherwise)."""
+    data = json.loads((data_dir() / "pareto_frontier.json").read_text(encoding="utf-8"))
     base = PRESETS[data["base_preset"]]
     for key, mode in data["modes"].items():
         for h in mode["highlights"]:
@@ -78,10 +78,12 @@ def test_committed_front_is_consistent_with_the_engine():
             assert a["violation"] == 0, (key, h["label"])
             assert a["objectives"][0] == pytest.approx(d["cost_busd"], rel=2e-3)
             assert a["objectives"][1] == pytest.approx(d["train_days"], rel=2e-3)
-    # Within heritage, the research expects a few stations of a few MW for a ~2 month run.
+    # Within heritage, a GPT-6 class run in ~2 months takes a dozen-odd ISS-sized stations; in ~6 months, a handful.
     heritage = data["modes"]["heritage"]
     pick = next(heritage["designs"][h["index"]] for h in heritage["highlights"] if "60 days" in h["label"])
-    assert pick["node_type"] == "station" and 3 <= pick["nodes"] <= 10 and 3 <= pick["node_mw"] <= 10
+    assert pick["node_type"] == "station" and 8 <= pick["nodes"] <= 25 and 3 <= pick["node_mw"] <= 10
+    pick = next(heritage["designs"][h["index"]] for h in heritage["highlights"] if "180 days" in h["label"])
+    assert pick["node_type"] == "station" and 2 <= pick["nodes"] <= 8 and 3 <= pick["node_mw"] <= 10
 
 
 def test_highlights_pick_cheapest_under_target():

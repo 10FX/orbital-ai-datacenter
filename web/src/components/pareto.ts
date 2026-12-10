@@ -46,7 +46,7 @@ export interface ParetoData {
 }
 
 /** Loads the optimiser output (a separate chunk, ~400 kB). */
-export const loadPareto = () => import("../../../data/pareto_frontier_10t_moe.json").then((m) => m.default as unknown as ParetoData);
+export const loadPareto = () => import("../../../data/pareto_frontier.json").then((m) => m.default as unknown as ParetoData);
 
 function mergeDeep<T>(base: T, patch: Record<string, unknown>): T {
   const out = structuredClone(base) as Record<string, unknown>;

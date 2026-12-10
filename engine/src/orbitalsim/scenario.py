@@ -43,11 +43,59 @@ def diloco_replica_factor(replicas: int, cat: Catalog) -> float:
     return 1.0 / (1.0 + k * math.log2(max(1, replicas)) ** 2)
 
 
+def training_flops(wl: dict) -> float:
+    """Training FLOPs: 6 x active parameters x tokens."""
+    return 6 * wl["params_t"] * 1e12 * wl["active_fraction"] * wl["tokens_t"] * 1e12
+
+
+def train_pflops_per_gpu(gpu: dict, wl: dict) -> float:
+    """Dense training PFLOPS of one GPU for a model that runs ``fp4_fraction`` of its FLOPs in FP4."""
+    f = max(0.0, min(1.0, wl.get("fp4_fraction", 0.0)))
+    return 1 / ((1 - f) / gpu["pflops_fp8"] + f / gpu["pflops_fp4_train"])
+
+
 def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
     L = cat["limits"]
     launcher = find(cat["launchers"], sc["satellite"]["launcher"])
     g = sat["geometry"]
-    return [
+    z = sat["sizing"]
+    checked = []
+    # Parts the user sized by hand are checked against what the loads need.
+    if not z["solar_kw"]["auto"]:
+        checked.append(
+            _lim(
+                "power_supply",
+                "Solar array supply (end of life)",
+                "power",
+                1,
+                sat["power"]["supply_ratio"],
+                "×",
+                False,
+                "Installed array vs. need.",
+            )
+        )
+    if not z["battery_kwh"]["auto"]:
+        checked.append(
+            _lim(
+                "battery_energy",
+                "Battery energy",
+                "power",
+                z["battery_kwh"]["required"],
+                z["battery_kwh"]["installed"],
+                "kWh",
+                False,
+                "Eclipse + reserve.",
+            )
+        )
+    if not z["adcs_units"]["auto"]:
+        a = sat["adcs"]
+        cap = (a["units"] - 1) * find(cat["adcs"], sat["parts"]["adcs"])["momentum_nms"] if a["units"] > 1 else 0
+        checked.append(
+            _lim(
+                "adcs_momentum", "Attitude control momentum", "structure", a["momentum_nms"], cap, "N·m·s", True, "Quarter-orbit momentum."
+            )
+        )
+    return checked + [
         _lim(
             "launch_mass",
             f"Launcher mass ({launcher['name']})",
@@ -149,7 +197,7 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
 def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     s = sc["satellite"]
     sat = evaluate_satellite(s, cat)
-    wl = find(cat["workloads"], sc["workload"])
+    wl = find(cat["models"], sc["workload"])
     gpu = find(cat["gpus"], s["gpu"])
     isl = find(cat["isl_terminals"], s["isl"])
     launcher = find(cat["launchers"], s["launcher"])
@@ -196,40 +244,38 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
 
     min_gpus = math.ceil(wl["params_t"] * 1e12 * wl["bytes_per_param"] / (gpu["hbm_gb"] * 1e9))
     fits = node["gpus"] >= min_gpus
-    required, eff_factor, feasible, note = 0.0, 1.0, True, ""
-    if wl["kind"] == "training":
-        if nodes == 1:
-            feasible = fits
-            note = "single node" if fits else "model does not fit and there is no other node"
-        elif fits and sc["strategy"] == "diloco":
-            required = net["diloco_gbps_per_node"]
-            eff_factor = net["diloco_efficiency"] * diloco_replica_factor(nodes, cat)
-            note = "full replica per node, DiLoCo"
-        else:
-            required = net["sync_gbps_per_gpu"] * node["gpus"]
-            feasible = fleet["gpus"] >= min_gpus
-            note = "synchronous training across nodes"
-    else:
-        required = net["inference_gbps_per_gpu"] * node["gpus"]
+    required, eff_factor, feasible = 0.0, 1.0, True
+    if nodes == 1:
         feasible = fits
-        note = "inference"
+        note = (
+            "Single node: training stays inside the node."
+            if fits
+            else "The model does not fit in this node and there is no other node to share it with."
+        )
+    elif fits and sc["strategy"] == "diloco":
+        required = net["diloco_gbps_per_node"]
+        eff_factor = net["diloco_efficiency"] * diloco_replica_factor(nodes, cat)
+        note = "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node)."
+    else:
+        required = net["sync_gbps_per_gpu"] * node["gpus"]
+        feasible = fleet["gpus"] >= min_gpus
+        note = (
+            "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
+            if fits
+            else "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them."
+        )
     provided = node["isl_gbps"]
     bw_factor = min(1.0, provided / required) if required > 0 else 1.0
     # Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
-    if wl["kind"] == "training":
-        domain = node["gpus"] if nodes == 1 or (fits and sc["strategy"] == "diloco") else fleet["gpus"]
-    else:
-        domain = min(min_gpus, node["gpus"])
-    rw = restart_waste(domain, sat["radiation"], cat, wl["kind"])
-    efficiency = wl["mfu"] * eff_factor * bw_factor * rw["goodput"] if feasible else 0.0
-    train_days = tokens_per_s = None
-    if wl["kind"] == "training":
-        flops = 6 * wl["params_t"] * 1e12 * wl["active_fraction"] * wl["tokens_t"] * 1e12
-        rate = fleet["gpus"] * gpu["pflops_fp8"] * 1e15 * efficiency * cat["economics"]["availability"]
-        train_days = flops / rate / 86400 if rate > 0 else None
-    else:
-        rate = fleet["gpus"] * gpu["pflops_fp4"] * 1e15 * efficiency
-        tokens_per_s = rate / (2 * wl["params_t"] * 1e12 * wl["active_fraction"]) if rate > 0 else 0.0
+    domain = node["gpus"] if nodes == 1 or (fits and sc["strategy"] == "diloco") else fleet["gpus"]
+    rw = restart_waste(domain, sat["radiation"], cat, "training")
+    # An array that cannot carry the load throttles the GPUs.
+    power_factor = min(1.0, sat["power"]["supply_ratio"])
+    efficiency = wl["mfu"] * eff_factor * bw_factor * rw["goodput"] * power_factor if feasible else 0.0
+    flops = training_flops(wl)
+    pf_per_gpu = train_pflops_per_gpu(gpu, wl)
+    rate = fleet["gpus"] * pf_per_gpu * 1e15 * efficiency * cat["economics"]["availability"]
+    train_days = flops / rate / 86400 if rate > 0 else None
 
     capex = sat["cost_usd"]["capex"] * cells * overhead * nodes
     total = sat["cost_usd"]["total"] * cells * overhead * nodes
@@ -271,7 +317,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 soft=True,
             ),
         ]
-    if wl["kind"] == "training":
+    if True:
         limits.append(
             _lim(
                 "radiation_restarts",
@@ -284,7 +330,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 "Crashes from protons roll back the whole synchronous group; above 1, more GPUs give less compute.",
             )
         )
-    if (nodes > 1 or (wl["kind"] == "training" and not fits)) and required > 0:
+    if (nodes > 1 or not fits) and required > 0:
         limits.append(
             _lim("isl_bandwidth", "Laser link bandwidth per node", "network", required / 1000, provided / 1000, "Tbit/s", True, note)
         )
@@ -315,7 +361,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                     "Nodes flying in formation must stay several spans apart.",
                 )
             )
-    if not fits and (nodes == 1 or wl["kind"] == "inference"):
+    if not fits and nodes == 1:
         limits.append(
             _lim(
                 "model_fit",
@@ -348,15 +394,17 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         "node": node,
         "fleet": fleet,
         "workload": dict(
+            id=wl["id"],
             name=wl["name"],
-            kind=wl["kind"],
+            kind="training",
             min_gpus_per_replica=min_gpus,
             fits_in_node=fits,
             required_gbps_per_node=required,
             provided_gbps_per_node=provided,
             efficiency=efficiency,
+            flops=flops,
+            pflops_per_gpu=pf_per_gpu,
             train_days=train_days,
-            tokens_per_s=tokens_per_s,
             feasible=feasible,
             note=note,
         ),
@@ -367,7 +415,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     }
 
 
-CELL_LEVEL = {"launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat"}
+CELL_LEVEL = {"launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat", "adcs_momentum"}
 
 
 def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None) -> list[dict]:
@@ -385,10 +433,11 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
         return out
 
     cell_kw = evaluate_satellite(sc["satellite"], cat)["power"]["compute_kw"]
-    gpu_kw = find(cat["gpus"], sc["satellite"]["gpu"])["power_kw"]
 
     def kw(size: int) -> float:
-        return cell_kw * size if station else gpu_kw * size
+        if station:
+            return cell_kw * size
+        return evaluate_satellite({**sc["satellite"], "gpu_count": size}, cat)["power"]["compute_kw"]
 
     probe = [
         lim

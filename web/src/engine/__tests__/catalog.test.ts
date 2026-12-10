@@ -1,0 +1,54 @@
+// Data quality: every figure points to a source that exists, every id is unique,
+// and every known project's reconstructed design runs through the engine.
+import { describe, expect, test } from "vitest";
+import { catalog, presets, projectSources, projects } from "../catalog";
+import { evaluateScenario } from "../scenario";
+
+const lists = ["gpus", "hosts", "solar", "radiators", "batteries", "pmad", "isl_terminals", "downlinks", "adcs", "avionics", "thrusters", "launchers", "models"] as const;
+
+describe("catalogue", () => {
+  test("ids are unique within each list", () => {
+    for (const k of lists) {
+      const ids = (catalog[k] as { id: string }[]).map((x) => x.id);
+      expect(new Set(ids).size, k).toBe(ids.length);
+    }
+  });
+  test("every source id exists", () => {
+    for (const k of lists) {
+      for (const item of catalog[k] as { id: string; sources?: string[] }[]) {
+        for (const s of item.sources ?? []) expect(catalog.sources[s], `${k}/${item.id} -> ${s}`).toBeDefined();
+      }
+    }
+  });
+  test("every accelerator has a host part", () => {
+    for (const g of catalog.gpus) expect(catalog.hosts.find((h) => h.id === g.host), g.id).toBeDefined();
+  });
+  test("models: training FLOPs are those of the 2026 frontier (1e24 to 1e28)", () => {
+    for (const m of catalog.models) {
+      const flops = 6 * m.params_t * 1e12 * m.active_fraction * m.tokens_t * 1e12;
+      expect(flops, m.id).toBeGreaterThan(1e24);
+      expect(flops, m.id).toBeLessThan(2e28);
+    }
+  });
+  test("presets train a model of the catalogue", () => {
+    for (const p of presets) expect(catalog.models.find((m) => m.id === p.workload), p.id).toBeDefined();
+  });
+});
+
+describe("known projects", () => {
+  test("sources exist", () => {
+    for (const p of projects) for (const s of p.sources) expect(projectSources[s], `${p.id} -> ${s}`).toBeDefined();
+  });
+  for (const p of projects.filter((x) => x.design)) {
+    test(`${p.id} evaluates`, () => {
+      const r = evaluateScenario(p.design!, catalog);
+      expect(Number.isFinite(r.sat.mass_kg.total)).toBe(true);
+      expect(r.sat.power.compute_kw).toBeGreaterThan(0);
+    });
+  }
+  test("SpaceX AI1 reconstruction lands near its published ~140 kW", () => {
+    const r = evaluateScenario(projects.find((p) => p.id === "spacex_ai1")!.design!, catalog);
+    expect(r.sat.power.compute_kw).toBeGreaterThan(120);
+    expect(r.sat.power.compute_kw).toBeLessThan(160);
+  });
+});

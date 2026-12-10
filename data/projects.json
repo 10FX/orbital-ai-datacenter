@@ -1,0 +1,506 @@
+{
+  "$comment": "Known orbital AI-compute projects (Dec. 2026). 'published' = what the company or press said; 'design' = this project's reconstruction with catalogue parts (null when too little is public). Sources in 'sources'.",
+  "as_of": "2026-12-10",
+  "sources": {
+    "satnetfacts": {
+      "title": "Data centers in space: every orbital data center, tracked (Dec. 2026)",
+      "url": "https://satnetfacts.com/space-data-centers"
+    },
+    "techcrunch_starcloud": {
+      "title": "TechCrunch: Starcloud raises $200M (Aug. 2026)",
+      "url": "https://techcrunch.com/2026/08/21/starcloud-raises-200-million-for-orbital-data-centers-as-launch-options-dry-up/"
+    },
+    "ieee_h100": {
+      "title": "IEEE Spectrum: an Nvidia H100 in space (Starcloud-1)",
+      "url": "https://spectrum.ieee.org/nvidia-h100-space"
+    },
+    "gcn_suncatcher": {
+      "title": "Google's Project Suncatcher puts four AI chips into orbit (Oct. 2026)",
+      "url": "https://gcn.com/google-project-suncatcher-puts-four-chips/22176/"
+    },
+    "google_suncatcher": {
+      "title": "Google: Project Suncatcher prototype",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/google-research/project-suncatcher-prototype/"
+    },
+    "suncatcher_paper": {
+      "title": "Suncatcher paper (arXiv 2511.19468)",
+      "url": "https://arxiv.org/abs/2511.19468"
+    },
+    "spcx_ai1": {
+      "title": "SpaceX AI1: inside the 70-metre orbital data center satellite",
+      "url": "https://www.spcxnews.net/2026/06/spacex-ai1-inside-70-meter-orbital-data.html"
+    },
+    "satnews_ai1": {
+      "title": "SatNews: 250 kW Starlink Gen3 AI satellites (Oct. 2026)",
+      "url": "https://satnews.com/2026/10/04/spacex-unveils-250-kw-starlink-gen3-ai-satellites-featuring-10-tbps-throughput-and-onboard-edge-compute/"
+    },
+    "nvidia_space": {
+      "title": "NVIDIA launches space computing (Mar. 2026)",
+      "url": "https://nvidianews.nvidia.com/news/space-computing"
+    },
+    "swf_odc": {
+      "title": "Secure World Foundation: To ODC or not to ODC (May 2026)",
+      "url": "https://www.swfound.org/publications-and-reports/to-odc-or-not-to-odc-insight-2026"
+    },
+    "wiki_sbdc": {
+      "title": "Wikipedia: space-based data center",
+      "url": "https://en.wikipedia.org/wiki/Space-based_data_center"
+    }
+  },
+  "projects": [
+    {
+      "id": "spacex_ai1",
+      "name": "AI1 (Starmind)",
+      "company": "SpaceX",
+      "country": "US",
+      "status": "licensed",
+      "first_launch": "2027 (2 prototypes)",
+      "planned": "Up to 1,000,000 (FCC grant, 25 Nov. 2026)",
+      "published": {
+        "power_kw": "150 peak / 120 average (other reports: 250 peak / 175 average)",
+        "span_m": 70,
+        "radiator_m2": 110,
+        "chips": "NVIDIA (GB300-class rack), later Terafab chips",
+        "lasers": "Starlink optical mesh",
+        "launcher": "Starship"
+      },
+      "summary": "A rack of compute per satellite, mass-produced like Starlink and launched by Starship. The largest announced constellation by far.",
+      "reconstruction": "72 B300 GPUs (one GB300 NVL72 rack, ~137 kW with hosts) with the published 110 m² radiator fixed, 4 laser terminals, Starship.",
+      "sources": [
+        "spcx_ai1",
+        "satnews_ai1",
+        "satnetfacts"
+      ],
+      "design": {
+        "satellite": {
+          "gpu": "b300",
+          "gpu_count": 72,
+          "shielding_kg_per_gpu": 1,
+          "solar": "si_rollout",
+          "solar_wings": 2,
+          "radiator": "honeycomb_2s",
+          "radiator_temp_k": 350,
+          "battery": "li_ion_space",
+          "eclipse_load_fraction": 0.1,
+          "isl": "lct_100g",
+          "isl_count": 4,
+          "thruster": "hall_bht6000",
+          "thruster_count": 2,
+          "extra_dv_m_s": 150,
+          "orbit": "sso_dawn_dusk",
+          "altitude_km": 550,
+          "inclination_deg": 97.6,
+          "beta_worst_deg": 65,
+          "lifetime_years": 5,
+          "launcher": "starship_v3",
+          "radiator_m2": 110
+        },
+        "node": {
+          "type": "satellite",
+          "cells": 1
+        },
+        "fleet": {
+          "layout": "walker",
+          "planes": 1,
+          "per_plane": 1,
+          "phasing": 0,
+          "cluster_spacing_km": 1
+        },
+        "workload": "frontier_closed_2026",
+        "strategy": "diloco",
+        "budget_usd": 100000000000,
+        "deploy_years": 3
+      }
+    },
+    {
+      "id": "starcloud_2",
+      "name": "Starcloud-2",
+      "company": "Starcloud",
+      "country": "US",
+      "status": "planned",
+      "first_launch": "2027",
+      "planned": "2 satellites; 88,000 filed with the FCC",
+      "published": {
+        "power_kw": 8,
+        "chips": "NVIDIA (not detailed)",
+        "launcher": "Rideshare, dedicated Falcon 9 considered"
+      },
+      "summary": "Second Starcloud satellite, ~8 kW each, sold first as orbital inference capacity. Starcloud-3 (Starship class) comes after.",
+      "reconstruction": "3 Rubin GPUs (~8.4 kW with hosts) on a small bus, rideshare to SSO.",
+      "sources": [
+        "techcrunch_starcloud",
+        "satnetfacts"
+      ],
+      "design": {
+        "satellite": {
+          "gpu": "rubin",
+          "gpu_count": 3,
+          "shielding_kg_per_gpu": 1,
+          "solar": "si_rollout",
+          "solar_wings": 2,
+          "radiator": "honeycomb_2s",
+          "radiator_temp_k": 350,
+          "battery": "li_ion_space",
+          "eclipse_load_fraction": 0.1,
+          "isl": "scot80",
+          "isl_count": 2,
+          "thruster": "hall_bht6000",
+          "thruster_count": 1,
+          "extra_dv_m_s": 150,
+          "orbit": "sso_dawn_dusk",
+          "altitude_km": 550,
+          "inclination_deg": 97.6,
+          "beta_worst_deg": 65,
+          "lifetime_years": 5,
+          "launcher": "falcon9",
+          "avionics": "smallsat_avionics"
+        },
+        "node": {
+          "type": "satellite",
+          "cells": 1
+        },
+        "fleet": {
+          "layout": "walker",
+          "planes": 1,
+          "per_plane": 1,
+          "phasing": 0,
+          "cluster_spacing_km": 1
+        },
+        "workload": "frontier_closed_2026",
+        "strategy": "diloco",
+        "budget_usd": 100000000000,
+        "deploy_years": 3
+      }
+    },
+    {
+      "id": "starcloud_1",
+      "name": "Starcloud-1",
+      "company": "Starcloud",
+      "country": "US",
+      "status": "flying",
+      "first_launch": "2 Nov. 2025",
+      "planned": "1 (demonstrator)",
+      "published": {
+        "chips": "1 NVIDIA H100",
+        "mass_kg": "~60",
+        "orbit": "~495 km"
+      },
+      "summary": "The first datacenter GPU in orbit. It trained a small language model in space.",
+      "reconstruction": "One H100 and its host on a small-satellite bus at 495 km.",
+      "sources": [
+        "ieee_h100",
+        "satnetfacts"
+      ],
+      "design": {
+        "satellite": {
+          "gpu": "h100",
+          "gpu_count": 1,
+          "shielding_kg_per_gpu": 2,
+          "solar": "si_rollout",
+          "solar_wings": 2,
+          "radiator": "honeycomb_2s",
+          "radiator_temp_k": 350,
+          "battery": "li_ion_space",
+          "eclipse_load_fraction": 0.1,
+          "isl": "scot80",
+          "isl_count": 0,
+          "thruster": "hall_bht6000",
+          "thruster_count": 0,
+          "extra_dv_m_s": 150,
+          "orbit": "sso_dawn_dusk",
+          "altitude_km": 495,
+          "inclination_deg": 97.6,
+          "beta_worst_deg": 65,
+          "lifetime_years": 5,
+          "launcher": "falcon9",
+          "avionics": "smallsat_avionics"
+        },
+        "node": {
+          "type": "satellite",
+          "cells": 1
+        },
+        "fleet": {
+          "layout": "walker",
+          "planes": 1,
+          "per_plane": 1,
+          "phasing": 0,
+          "cluster_spacing_km": 1
+        },
+        "workload": "frontier_closed_2026",
+        "strategy": "diloco",
+        "budget_usd": 100000000000,
+        "deploy_years": 3
+      }
+    },
+    {
+      "id": "suncatcher_m1",
+      "name": "Suncatcher M1",
+      "company": "Google + Planet",
+      "country": "US",
+      "status": "flying",
+      "first_launch": "1 Oct. 2026",
+      "planned": "2 more in 2027 (laser links), then 81-satellite clusters",
+      "published": {
+        "power_kw": "~1 (solar)",
+        "chips": "4 TPU (Trillium generation)",
+        "orbit": "~513 km",
+        "lifetime": "1 year"
+      },
+      "summary": "Google's first TPU satellite. It runs in ~15-minute bursts before its radiators force a cool-down.",
+      "reconstruction": "4 TPU v6e with their host share at 513 km.",
+      "sources": [
+        "gcn_suncatcher",
+        "google_suncatcher",
+        "satnetfacts"
+      ],
+      "design": {
+        "satellite": {
+          "gpu": "tpu_v6e",
+          "gpu_count": 4,
+          "shielding_kg_per_gpu": 1,
+          "solar": "si_rollout",
+          "solar_wings": 2,
+          "radiator": "honeycomb_2s",
+          "radiator_temp_k": 350,
+          "battery": "li_ion_space",
+          "eclipse_load_fraction": 0.1,
+          "isl": "scot80",
+          "isl_count": 0,
+          "thruster": "hall_bht6000",
+          "thruster_count": 0,
+          "extra_dv_m_s": 150,
+          "orbit": "sso_dawn_dusk",
+          "altitude_km": 513,
+          "inclination_deg": 97.6,
+          "beta_worst_deg": 65,
+          "lifetime_years": 1,
+          "launcher": "falcon9",
+          "avionics": "smallsat_avionics"
+        },
+        "node": {
+          "type": "satellite",
+          "cells": 1
+        },
+        "fleet": {
+          "layout": "walker",
+          "planes": 1,
+          "per_plane": 1,
+          "phasing": 0,
+          "cluster_spacing_km": 1
+        },
+        "workload": "frontier_closed_2026",
+        "strategy": "diloco",
+        "budget_usd": 100000000000,
+        "deploy_years": 3
+      }
+    },
+    {
+      "id": "suncatcher_cluster",
+      "name": "Suncatcher 81-satellite cluster",
+      "company": "Google",
+      "country": "US",
+      "status": "concept",
+      "first_launch": "After 2027",
+      "planned": "Clusters of 81 satellites within a 1 km radius",
+      "published": {
+        "chips": "TPU",
+        "links": "1.6 Tbit/s per optical pair on the bench",
+        "formation": "81 satellites, ~1 km radius"
+      },
+      "summary": "Satellites flying a few hundred metres apart so short-range optical links reach datacenter bandwidth.",
+      "reconstruction": "81 satellites of 24 TPU v7 (~30 kW) in a 0.2 km-spaced formation with short-range DWDM links.",
+      "sources": [
+        "suncatcher_paper",
+        "gcn_suncatcher"
+      ],
+      "design": {
+        "satellite": {
+          "gpu": "tpu_v7",
+          "gpu_count": 24,
+          "shielding_kg_per_gpu": 1,
+          "solar": "si_rollout",
+          "solar_wings": 2,
+          "radiator": "honeycomb_2s",
+          "radiator_temp_k": 350,
+          "battery": "li_ion_space",
+          "eclipse_load_fraction": 0.1,
+          "isl": "dwdm_short",
+          "isl_count": 4,
+          "thruster": "hall_bht6000",
+          "thruster_count": 2,
+          "extra_dv_m_s": 150,
+          "orbit": "sso_dawn_dusk",
+          "altitude_km": 650,
+          "inclination_deg": 97.6,
+          "beta_worst_deg": 65,
+          "lifetime_years": 5,
+          "launcher": "falcon9"
+        },
+        "node": {
+          "type": "satellite",
+          "cells": 1
+        },
+        "fleet": {
+          "layout": "cluster",
+          "planes": 1,
+          "per_plane": 81,
+          "phasing": 0,
+          "cluster_spacing_km": 0.2
+        },
+        "workload": "frontier_closed_2026",
+        "strategy": "sync",
+        "budget_usd": 100000000000,
+        "deploy_years": 3
+      }
+    },
+    {
+      "id": "galactic_brain",
+      "name": "Galactic Brain",
+      "company": "Cowboy Space (ex-Aetherflux)",
+      "country": "US",
+      "status": "concept",
+      "first_launch": "Q1 2027 target",
+      "planned": "Not confirmed",
+      "published": {
+        "power_kw": "1,000 per hub (company plan)",
+        "bus": "Launcher upper stage reused as the hub"
+      },
+      "summary": "A 1 MW hub built around a spent upper stage. Aetherflux's Reason-1 (Oct. 2026) only tests power beaming.",
+      "reconstruction": "360 Rubin GPUs (~1 MW) with 8 solar wings, launched by Starship.",
+      "sources": [
+        "satnetfacts"
+      ],
+      "design": {
+        "satellite": {
+          "gpu": "rubin",
+          "gpu_count": 360,
+          "shielding_kg_per_gpu": 1,
+          "solar": "si_rollout",
+          "solar_wings": 8,
+          "radiator": "honeycomb_2s",
+          "radiator_temp_k": 350,
+          "battery": "li_ion_space",
+          "eclipse_load_fraction": 0.1,
+          "isl": "lct_100g",
+          "isl_count": 4,
+          "thruster": "hall_bht6000",
+          "thruster_count": 4,
+          "extra_dv_m_s": 150,
+          "orbit": "sso_dawn_dusk",
+          "altitude_km": 550,
+          "inclination_deg": 97.6,
+          "beta_worst_deg": 65,
+          "lifetime_years": 5,
+          "launcher": "starship_v3"
+        },
+        "node": {
+          "type": "satellite",
+          "cells": 1
+        },
+        "fleet": {
+          "layout": "walker",
+          "planes": 1,
+          "per_plane": 1,
+          "phasing": 0,
+          "cluster_spacing_km": 1
+        },
+        "workload": "frontier_closed_2026",
+        "strategy": "diloco",
+        "budget_usd": 100000000000,
+        "deploy_years": 3
+      }
+    },
+    {
+      "id": "three_body",
+      "name": "Three-Body Computing Constellation",
+      "company": "ADA Space (Star-Compute)",
+      "country": "CN",
+      "status": "flying",
+      "first_launch": "14 May 2025 (12), 14 Oct. 2026 (8)",
+      "planned": "2,800",
+      "published": {
+        "compute": "~744 TOPS per satellite (edge AI chips)",
+        "lasers": "up to 100 Gbit/s inter-satellite",
+        "orbit": "414-538 km"
+      },
+      "summary": "The largest computing constellation flying today, built for in-orbit processing of Earth-observation data, not frontier training.",
+      "reconstruction": null,
+      "sources": [
+        "satnetfacts",
+        "wiki_sbdc"
+      ],
+      "design": null
+    },
+    {
+      "id": "axiom_odc",
+      "name": "Axiom orbital data center nodes",
+      "company": "Axiom Space + Kepler",
+      "country": "US",
+      "status": "flying",
+      "first_launch": "11 Jan. 2026",
+      "planned": "At least 3 nodes by end of 2027",
+      "published": {
+        "host": "Kepler optical relay satellites",
+        "orbit": "~610 km"
+      },
+      "summary": "Compute nodes riding on Kepler's optical relay network.",
+      "reconstruction": null,
+      "sources": [
+        "satnetfacts"
+      ],
+      "design": null
+    },
+    {
+      "id": "chenguang_1",
+      "name": "Chenguang-1",
+      "company": "Beijing Astro-future Institute",
+      "country": "CN",
+      "status": "flying",
+      "first_launch": "23 Jul. 2026",
+      "planned": "Plan: >1 GW by 2035 in 700-800 km dawn-dusk orbits",
+      "published": {
+        "orbit": "529-566 km (demo)"
+      },
+      "summary": "Demonstrator of a Beijing plan for gigawatt-class orbital computing.",
+      "reconstruction": null,
+      "sources": [
+        "satnetfacts"
+      ],
+      "design": null
+    },
+    {
+      "id": "jitianxing_a04",
+      "name": "Jitianxing A-04",
+      "company": "Zhejiang Lab + MetaX",
+      "country": "CN",
+      "status": "flying",
+      "first_launch": "23 Jul. 2026",
+      "planned": "Not announced",
+      "published": {
+        "chips": "MetaX GPU"
+      },
+      "summary": "A Chinese GPU in orbit.",
+      "reconstruction": null,
+      "sources": [
+        "satnetfacts"
+      ],
+      "design": null
+    },
+    {
+      "id": "blue_origin_sunrise",
+      "name": "Project Sunrise",
+      "company": "Blue Origin",
+      "country": "US",
+      "status": "planned",
+      "first_launch": "Not announced",
+      "planned": "51,600 filed (19 Mar. 2026)",
+      "published": {},
+      "summary": "Filing only, no technical detail.",
+      "reconstruction": null,
+      "sources": [
+        "satnetfacts"
+      ],
+      "design": null
+    }
+  ]
+}

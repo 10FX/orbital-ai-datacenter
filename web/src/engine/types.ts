@@ -8,8 +8,13 @@ export interface Sourced {
 }
 
 export interface Gpu extends Sourced {
-  id: string; name: string;
-  power_kw: number; mass_kg: number; stowed_l: number;
+  id: string; name: string; maker: string; year: number;
+  /** merchant = anyone can buy it; captive = only its maker can fly it. */
+  availability: "merchant" | "captive";
+  /** Default host part (CPUs, switches) for this accelerator. */
+  host: string;
+  /** Chip power (TDP), without its host share. */
+  power_kw: number; pflops_fp4_train: number; mass_kg: number; stowed_l: number;
   pflops_fp8: number; pflops_fp4: number; hbm_gb: number;
   price_usd: number; t_junction_max_k: number; gpus_per_rack: number;
   /** Total ionising dose where the chip (its HBM first) starts to misbehave, krad(Si). */
@@ -52,11 +57,35 @@ export interface Launcher extends Sourced {
   fairing_diameter_m: number; fairing_height_m: number;
   usd_per_kg: number; launches_per_year: number;
 }
-export interface Workload extends Sourced {
-  id: string; name: string; kind: "training" | "inference";
-  params_t: number; active_fraction: number; tokens_t: number;
-  bytes_per_param: number; mfu: number;
+export interface Host extends Sourced {
+  id: string; name: string;
+  kw_per_gpu: number; kg_per_gpu: number; l_per_gpu: number; usd_per_gpu: number; cpus_per_gpu: number;
 }
+export interface Pmad extends Sourced {
+  id: string; name: string; efficiency: number; kg_per_kw: number; l_per_kw: number; usd_per_kw: number;
+}
+export interface Adcs extends Sourced {
+  id: string; name: string; momentum_nms: number; mass_kg: number; power_w: number; volume_l: number; price_usd: number;
+}
+export interface Avionics extends Sourced {
+  id: string; name: string; mass_kg: number; power_w: number; volume_l: number; price_usd: number;
+}
+export interface Downlink extends Sourced {
+  id: string; name: string; gbps: number; mass_kg: number; power_w: number; volume_l: number; price_usd: number;
+}
+/** An AI model to train. Training only: the site no longer models inference. */
+export interface Model extends Sourced {
+  id: string; name: string; kind: "training";
+  developer: string; released: string; open_weights: boolean;
+  params_t: number; active_fraction: number; tokens_t: number;
+  /** Training memory per parameter (weights, gradients, optimiser states). */
+  bytes_per_param: number; mfu: number;
+  /** Share of the training FLOPs run in FP4 (the rest in FP8). */
+  fp4_fraction: number;
+  architecture: string; attention: string; context_k: number; precision: string; optimizer: string;
+}
+/** Kept for older code paths: a workload is a model to train. */
+export type Workload = Model;
 
 export interface Catalog {
   version: string;
@@ -71,9 +100,14 @@ export interface Catalog {
   };
   gpus: Gpu[]; solar: Solar[]; radiators: Radiator[]; batteries: Battery[];
   isl_terminals: IslTerminal[]; thrusters: Thruster[]; launchers: Launcher[];
-  workloads: Workload[];
-  thermal_loop: { kg_per_kw_heat: number; l_per_kw_heat: number; chip_to_radiator_dt_k: number } & Sourced;
-  power: { pmad_efficiency: number; housekeeping_fraction: number; safe_mode_reserve_h: number } & Sourced;
+  hosts: Host[]; pmad: Pmad[]; adcs: Adcs[]; avionics: Avionics[]; downlinks: Downlink[];
+  models: Model[];
+  thermal_loop: {
+    kg_per_kw_heat: number; l_per_kw_heat: number; chip_to_radiator_dt_k: number;
+    pump_w_per_kw_heat: number; usd_per_kw_heat: number;
+  } & Sourced;
+  power: { safe_mode_reserve_h: number } & Sourced;
+  adcs_model: { cp_cg_offset_fraction: number; srp_n_m2: number; margin: number; gg_error_deg: number } & Sourced;
   structure: { factor_on_rest: number; l_per_kw_compute: number; stowed_fill_factor: number } & Sourced;
   networking: {
     sync_gbps_per_gpu: number; diloco_gbps_per_node: number;
@@ -124,6 +158,20 @@ export interface SatelliteDesign {
   thruster: string; thruster_count: number; extra_dv_m_s: number;
   orbit: OrbitKind; altitude_km: number; inclination_deg: number; beta_worst_deg: number;
   lifetime_years: number; launcher: string;
+  // ---- Bill of materials, v2. Every field is optional: left out (or null) means
+  // "size it for me", the way v1 did. Set it and the engine checks it instead.
+  /** Host part (CPUs, switches); default: the accelerator's own. */
+  host?: string;
+  pmad?: string;
+  avionics?: string;
+  downlink?: string; downlink_count?: number;
+  adcs?: string; adcs_count?: number | null;
+  /** Installed solar array at beginning of life, kW. */
+  solar_kw?: number | null;
+  /** Installed radiator area (planform), m². */
+  radiator_m2?: number | null;
+  /** Installed battery energy, kWh. */
+  battery_kwh?: number | null;
 }
 
 export interface Scenario {
@@ -131,13 +179,14 @@ export interface Scenario {
   satellite: SatelliteDesign;
   node: { type: "satellite" | "station"; cells: number };
   fleet: { layout: "walker" | "cluster"; planes: number; per_plane: number; phasing: number; cluster_spacing_km: number };
+  /** Id of the model to train (catalogue `models`). */
   workload: string;
   strategy: "diloco" | "sync";
   budget_usd: number;
   deploy_years: number;
 }
 
-export type LimitGroup = "launch" | "structure" | "thermal" | "network" | "orbit" | "economics" | "workload" | "assembly" | "radiation";
+export type LimitGroup = "launch" | "structure" | "thermal" | "network" | "orbit" | "economics" | "workload" | "assembly" | "radiation" | "power";
 
 export interface Limit {
   id: string;
@@ -154,4 +203,18 @@ export interface Limit {
   approx: boolean;
   /** soft = "beyond experience / to watch", hard = physics or hardware says no. */
   soft: boolean;
+}
+
+/** A known orbital AI-compute project (data/projects.json). */
+export interface Project {
+  id: string; name: string; company: string; country: string;
+  status: "flying" | "licensed" | "planned" | "concept";
+  first_launch: string; planned: string;
+  /** What the company or the press published, as free text per field. */
+  published: Record<string, string | number>;
+  summary: string;
+  /** How this project rebuilt the design from catalogue parts (null = not modelled). */
+  reconstruction: string | null;
+  sources: string[];
+  design: Scenario | null;
 }
