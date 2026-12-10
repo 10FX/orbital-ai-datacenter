@@ -1,0 +1,281 @@
+import { motion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
+import { catalog } from "../engine/catalog";
+import type { Scenario } from "../engine/types";
+import ParetoView from "../components/ParetoView";
+import Seg from "../ui/Seg";
+import { busd, fmt, power, usd } from "../format";
+import { itemName, limitLabel } from "../i18n/domain";
+import { tr } from "../i18n/tr";
+import { CASES, METRICS, better, projectCandidates, runCase, type CaseId, type CaseResult, type Candidate, type GridQuery, type Metric } from "./grid";
+import { projects } from "../engine/catalog";
+import "../pages/components.css";
+import "./optimiser.css";
+
+const CASE_TEXT: Record<CaseId, [string, string, string, string]> = {
+  walker_diloco: ["Constellation + DiLoCo", "Constellation + DiLoCo", "Separate satellites, each holding a full model copy, syncing rarely over ordinary lasers.", "Des satellites séparés, chacun avec une copie complète du modèle, qui se synchronisent rarement par lasers ordinaires."],
+  walker_sync: ["Constellation, synchronous", "Constellation synchrone", "Separate satellites splitting one model and exchanging gradients every step over long-range lasers.", "Des satellites séparés qui se partagent un modèle et échangent leurs gradients à chaque pas par lasers longue portée."],
+  formation: ["Tight formation", "Formation serrée", "Satellites a few hundred metres apart, linked by short-range optics at datacenter bandwidth.", "Des satellites à quelques centaines de mètres, reliés par des optiques courte portée au débit d'un datacenter."],
+  station: ["One assembled station", "Une station assemblée", "Cells docked into one structure: the whole fleet power in a single node.", "Des cellules amarrées en une seule structure : toute la puissance dans un seul nœud."],
+  stations_diloco: ["Stations + DiLoCo", "Stations + DiLoCo", "2 to 16 assembled stations, each with a model copy, linked by lasers with low-communication training.", "2 à 16 stations assemblées, chacune avec une copie du modèle, reliées par lasers avec un entraînement à faible communication."],
+};
+
+const METRIC_TEXT: Record<Metric, [string, string]> = {
+  days: ["Fastest", "Le plus rapide"],
+  run_cost: ["Cheapest run", "Run le moins cher"],
+  w_per_kusd: ["Most kW per $", "Le plus de kW par $"],
+  kg_per_kw: ["Lightest", "Le plus léger"],
+};
+
+const FLEET_MW = [3, 10, 30, 100, 300];
+
+const days = (d: number | null) => (d === null ? "—" : d > 3650 ? tr(`${fmt(d / 365, 0)} yr`, `${fmt(d / 365, 0)} ans`) : tr(`${fmt(d, 0)} d`, `${fmt(d, 0)} j`));
+const money = (x: number | null) => (x === null ? "—" : x >= 1e9 ? busd(x / 1e9) : usd(x));
+const name = (list: { id: string; name: string }[], id: string) => itemName(list.find((x) => x.id === id) ?? { id, name: id });
+const short = (s: string) => s.replace(/\s*\(.*?\)\s*/g, " ").trim();
+
+function show(m: Metric, c: Candidate): string {
+  const v = c.metrics[m];
+  if (m === "days") return days(v);
+  if (m === "run_cost") return money(v);
+  if (m === "w_per_kusd") return fmt(v ?? 0, 1);
+  return fmt(v ?? 0, 0);
+}
+const UNIT: Record<Metric, [string, string]> = { days: ["to train", "d'entraînement"], run_cost: ["per run", "par run"], w_per_kusd: ["W per k$", "W par k$"], kg_per_kw: ["kg per kW", "kg par kW"] };
+
+function techLine(c: Candidate): string {
+  const station = c.scenario.node.type === "station";
+  const node = station
+    ? tr(`${power(c.node_kw)} stations × ${fmt(c.nodes, 0)}`, `stations de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`)
+    : tr(`${power(c.node_kw)} satellites × ${fmt(c.nodes, 0)}`, `satellites de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`);
+  return [short(name(catalog.gpus, c.tech.gpu)), node, short(name(catalog.launchers, c.tech.launcher)), short(name(catalog.isl_terminals, c.tech.isl))].join(" · ");
+}
+
+function Specs({ c, rank }: { c: Candidate; rank: Metric }) {
+  return (
+    <div className="ccard-specs op-specs">
+      {METRICS.filter((m) => m !== rank).map((m) => (
+        <div key={m}>
+          <span className="num">{show(m, c)}</span>
+          <span className="l">{tr(...UNIT[m])}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; onLoad: (sc: Scenario) => void; winner: boolean }) {
+  const c = r.best[rank];
+  const [t1, t1fr, d1, d1fr] = CASE_TEXT[r.case];
+  return (
+    <motion.div layout className={`ccard static op-case ${winner ? "win" : ""} ${c ? "" : "none"}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <div className="ccard-top">
+        <div className="ccard-name">{tr(t1, t1fr)}</div>
+        {winner ? <span className="ccard-tag op-best">{tr("Best", "Meilleur")}</span> : null}
+      </div>
+      <p className="op-desc">{tr(d1, d1fr)}</p>
+      {c ? (
+        <>
+          <div className="ccard-head num">
+            {show(rank, c)}
+            <span className="ccard-head-l">{tr(...UNIT[rank])}</span>
+          </div>
+          <div className="op-tech">{techLine(c)}</div>
+          <Specs c={c} rank={rank} />
+          <div className="op-foot">
+            <span className="op-count">{tr(`${fmt(r.feasible, 0)} of ${fmt(r.evaluated, 0)} designs pass`, `${fmt(r.feasible, 0)} designs sur ${fmt(r.evaluated, 0)} passent`)}</span>
+            <button className="op-open" onClick={() => onLoad({ ...c.scenario, name: `${tr(t1, t1fr)}, ${power(c.node_kw)} × ${fmt(c.nodes, 0)}` })}>{tr("Open", "Ouvrir")} →</button>
+          </div>
+        </>
+      ) : (
+        <div className="op-none">
+          <div className="op-none-h">{tr("Nothing passes", "Rien ne passe")}</div>
+          {r.closest?.wall ? (
+            <p>
+              {tr("Closest design is stopped by ", "Le design le plus proche bute sur ")}
+              <b>{limitLabel(r.closest.wall, r.closest.scenario)}</b> ({fmt(r.closest.wall.ratio, 1)}×).
+            </p>
+          ) : (
+            <p>{tr("No design can train this model this way.", "Aucun design ne peut entraîner ce modèle ainsi.")}</p>
+          )}
+          <span className="op-count">{tr(`${fmt(r.evaluated, 0)} designs tried`, `${fmt(r.evaluated, 0)} designs essayés`)}</span>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => void }) {
+  const [q, setQ] = useState<GridQuery>({ model: "frontier_closed_2026", fleetMw: 30, heritage: true, merchantOnly: true });
+  const [rank, setRank] = useState<Metric>("days");
+  const [res, setRes] = useState<CaseResult[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [byModel, setByModel] = useState<Record<string, { days: number | null; case: CaseId | null }>>({});
+
+  useEffect(() => {
+    setBusy(true);
+    const id = setTimeout(() => {
+      setRes(CASES.map((c) => runCase(c, q)));
+      setBusy(false);
+    }, 30);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  // The model axis: best training time per model, computed one model at a time in the background.
+  useEffect(() => {
+    setByModel({});
+    let k = 0;
+    let id = 0;
+    const step = () => {
+      const m = catalog.models[k++];
+      if (!m) return;
+      const rs = CASES.map((c) => runCase(c, { ...q, model: m.id }));
+      let best: { days: number | null; case: CaseId | null } = { days: null, case: null };
+      for (const r of rs) {
+        const d = r.best.days?.metrics.days ?? null;
+        if (d !== null && (best.days === null || d < best.days)) best = { days: d, case: r.case };
+      }
+      setByModel((b) => ({ ...b, [m.id]: best }));
+      id = window.setTimeout(step, 20);
+    };
+    id = window.setTimeout(step, 400);
+    return () => clearTimeout(id);
+  }, [q.fleetMw, q.heritage, q.merchantOnly, q.futureLaunch]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const winner = useMemo(() => {
+    let w: CaseId | null = null;
+    let v: number | null = null;
+    for (const r of res ?? []) {
+      const c = r.best[rank];
+      const x = c?.metrics[rank] ?? null;
+      if (x !== null && (v === null || better(rank, x, v))) { v = x; w = r.case; }
+    }
+    return w;
+  }, [res, rank]);
+  const projs = useMemo(() => {
+    const ps = projectCandidates(q) as (Candidate & { project: string })[];
+    return ps.sort((a, b) => {
+      const x = a.metrics[rank], y = b.metrics[rank];
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return better(rank, x, y) ? -1 : 1;
+    });
+  }, [q, rank]);
+  const total = res?.reduce((s, r) => s + r.evaluated, 0) ?? 0;
+
+  return (
+    <div className="page op-page">
+      <main className="page-in">
+        <div className="page-head">
+          <h1 className="page-title">{tr("Optimiser", "Optimiseur")}</h1>
+          <p className="page-sub">
+            {tr(
+              `Every combination of catalogue parts, for each way to fly a training cluster, all sized to the same compute power. ${fmt(total, 0)} designs checked against every limit. Training only.`,
+              `Toutes les combinaisons de pièces du catalogue, pour chaque façon de faire voler un cluster d'entraînement, toutes à la même puissance de calcul. ${fmt(total, 0)} designs vérifiés contre chaque limite. Entraînement uniquement.`,
+            )}
+          </p>
+        </div>
+
+        <div className="op-controls">
+          <label className="op-ctl">
+            <span>{tr("Model", "Modèle")}</span>
+            <div className="select">
+              <select value={q.model} onChange={(e) => setQ({ ...q, model: e.target.value })}>
+                {catalog.models.map((m) => <option key={m.id} value={m.id}>{itemName(m)}</option>)}
+              </select>
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+            </div>
+          </label>
+          <div className="op-ctl">
+            <span>{tr("Fleet compute", "Calcul de la flotte")}</span>
+            <Seg value={String(q.fleetMw)} options={FLEET_MW.map((m) => ({ id: String(m), label: `${m} MW` }))} onChange={(v) => setQ({ ...q, fleetMw: Number(v) })} />
+          </div>
+          <div className="op-ctl">
+            <span>{tr("Rank by", "Classer par")}</span>
+            <Seg value={rank} options={METRICS.map((m) => ({ id: m, label: tr(...METRIC_TEXT[m]) }))} onChange={setRank} />
+          </div>
+          <div className="op-toggles">
+            <button className={`chip ${q.heritage ? "on" : ""}`} onClick={() => setQ({ ...q, heritage: !q.heritage })} aria-pressed={q.heritage}>
+              {tr("Within flight heritage", "Dans l'expérience de vol")}
+            </button>
+            <button className={`chip ${q.merchantOnly ? "on" : ""}`} onClick={() => setQ({ ...q, merchantOnly: !q.merchantOnly })} aria-pressed={q.merchantOnly}>
+              {tr("Chips on sale only", "Puces en vente seulement")}
+            </button>
+            <button className={`chip ${q.futureLaunch ? "on" : ""}`} onClick={() => setQ({ ...q, futureLaunch: !q.futureLaunch })} aria-pressed={!!q.futureLaunch}>
+              {tr("2030s launch prices", "Prix de lancement 2030")}
+            </button>
+          </div>
+        </div>
+
+        <section className={`comp-sec op-cases ${busy ? "busy" : ""}`}>
+          <h2 className="comp-sec-title">{tr("Best design per case", "Meilleur design par cas")}</h2>
+          <div className="ccards">
+            {(res ?? []).map((r) => (
+              <CaseCard key={r.case} r={r} rank={rank} onLoad={onLoad} winner={r.case === winner} />
+            ))}
+          </div>
+        </section>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">
+            {tr("Known projects at the same scale", "Projets connus à la même échelle")}
+          </h2>
+          <p className="st-note op-note">
+            {tr(`Each rebuilt project flown as a fleet of ${q.fleetMw} MW, with DiLoCo between nodes (synchronous for formations).`, `Chaque projet reconstruit, en flotte de ${q.fleetMw} MW, avec DiLoCo entre les nœuds (synchrone pour les formations).`)}
+          </p>
+          <div className="op-table-wrap">
+            <table className="op-table">
+              <thead>
+                <tr>
+                  <th>{tr("Project", "Projet")}</th>
+                  <th>{tr("Fleet", "Flotte")}</th>
+                  {METRICS.map((m) => <th key={m} className={m === rank ? "on" : ""}>{tr(...UNIT[m])}</th>)}
+                  <th>{tr("Blocked by", "Bloqué par")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {projs.map((c) => {
+                  const p = projects.find((x) => x.id === c.project)!;
+                  return (
+                    <tr key={c.project} onClick={() => onLoad({ ...c.scenario, name: `${p.name} × ${fmt(c.nodes, 0)}` })}>
+                      <td><b>{p.name}</b><span>{p.company}</span></td>
+                      <td className="num">{power(c.node_kw)} × {fmt(c.nodes, 0)}</td>
+                      {METRICS.map((m) => <td key={m} className={`num ${m === rank ? "on" : ""}`}>{c.feasible || m === "w_per_kusd" || m === "kg_per_kw" ? show(m, c) : "—"}</td>)}
+                      <td className={c.feasible ? "ok" : "bad"}>{c.feasible ? tr("Passes", "Passe") : c.wall ? limitLabel(c.wall, c.scenario) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("Fastest run per model", "Run le plus rapide par modèle")}</h2>
+          <p className="st-note op-note">
+            {tr(`Best training time over all cases at ${q.fleetMw} MW, for each of the latest models.`, `Meilleure durée d'entraînement tous cas confondus à ${q.fleetMw} MW, pour chacun des derniers modèles.`)}
+          </p>
+          <div className="op-models">
+            {catalog.models.map((m) => {
+              const b = byModel[m.id];
+              return (
+                <button key={m.id} className={`op-model ${m.id === q.model ? "on" : ""}`} onClick={() => setQ({ ...q, model: m.id })}>
+                  <span className="op-model-n">{itemName(m)}</span>
+                  <span className="op-model-a">
+                    {fmt(m.params_t, m.params_t < 10 ? 1 : 0)}T · {fmt(m.active_fraction * 100, m.active_fraction < 0.1 ? 1 : 0)} % {tr("active", "actifs")} · {fmt(m.tokens_t, 0)}T tokens
+                  </span>
+                  <span className="op-model-d num">{b ? days(b.days) : "…"}</span>
+                  <span className="op-model-c">{b?.case ? tr(CASE_TEXT[b.case][0], CASE_TEXT[b.case][1]) : b ? tr("Nothing passes", "Rien ne passe") : ""}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="comp-sec op-pareto">
+          <ParetoView onLoad={onLoad} />
+        </section>
+      </main>
+    </div>
+  );
+}
