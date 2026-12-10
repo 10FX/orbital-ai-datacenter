@@ -1,9 +1,15 @@
 import catalogJson from "../../../data/catalog.json";
 import presetsJson from "../../../data/presets.json";
-import type { Catalog, Scenario } from "./types";
+import projectsJson from "../../../data/projects.json";
+import type { Catalog, Project, Scenario } from "./types";
 
 export const catalog = catalogJson as unknown as Catalog;
 export const presets = (presetsJson as unknown as { presets: Scenario[] }).presets;
+const projectsData = projectsJson as unknown as { as_of: string; sources: Record<string, { title: string; url: string | null }>; projects: Project[] };
+/** Known orbital AI-compute projects, with this project's reconstruction of their design. */
+export const projects = projectsData.projects;
+export const projectSources = projectsData.sources;
+export const projectsAsOf = projectsData.as_of;
 
 export function find<T extends { id: string }>(items: T[], id: string): T {
   const item = items.find((x) => x.id === id);

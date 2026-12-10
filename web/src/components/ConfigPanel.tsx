@@ -106,7 +106,7 @@ export default function ConfigPanel({ scenario: sc, onChange }: Props) {
   const isl = catalog.isl_terminals.find((g) => g.id === s.isl)!;
   const station = sc.node.type === "station";
   const nodes = sc.fleet.planes * sc.fleet.per_plane;
-  const workload = catalog.workloads.find((w) => w.id === sc.workload)!;
+  const workload = catalog.models.find((w) => w.id === sc.workload)!;
 
   return (
     <div className="config">
@@ -221,7 +221,7 @@ export default function ConfigPanel({ scenario: sc, onChange }: Props) {
         </Group>
 
         <Group title={t.config.work} summary={short(itemName(workload)).split(",")[0]} open={open === "work"} onToggle={() => toggle("work")}>
-          <Select label={t.config.workload} value={sc.workload} options={items(catalog.workloads)} onChange={(v) => set({ workload: v })} />
+          <Select label={t.config.workload} value={sc.workload} options={items(catalog.models)} onChange={(v) => set({ workload: v })} />
           <Select
             label={t.config.sync}
             value={sc.strategy}

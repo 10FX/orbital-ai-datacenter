@@ -12,12 +12,28 @@ Circular orbit at altitude *h*, radius *r = R⊕ + h*.
 
 ## 2. Power
 
-- Compute *P_c = N_gpu × P_gpu* (rack-level, 1.8 kW per Rubin GPU).
-- Load *P_load = P_c + P_isl + 3 % housekeeping*.
+- Compute *P_c = N_gpu × (P_gpu + P_host)*: the chip (2.3 kW for Rubin) plus its share of the host part (Vera CPUs, NVLink switches, NICs: 0.5 kW per GPU), i.e. ~200 kW per NVL72 rack as NVIDIA quotes (190–230 kW).
+- Housekeeping is the sum of the parts: avionics, ground link, attitude-control units, and the thermal-loop pumps (12 W per kW of heat).
+- Load *P_load = P_c + P_isl + P_housekeeping*.
 - Battery keeps a fraction of the load through the worst eclipse plus a 30 min safe-mode reserve, sized at 30 % depth of discharge (≈30,000 LEO cycles).
 - Array, end of life: *P_EOL = (P_load + E_eclipse / (t_sun × η_batt)) / η_PMAD*.
 - Array, start of life: *P_BOL = P_EOL / (1 − d)^years*. With silicon cells this gives ≈1.3 kW of array per kW of compute.
 - Area *A = P_BOL / (1361 W/m² × η_cell × packing)*, mass from the wing-level W/kg, stowed volume from kW/m³.
+
+### Bill of materials (v2)
+
+A design is a list of parts from [`data/catalog.json`](../data/catalog.json): accelerator and count, host, solar cells and wings, radiator type and temperature, battery, PMAD, laser terminals, ground link, attitude-control units, avionics, thrusters, launcher. Four quantities can be **sized automatically** (left empty) or **set by hand**:
+
+| Part | Automatic | Set by hand: what the engine checks |
+| --- | --- | --- |
+| Solar array (kW at start of life) | load + recharge at end of life | `power_supply`: the GPUs are throttled by *P_EOL,installed / P_EOL,needed* |
+| Radiator area (m²) | *Q / q(T)* at the chosen temperature | the radiator runs hotter, *T = ((Q / (A × faces) + q_abs) / εσ)^¼*, and `junction_temp` catches it |
+| Battery (kWh) | eclipse + reserve at the depth of discharge | `battery_energy` |
+| Attitude-control units | lightest set storing the momentum below | `adcs_momentum` (one unit kept spare) |
+
+Attitude control: drag and light pressure (4.56 µN/m²) act 5 % of the span off the centre of mass, and the gravity gradient twists the wings at a 1° pointing error (*τ = 3μ/r³ × I × sin 2θ / 2*, with *I = m_wings × span² / 12*). The momentum *H = τ × T_orbit / 4 × 2* is stored until desaturation. Without a chosen part, the engine takes the lightest of small wheels, large wheels or ISS-class CMGs, at least 4 units. A 100 kW satellite needs a few hundred N·m·s (four large wheels); a 2 MW satellite ~8,000 N·m·s.
+
+PMAD is its own part (~2 kg and ~2,000 USD per kW, 92 % efficient). Priced parts (avionics, ground link, attitude control, PMAD, thermal loop) are costed at their own price; the rest of the bus at 1,000 USD/kg.
 
 ## 3. Heat
 
@@ -54,11 +70,13 @@ A station is *N* autonomous cells (each one the satellite above, with its own po
 
 ## 8. Fleet and workload
 
-- Minimum GPUs to hold one replica: *params × bytes/param / HBM*. Training a 10T-parameter model with 16 bytes/param (weights, gradients, Adam) on 288 GB GPUs needs ~556 GPUs, far more than one satellite.
-- Links needed per node: synchronous training across nodes ≈ 533 Gbit/s per GPU (~40 Tbit/s per 75-GPU satellite); DiLoCo with a full replica per node ≈ 0.3 Tbit/s per node; inference ≈ 0.5 Gbit/s per GPU.
+- The site models **training only**. Models to train are the latest generation (catalogue `models`, Dec. 2026): DeepSeek-V4-Pro (1.6T / 49B active, 33T tokens), Kimi K3 (2.8T), Qwen3.8-2.4T, GLM-5.3, Mistral Large 4, a closed-frontier class sized on Epoch AI's GPT-6 estimate (~9.3e26 FLOP) and a 10× projection (~1e28 FLOP). Undisclosed figures are flagged `approx`.
+- Minimum GPUs to hold one replica: *params × bytes/param / HBM*, with 12 bytes/param for FP8 + Muon-class training and 16 for BF16 + Adam. The GPT-6 class (8T) needs ~330 Rubin GPUs, more than one satellite.
+- Throughput per GPU follows the model's precision mix: *1 / ((1 − f) / FLOPS_FP8 + f / FLOPS_FP4,dense)*, with *f* the share of FLOPs in FP4 (routed experts in DeepSeek-V4 and Kimi K3).
+- Links needed per node: synchronous training across nodes ≈ 533 Gbit/s per GPU (~40 Tbit/s per 75-GPU satellite); DiLoCo with a full replica per node ≈ 0.3 Tbit/s per node.
 - Effective MFU = *MFU × strategy factor × min(1, provided / needed)*. For DiLoCo the strategy factor is *0.95 / (1 + 0.011 × log2(M)²)* with *M* replicas (one per node): ~0.87 at 8 replicas, ~0.68 at 64. Calibrated on Charles et al. 2025 (*Scaling laws for DiLoCo*), where the loss gap to data-parallel grows with *M* (+0.3 % at *M* = 4 for 10B parameters, +1.1 % at *M* = 8 for 2.4B) and shrinks with model size.
 - Nodes flying in a formation cluster must stay at least 3 spans apart (limit `cluster_spacing`).
-- Training time = *6 × active params × tokens / (GPUs × FLOPS × MFU_eff × availability)*. Hybrid 6 × 6 MW + DiLoCo trains the 10T MoE in ~2 months, consistent with the research figure (~12,000 Rubin, ~100 days).
+- Training time = *6 × active params × tokens / (GPUs × FLOPS × MFU_eff × availability)*. Hybrid 6 × 6 MW + DiLoCo trains the GPT-6 class in ~7 months (~2 × 10⁶ useful GPU-days).
 
 ## 9. Growth walls
 

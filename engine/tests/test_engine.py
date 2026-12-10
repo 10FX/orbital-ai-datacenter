@@ -54,20 +54,21 @@ def test_station_walls_follow_the_research():
     assert 60_000 <= walls["station_span"]["max_power_kw"] <= 160_000  # ~100 MW (~800 m)
 
 
-def test_10t_training_needs_about_560_gpus_per_replica():
+def test_gpt6_class_training_needs_about_330_rubin_per_replica():
+    # 8T parameters x 12 bytes (FP8 weights, Muon-class optimiser) / 288 GB of HBM4
     r = evaluate_scenario(PRESETS["hybrid_diloco"], CAT)
-    assert r["workload"]["min_gpus_per_replica"] == pytest.approx(556, abs=10)
+    assert r["workload"]["min_gpus_per_replica"] == pytest.approx(334, abs=5)
     assert r["workload"]["fits_in_node"]
 
 
-def test_hybrid_diloco_trains_10t_in_about_two_months():
+def test_hybrid_diloco_gpu_days_match_the_flop_count():
     r = evaluate_scenario(PRESETS["hybrid_diloco"], CAT)
-    # ~20k Rubin GPUs; research: ~12k GPUs in ~100 days -> same GPU-days
-    # radiation restarts cost ~1/3 of the time in 3,300-GPU synchronous groups (see test_radiation.py)
+    # GPT-6 class: ~9.3e26 FLOP. Rubin at the model's FP8/FP4 mix ~21 PFLOPS, 30 % MFU, 95 % availability,
+    # DiLoCo ~0.9 -> ~2e6 GPU-days of useful time. Radiation restarts cost ~1/3 in 2,100-GPU groups.
     goodput = r["radiation"]["goodput"]
     assert 0.5 < goodput < 0.9
     gpu_days = r["fleet"]["gpus"] * r["workload"]["train_days"] * goodput
-    assert 1.0e6 <= gpu_days <= 1.5e6
+    assert 1.6e6 <= gpu_days <= 2.6e6
 
 
 def test_constellation_sync_is_bandwidth_bound():

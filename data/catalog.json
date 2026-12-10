@@ -1,452 +1,3311 @@
 {
   "$comment": "Single source of truth for every component figure used by the Python engine and the web app. Each item lists its sources and which fields are approximate ('approx'). Edit here, both engines follow.",
-  "version": "2026-12-10",
+  "version": "2.0",
   "sources": {
-    "turyshev": { "title": "S. Turyshev, mass and power scaling of orbital AI compute (arXiv 2604.27197)", "url": "https://arxiv.org/pdf/2604.27197" },
-    "suncatcher": { "title": "Google Project Suncatcher, space-based ML compute (arXiv 2511.19468)", "url": "https://arxiv.org/abs/2511.19468" },
-    "nvidia_space": { "title": "NVIDIA launches Vera Rubin NVL72 space computing platform", "url": "https://nvidianews.nvidia.com/news/nvidia-launches-vera-rubin-nvl72-space-computing-platform" },
-    "supermicro_nvl72": { "title": "Supermicro SuperCluster GB200 NVL72 datasheet", "url": "https://www.supermicro.com/datasheet/datasheet_SuperCluster_GB200_NVL72.pdf" },
-    "nasa_saw": { "title": "NASA, advanced solar array wing technology", "url": "https://ntrs.nasa.gov/api/citations/20160000702/downloads/20160000702.pdf" },
-    "rosa": { "title": "Roll Out Solar Array (ROSA)", "url": "https://en.wikipedia.org/wiki/Roll_Out_Solar_Array" },
-    "spacex_ai1": { "title": "Inside SpaceX's AI1 satellite (110 m2 radiators)", "url": "https://analyticsindiamag.com/deep-tech/inside-spacexs-ai1-satellite-that-musk-calls-a-rack-of-compute-in-space" },
-    "enersys_absl": { "title": "EnerSys ABSL 72 Ah space cell datasheet", "url": "https://www.enersys.com/4987cc/globalassets/documents/product-documentation/absl/amer/amer-en-ds-qua-72ah_0426_web.pdf" },
-    "tesat_scot80": { "title": "Tesat SCOT80 laser terminal", "url": "https://satnow.com/products/laser-communication-terminals/tesat-spacecom-gmbh-co-kg/155-1423-scot80" },
-    "busek_bht6000": { "title": "Busek BHT-6000 Hall thruster", "url": "https://www.busek.com/bht6000" },
-    "bcg_2026": { "title": "BCG, space data centers economics (Aug. 2026)", "url": null },
-    "esa_env_2026": { "title": "ESA Space Environment Report (May 2026)", "url": "https://www.esa.int/Space_Safety/Space_Debris/ESA_Space_Environment_Report_2026" },
-    "spacex_f9": { "title": "SpaceX Falcon 9 user guide / capabilities", "url": "https://www.spacex.com/vehicles/falcon-9/" },
-    "spacex_starship": { "title": "SpaceX Starship (V3) capabilities", "url": "https://www.spacex.com/vehicles/starship/" },
-    "diloco": { "title": "DiLoCo: distributed low-communication training (arXiv 2311.08105)", "url": "https://arxiv.org/abs/2311.08105" },
-    "diloco_scaling": { "title": "Charles et al., Scaling laws for DiLoCo (arXiv 2503.09799)", "url": "https://arxiv.org/abs/2503.09799" },
-    "irbem_ap8_ae8": { "title": "AP8 / AE8 trapped proton and electron models (NASA), run through the IRBEM library (SpacePy)", "url": "https://github.com/PRBEM/IRBEM" },
-    "nist_star": { "title": "NIST PSTAR / ESTAR stopping powers and ranges", "url": "https://physics.nist.gov/PhysRefData/Star/Text/intro.html" },
-    "ecss_radiation": { "title": "ECSS-E-ST-10-12C, methods for the calculation of radiation received and its effects (radiation design margin x2)", "url": null },
-    "llama3": { "title": "Meta, The Llama 3 herd of models, section 3.3.4 (466 interruptions in 54 days on 16,384 H100, >90 % effective training time)", "url": "https://arxiv.org/abs/2407.21783" },
-    "young_1974": { "title": "J. W. Young, A first order approximation to the optimum checkpoint interval (CACM, 1974)", "url": "https://doi.org/10.1145/361147.361115" },
-    "estimate": { "title": "Engineering estimate made for this project (see docs/MODEL.md)", "url": null }
+    "turyshev": {
+      "title": "S. Turyshev, mass and power scaling of orbital AI compute (arXiv 2604.27197)",
+      "url": "https://arxiv.org/pdf/2604.27197"
+    },
+    "suncatcher": {
+      "title": "Google Project Suncatcher, space-based ML compute (arXiv 2511.19468)",
+      "url": "https://arxiv.org/abs/2511.19468"
+    },
+    "nvidia_space": {
+      "title": "NVIDIA launches Vera Rubin NVL72 space computing platform",
+      "url": "https://nvidianews.nvidia.com/news/nvidia-launches-vera-rubin-nvl72-space-computing-platform"
+    },
+    "supermicro_nvl72": {
+      "title": "Supermicro SuperCluster GB200 NVL72 datasheet",
+      "url": "https://www.supermicro.com/datasheet/datasheet_SuperCluster_GB200_NVL72.pdf"
+    },
+    "nasa_saw": {
+      "title": "NASA, advanced solar array wing technology",
+      "url": "https://ntrs.nasa.gov/api/citations/20160000702/downloads/20160000702.pdf"
+    },
+    "rosa": {
+      "title": "Roll Out Solar Array (ROSA)",
+      "url": "https://en.wikipedia.org/wiki/Roll_Out_Solar_Array"
+    },
+    "spacex_ai1": {
+      "title": "Inside SpaceX's AI1 satellite (110 m2 radiators)",
+      "url": "https://analyticsindiamag.com/deep-tech/inside-spacexs-ai1-satellite-that-musk-calls-a-rack-of-compute-in-space"
+    },
+    "enersys_absl": {
+      "title": "EnerSys ABSL 72 Ah space cell datasheet",
+      "url": "https://www.enersys.com/4987cc/globalassets/documents/product-documentation/absl/amer/amer-en-ds-qua-72ah_0426_web.pdf"
+    },
+    "tesat_scot80": {
+      "title": "Tesat SCOT80 laser terminal",
+      "url": "https://satnow.com/products/laser-communication-terminals/tesat-spacecom-gmbh-co-kg/155-1423-scot80"
+    },
+    "busek_bht6000": {
+      "title": "Busek BHT-6000 Hall thruster",
+      "url": "https://www.busek.com/bht6000"
+    },
+    "bcg_2026": {
+      "title": "BCG, space data centers economics (Aug. 2026)",
+      "url": null
+    },
+    "esa_env_2026": {
+      "title": "ESA Space Environment Report (May 2026)",
+      "url": "https://www.esa.int/Space_Safety/Space_Debris/ESA_Space_Environment_Report_2026"
+    },
+    "spacex_f9": {
+      "title": "SpaceX Falcon 9 user guide / capabilities",
+      "url": "https://www.spacex.com/vehicles/falcon-9/"
+    },
+    "spacex_starship": {
+      "title": "SpaceX Starship (V3) capabilities",
+      "url": "https://www.spacex.com/vehicles/starship/"
+    },
+    "diloco": {
+      "title": "DiLoCo: distributed low-communication training (arXiv 2311.08105)",
+      "url": "https://arxiv.org/abs/2311.08105"
+    },
+    "diloco_scaling": {
+      "title": "Charles et al., Scaling laws for DiLoCo (arXiv 2503.09799)",
+      "url": "https://arxiv.org/abs/2503.09799"
+    },
+    "irbem_ap8_ae8": {
+      "title": "AP8 / AE8 trapped proton and electron models (NASA), run through the IRBEM library (SpacePy)",
+      "url": "https://github.com/PRBEM/IRBEM"
+    },
+    "nist_star": {
+      "title": "NIST PSTAR / ESTAR stopping powers and ranges",
+      "url": "https://physics.nist.gov/PhysRefData/Star/Text/intro.html"
+    },
+    "ecss_radiation": {
+      "title": "ECSS-E-ST-10-12C, methods for the calculation of radiation received and its effects (radiation design margin x2)",
+      "url": null
+    },
+    "llama3": {
+      "title": "Meta, The Llama 3 herd of models, section 3.3.4 (466 interruptions in 54 days on 16,384 H100, >90 % effective training time)",
+      "url": "https://arxiv.org/abs/2407.21783"
+    },
+    "young_1974": {
+      "title": "J. W. Young, A first order approximation to the optimum checkpoint interval (CACM, 1974)",
+      "url": "https://doi.org/10.1145/361147.361115"
+    },
+    "estimate": {
+      "title": "Order-of-magnitude estimate made for this project (see notes)",
+      "url": null
+    },
+    "nvidia_rubin": {
+      "title": "NVIDIA Vera Rubin NVL72 (288 GB HBM4, 50 PF NVFP4 inference, 35 PF dense NVFP4 training; rack 190-230 kW)",
+      "url": "https://newspaceeconomy.ca/2026/11/12/ai-processors-market-landscape-2026/"
+    },
+    "amd_mi455x": {
+      "title": "AMD Instinct MI455X / Helios rack (432 GB HBM4, 20 PF FP8, 40 PF FP4)",
+      "url": "https://www.amd.com/en/products/accelerators/instinct/mi400.html"
+    },
+    "ai_chips_2026": {
+      "title": "AI processors market landscape 2026 (TPU v7 Ironwood, Trainium3, B300, MI455X specs)",
+      "url": "https://newspaceeconomy.ca/2026/11/12/ai-processors-market-landscape-2026/"
+    },
+    "nvidia_space_1": {
+      "title": "NVIDIA launches space computing: Space-1 Vera Rubin module, IGX Thor (Mar. 2026)",
+      "url": "https://nvidianews.nvidia.com/news/space-computing"
+    },
+    "honeywell_cmg": {
+      "title": "Honeywell / Airbus control moment gyroscopes (ISS CMG: 4,760 N·m·s, ~270 kg)",
+      "url": "https://en.wikipedia.org/wiki/Control_moment_gyroscope"
+    },
+    "honeywell_hr16": {
+      "title": "Honeywell HR16 reaction wheel (up to 150 N·m·s, ~12 kg)",
+      "url": "https://aerospace.honeywell.com/us/en/products-and-services/product/hardware-and-systems/space-systems/reaction-wheels"
+    },
+    "deepseek_v4": {
+      "title": "DeepSeek-V4 technical report (1.6T / 49B active, 33T tokens, FP4 routed experts)",
+      "url": "https://1011-a.github.io/reports/deepseek-v4/technical/"
+    },
+    "kimi_k3": {
+      "title": "Kimi K3 (Moonshot AI): 2.8T MoE, 896 experts, MXFP4 experts, hybrid linear attention",
+      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5"
+    },
+    "qwen38": {
+      "title": "Qwen3.8-2.4T-A95B open weights (Aug. 2026)",
+      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5"
+    },
+    "glm53": {
+      "title": "Z.ai GLM-5.3 (744B / 40B active, 30T-token base)",
+      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5"
+    },
+    "model_tracker": {
+      "title": "AI model release tracker 2026 (Mistral-Large-4-1T-A52B, GPT-6, Gemini 4, Claude 5.5)",
+      "url": "https://axis-intelligence.com/ai-model-release-tracker/"
+    },
+    "epoch_gpt6": {
+      "title": "Epoch AI estimate for GPT-6 Astra: ~9.4e26 FLOP (range 5e26-2e27), >=100k GB200",
+      "url": "https://ai2027-tracker.com/predictions/training-compute/"
+    },
+    "bct_rw": {
+      "title": "Blue Canyon Technologies reaction wheels (RWP500: 0.5 N·m·s, 0.75 kg)",
+      "url": "https://www.bluecanyontech.com/components"
+    }
   },
-
   "physics": {
     "solar_constant_w_m2": 1361,
-    "stefan_boltzmann": 5.670374419e-8,
+    "stefan_boltzmann": 5.670374419e-08,
     "earth_radius_km": 6371.0,
     "mu_km3_s2": 398600.4418,
-    "j2": 1.08262668e-3,
+    "j2": 0.00108262668,
     "g0": 9.80665,
     "seconds_per_year": 31557600,
     "atmosphere": {
-      "rho_ref_kg_m3": 1.0e-12, "h_ref_km": 550, "scale_height_km": 65,
-      "approx": ["rho_ref_kg_m3", "scale_height_km"], "sources": ["estimate"],
+      "rho_ref_kg_m3": 1e-12,
+      "h_ref_km": 550,
+      "scale_height_km": 65,
+      "approx": [
+        "rho_ref_kg_m3",
+        "scale_height_km"
+      ],
+      "sources": [
+        "estimate"
+      ],
       "notes": "Single exponential fitted to ~1e-12 kg/m3 at 550 km near solar maximum."
     },
-    "drag": { "cd": 2.2, "frontal_area_fraction": 0.15, "approx": ["frontal_area_fraction"], "sources": ["estimate"],
-      "notes": "Panels flown edge-on to velocity: frontal area is 5 to 10x smaller than deployed area." },
+    "drag": {
+      "cd": 2.2,
+      "frontal_area_fraction": 0.15,
+      "approx": [
+        "frontal_area_fraction"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "Panels flown edge-on to velocity: frontal area is 5 to 10x smaller than deployed area."
+    },
     "debris_flux_1_10cm_per_km2_yr": {
-      "points": [[400, 10], [500, 20], [600, 40], [800, 100], [1000, 60], [1200, 40]],
-      "approx": ["points"], "sources": ["esa_env_2026", "estimate"],
+      "points": [
+        [
+          400,
+          10
+        ],
+        [
+          500,
+          20
+        ],
+        [
+          600,
+          40
+        ],
+        [
+          800,
+          100
+        ],
+        [
+          1000,
+          60
+        ],
+        [
+          1200,
+          40
+        ]
+      ],
+      "approx": [
+        "points"
+      ],
+      "sources": [
+        "esa_env_2026",
+        "estimate"
+      ],
       "notes": "Order of magnitude of untrackable 1-10 cm impacts. To recalibrate with ESA MASTER."
     }
   },
-
   "gpus": [
     {
-      "id": "rubin", "name": "NVIDIA Rubin (Vera Rubin NVL72, space variant)",
-      "power_kw": 1.8, "mass_kg": 19, "stowed_l": 7.2,
-      "pflops_fp8": 17.5, "pflops_fp4": 50, "hbm_gb": 288,
-      "price_usd": 60000, "t_junction_max_k": 378, "gpus_per_rack": 72,
+      "t_junction_max_k": 378,
       "tid_tolerance_krad": 2,
-      "see": { "sdc_rad_per_event": 17, "hbm_uecc_rad_per_event": 44, "chip_crash_rad_per_event": 5000, "host_sefi_rad_per_event": 212, "hosts_per_gpu": 0.5 },
-      "approx": ["mass_kg", "stowed_l", "pflops_fp8", "price_usd", "t_junction_max_k", "tid_tolerance_krad", "see"],
-      "sources": ["nvidia_space", "supermicro_nvl72", "suncatcher"],
-      "notes": "Rack-level figures per GPU: NVL72 rack 125-135 kW, ~1.36 t, liquid cooled. Space variant announced at ~1/3 of the terrestrial volume (~4 L/kW). Radiation: no public data for NVIDIA parts; taken from Google's proton tests of a TPU v6e (same class: 4-5 nm logic + HBM): HBM irregularities from 2 krad(Si), no hard failure up to 15 krad; per rad of proton dose, 1 silent data corruption every 17 rad, 1 uncorrectable HBM error every 44 rad, 1 chip crash every ~5 krad; host CPU + RAM crash every ~212 rad (1/450 + 1/400). NVL72 has one Vera CPU per two GPUs."
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.5
+      },
+      "id": "rubin",
+      "name": "NVIDIA Rubin (Vera Rubin NVL72, space variant)",
+      "maker": "NVIDIA",
+      "year": 2026,
+      "availability": "merchant",
+      "host": "vera_nvl72",
+      "power_kw": 2.3,
+      "mass_kg": 12,
+      "stowed_l": 4.5,
+      "pflops_fp8": 17.5,
+      "pflops_fp4": 50,
+      "pflops_fp4_train": 35,
+      "hbm_gb": 288,
+      "price_usd": 60000,
+      "gpus_per_rack": 72,
+      "approx": [
+        "power_kw",
+        "mass_kg",
+        "stowed_l",
+        "pflops_fp8",
+        "price_usd",
+        "t_junction_max_k",
+        "tid_tolerance_krad",
+        "see"
+      ],
+      "sources": [
+        "nvidia_rubin",
+        "nvidia_space",
+        "nvidia_space_1",
+        "supermicro_nvl72",
+        "suncatcher"
+      ],
+      "notes": "Chip and its compute-tray share. The Vera CPUs, NVLink switches and NICs are a separate part (vera_nvl72). Rack total ~2.8 kW per GPU, i.e. ~200 kW per NVL72 (NVIDIA quotes 190-230 kW). Space variant announced at ~1/3 of the terrestrial volume. Radiation: no public data for NVIDIA parts; taken from Google's proton tests of a TPU v6e (same class: 4-5 nm logic + HBM)."
     },
     {
-      "id": "b300", "name": "NVIDIA Blackwell Ultra B300 (GB300 NVL72)",
-      "power_kw": 1.6, "mass_kg": 19, "stowed_l": 17.6,
-      "pflops_fp8": 5, "pflops_fp4": 15, "hbm_gb": 288,
-      "price_usd": 45000, "t_junction_max_k": 378, "gpus_per_rack": 72,
+      "t_junction_max_k": 378,
       "tid_tolerance_krad": 2,
-      "see": { "sdc_rad_per_event": 17, "hbm_uecc_rad_per_event": 44, "chip_crash_rad_per_event": 5000, "host_sefi_rad_per_event": 212, "hosts_per_gpu": 0.5 },
-      "approx": ["power_kw", "mass_kg", "pflops_fp8", "price_usd", "t_junction_max_k", "tid_tolerance_krad", "see"],
-      "sources": ["supermicro_nvl72", "suncatcher"],
-      "notes": "Terrestrial rack packaging (11 L/kW), no space variant announced. Radiation figures: see the Rubin entry."
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.5
+      },
+      "id": "b300",
+      "name": "NVIDIA Blackwell Ultra B300 (GB300 NVL72)",
+      "maker": "NVIDIA",
+      "year": 2025,
+      "availability": "merchant",
+      "host": "grace_nvl72",
+      "power_kw": 1.4,
+      "mass_kg": 12,
+      "stowed_l": 11,
+      "pflops_fp8": 5,
+      "pflops_fp4": 15,
+      "pflops_fp4_train": 15,
+      "hbm_gb": 288,
+      "price_usd": 45000,
+      "gpus_per_rack": 72,
+      "approx": [
+        "mass_kg",
+        "stowed_l",
+        "pflops_fp8",
+        "price_usd",
+        "t_junction_max_k",
+        "tid_tolerance_krad",
+        "see"
+      ],
+      "sources": [
+        "ai_chips_2026",
+        "supermicro_nvl72",
+        "suncatcher"
+      ],
+      "notes": "1.4 kW TDP. Terrestrial rack packaging, no space variant announced. Rack ~1.9 kW per GPU with the Grace hosts and NVLink switches."
+    },
+    {
+      "t_junction_max_k": 378,
+      "tid_tolerance_krad": 2,
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.5
+      },
+      "id": "mi455x",
+      "name": "AMD Instinct MI455X (Helios rack)",
+      "maker": "AMD",
+      "year": 2026,
+      "availability": "merchant",
+      "host": "venice_helios",
+      "power_kw": 2.3,
+      "mass_kg": 13,
+      "stowed_l": 5,
+      "pflops_fp8": 20,
+      "pflops_fp4": 40,
+      "pflops_fp4_train": 20,
+      "hbm_gb": 432,
+      "price_usd": 50000,
+      "gpus_per_rack": 72,
+      "approx": [
+        "power_kw",
+        "mass_kg",
+        "stowed_l",
+        "pflops_fp4_train",
+        "price_usd",
+        "t_junction_max_k",
+        "tid_tolerance_krad",
+        "see"
+      ],
+      "sources": [
+        "amd_mi455x",
+        "ai_chips_2026",
+        "suncatcher"
+      ],
+      "notes": "432 GB of HBM4 holds a 1.5x bigger model replica per GPU than Rubin. Power and price not published: assumed Rubin-class. No space variant announced."
+    },
+    {
+      "t_junction_max_k": 378,
+      "tid_tolerance_krad": 2,
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.5
+      },
+      "id": "tpu_v7",
+      "name": "Google TPU v7 Ironwood",
+      "maker": "Google",
+      "year": 2025,
+      "availability": "captive",
+      "host": "tpu_host",
+      "power_kw": 1.0,
+      "mass_kg": 6,
+      "stowed_l": 2.5,
+      "pflops_fp8": 4.6,
+      "pflops_fp4": 4.6,
+      "pflops_fp4_train": 4.6,
+      "hbm_gb": 192,
+      "price_usd": 20000,
+      "gpus_per_rack": 64,
+      "approx": [
+        "power_kw",
+        "mass_kg",
+        "stowed_l",
+        "price_usd",
+        "t_junction_max_k",
+        "see"
+      ],
+      "sources": [
+        "ai_chips_2026",
+        "suncatcher"
+      ],
+      "notes": "Not sold: only Google can fly it (Suncatcher). Price is an internal cost estimate. Radiation figures are Google's own TPU proton tests, so they are the best-known of the catalogue."
+    },
+    {
+      "t_junction_max_k": 378,
+      "tid_tolerance_krad": 2,
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.5
+      },
+      "id": "trainium3",
+      "name": "AWS Trainium3",
+      "maker": "AWS",
+      "year": 2026,
+      "availability": "captive",
+      "host": "trn_host",
+      "power_kw": 1.0,
+      "mass_kg": 6,
+      "stowed_l": 2.5,
+      "pflops_fp8": 2.52,
+      "pflops_fp4": 2.52,
+      "pflops_fp4_train": 2.52,
+      "hbm_gb": 144,
+      "price_usd": 15000,
+      "gpus_per_rack": 64,
+      "approx": [
+        "power_kw",
+        "mass_kg",
+        "stowed_l",
+        "price_usd",
+        "t_junction_max_k",
+        "tid_tolerance_krad",
+        "see"
+      ],
+      "sources": [
+        "ai_chips_2026",
+        "suncatcher"
+      ],
+      "notes": "Only AWS can deploy it. Power and price not published."
+    },
+    {
+      "t_junction_max_k": 378,
+      "tid_tolerance_krad": 2,
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.5
+      },
+      "id": "h100",
+      "name": "NVIDIA H100 (flown on Starcloud-1)",
+      "maker": "NVIDIA",
+      "year": 2023,
+      "availability": "merchant",
+      "host": "x86_hgx",
+      "power_kw": 0.7,
+      "mass_kg": 8,
+      "stowed_l": 4,
+      "pflops_fp8": 1.98,
+      "pflops_fp4": 1.98,
+      "pflops_fp4_train": 1.98,
+      "hbm_gb": 80,
+      "price_usd": 25000,
+      "gpus_per_rack": 8,
+      "approx": [
+        "mass_kg",
+        "stowed_l",
+        "price_usd",
+        "t_junction_max_k",
+        "tid_tolerance_krad",
+        "see"
+      ],
+      "sources": [
+        "ai_chips_2026",
+        "suncatcher"
+      ],
+      "notes": "Previous generation, kept because it is the only datacenter GPU that has flown (Starcloud-1, Nov. 2025). No FP4."
+    },
+    {
+      "id": "tpu_v6e",
+      "name": "Google TPU v6e Trillium (flown on Suncatcher M1)",
+      "maker": "Google",
+      "year": 2024,
+      "availability": "captive",
+      "host": "tpu_host",
+      "power_kw": 0.3,
+      "mass_kg": 3,
+      "stowed_l": 1.2,
+      "pflops_fp8": 1.84,
+      "pflops_fp4": 1.84,
+      "pflops_fp4_train": 1.84,
+      "hbm_gb": 32,
+      "price_usd": 8000,
+      "gpus_per_rack": 64,
+      "t_junction_max_k": 378,
+      "tid_tolerance_krad": 2,
+      "see": {
+        "sdc_rad_per_event": 17,
+        "hbm_uecc_rad_per_event": 44,
+        "chip_crash_rad_per_event": 5000,
+        "host_sefi_rad_per_event": 212,
+        "hosts_per_gpu": 0.25
+      },
+      "approx": [
+        "power_kw",
+        "mass_kg",
+        "stowed_l",
+        "price_usd"
+      ],
+      "sources": [
+        "suncatcher",
+        "ai_chips_2026"
+      ],
+      "notes": "Previous Google generation, the chip Google proton-tested and flew on the Suncatcher prototype (Oct. 2026). 918 TFLOPS BF16, 1.84 POPS INT8 (used here as its FP8 rate)."
     }
   ],
-
   "solar": [
     {
-      "id": "si_rollout", "name": "Silicon cells on roll-out wings (ROSA type)",
-      "efficiency": 0.22, "packing": 0.9, "w_per_kg": 100, "kw_per_m3_stowed": 40,
-      "degradation_per_year": 0.025, "usd_per_w": 10,
-      "aspect_ratio": 3, "ref_wing_length_m": 12.5, "ref_first_mode_hz": 0.1,
-      "approx": ["efficiency", "degradation_per_year", "usd_per_w", "aspect_ratio"],
-      "sources": ["nasa_saw", "rosa", "turyshev"],
+      "id": "si_rollout",
+      "name": "Silicon cells on roll-out wings (ROSA type)",
+      "efficiency": 0.22,
+      "packing": 0.9,
+      "w_per_kg": 100,
+      "kw_per_m3_stowed": 40,
+      "degradation_per_year": 0.025,
+      "usd_per_w": 10,
+      "aspect_ratio": 3,
+      "ref_wing_length_m": 12.5,
+      "ref_first_mode_hz": 0.1,
+      "approx": [
+        "efficiency",
+        "degradation_per_year",
+        "usd_per_w",
+        "aspect_ratio"
+      ],
+      "sources": [
+        "nasa_saw",
+        "rosa",
+        "turyshev"
+      ],
       "notes": "~100 W/kg at wing level, ~5 m2 per kW of compute. A rigid panel takes ~4x the stowed volume."
     },
     {
-      "id": "iii_v_rollout", "name": "III-V multijunction cells on roll-out wings",
-      "efficiency": 0.30, "packing": 0.9, "w_per_kg": 130, "kw_per_m3_stowed": 45,
-      "degradation_per_year": 0.01, "usd_per_w": 150,
-      "aspect_ratio": 3, "ref_wing_length_m": 12.5, "ref_first_mode_hz": 0.1,
-      "approx": ["w_per_kg", "kw_per_m3_stowed", "degradation_per_year", "usd_per_w", "aspect_ratio"],
-      "sources": ["nasa_saw", "rosa"],
+      "id": "iii_v_rollout",
+      "name": "III-V multijunction cells on roll-out wings",
+      "efficiency": 0.3,
+      "packing": 0.9,
+      "w_per_kg": 130,
+      "kw_per_m3_stowed": 45,
+      "degradation_per_year": 0.01,
+      "usd_per_w": 150,
+      "aspect_ratio": 3,
+      "ref_wing_length_m": 12.5,
+      "ref_first_mode_hz": 0.1,
+      "approx": [
+        "w_per_kg",
+        "kw_per_m3_stowed",
+        "degradation_per_year",
+        "usd_per_w",
+        "aspect_ratio"
+      ],
+      "sources": [
+        "nasa_saw",
+        "rosa"
+      ],
       "notes": "~3.7 m2 per kW of compute, much more expensive per watt."
     }
   ],
-
   "radiators": [
     {
-      "id": "honeycomb_2s", "name": "Two-sided honeycomb panels, pumped liquid loop",
-      "faces": 2, "emissivity": 0.9, "absorbed_w_m2_per_face": 250, "kg_per_m2": 5, "thickness_m": 0.025,
+      "id": "honeycomb_2s",
+      "name": "Two-sided honeycomb panels, pumped liquid loop",
+      "faces": 2,
+      "emissivity": 0.9,
+      "absorbed_w_m2_per_face": 250,
+      "kg_per_m2": 5,
+      "thickness_m": 0.025,
       "aspect_ratio": 2,
-      "approx": ["absorbed_w_m2_per_face", "thickness_m", "aspect_ratio"],
-      "sources": ["turyshev", "spacex_ai1"],
+      "approx": [
+        "absorbed_w_m2_per_face",
+        "thickness_m",
+        "aspect_ratio"
+      ],
+      "sources": [
+        "turyshev",
+        "spacex_ai1"
+      ],
       "notes": "~1,000 W/m2 net at 350 K, ~1 m2 per kW. Consistent with the 110 m2 announced for SpaceX AI1."
     },
     {
-      "id": "lightweight_2s", "name": "Lightweight deployable radiator (target)",
-      "faces": 2, "emissivity": 0.9, "absorbed_w_m2_per_face": 250, "kg_per_m2": 3, "thickness_m": 0.02,
+      "id": "lightweight_2s",
+      "name": "Lightweight deployable radiator (target)",
+      "faces": 2,
+      "emissivity": 0.9,
+      "absorbed_w_m2_per_face": 250,
+      "kg_per_m2": 3,
+      "thickness_m": 0.02,
       "aspect_ratio": 2,
-      "approx": ["kg_per_m2", "thickness_m", "absorbed_w_m2_per_face", "aspect_ratio"],
-      "sources": ["turyshev"],
+      "approx": [
+        "kg_per_m2",
+        "thickness_m",
+        "absorbed_w_m2_per_face",
+        "aspect_ratio"
+      ],
+      "sources": [
+        "turyshev"
+      ],
       "notes": "2-5 kg/m2 targets; lower maturity."
     },
     {
-      "id": "single_sided", "name": "Single-sided panels (body mounted)",
-      "faces": 1, "emissivity": 0.9, "absorbed_w_m2_per_face": 150, "kg_per_m2": 5, "thickness_m": 0.025,
+      "id": "single_sided",
+      "name": "Single-sided panels (body mounted)",
+      "faces": 1,
+      "emissivity": 0.9,
+      "absorbed_w_m2_per_face": 150,
+      "kg_per_m2": 5,
+      "thickness_m": 0.025,
       "aspect_ratio": 2,
-      "approx": ["absorbed_w_m2_per_face", "thickness_m", "aspect_ratio"],
-      "sources": ["turyshev"],
+      "approx": [
+        "absorbed_w_m2_per_face",
+        "thickness_m",
+        "aspect_ratio"
+      ],
+      "sources": [
+        "turyshev"
+      ],
       "notes": "Up to ~12.5 kg/kW: one face only."
     }
   ],
-
   "thermal_loop": {
-    "kg_per_kw_heat": 1.5, "l_per_kw_heat": 2, "chip_to_radiator_dt_k": 15,
-    "approx": ["kg_per_kw_heat", "l_per_kw_heat", "chip_to_radiator_dt_k"],
-    "sources": ["estimate"],
-    "notes": "Single-phase water-glycol or ammonia loop. dT = cold plate + loop temperature drop."
+    "kg_per_kw_heat": 1.5,
+    "l_per_kw_heat": 2,
+    "chip_to_radiator_dt_k": 15,
+    "approx": [
+      "chip_to_radiator_dt_k",
+      "kg_per_kw_heat",
+      "l_per_kw_heat",
+      "pump_w_per_kw_heat",
+      "usd_per_kw_heat"
+    ],
+    "sources": [
+      "estimate"
+    ],
+    "notes": "Single-phase water-glycol or ammonia loop. dT = cold plate + loop temperature drop. Pumps draw ~12 W per kW of heat (ISS loops: ~1-1.5 %).",
+    "pump_w_per_kw_heat": 12,
+    "usd_per_kw_heat": 1500
   },
-
   "batteries": [
     {
-      "id": "li_ion_space", "name": "Space Li-ion pack (EnerSys ABSL 72 Ah cells)",
-      "cell_wh_per_kg": 141, "pack_wh_per_kg": 110, "wh_per_l": 300, "depth_of_discharge": 0.3, "round_trip": 0.9,
-      "approx": ["pack_wh_per_kg", "wh_per_l", "depth_of_discharge"],
-      "sources": ["enersys_absl"],
+      "id": "li_ion_space",
+      "name": "Space Li-ion pack (EnerSys ABSL 72 Ah cells)",
+      "cell_wh_per_kg": 141,
+      "pack_wh_per_kg": 110,
+      "wh_per_l": 300,
+      "depth_of_discharge": 0.3,
+      "round_trip": 0.9,
+      "approx": [
+        "pack_wh_per_kg",
+        "wh_per_l",
+        "depth_of_discharge"
+      ],
+      "sources": [
+        "enersys_absl"
+      ],
       "notes": "Depth of discharge limited to ~20-30 % in LEO to reach ~30,000 cycles (5 years)."
     }
   ],
-
   "power": {
-    "pmad_efficiency": 0.92, "housekeeping_fraction": 0.03, "safe_mode_reserve_h": 0.5,
-    "approx": ["pmad_efficiency", "housekeeping_fraction", "safe_mode_reserve_h"],
-    "sources": ["estimate"],
-    "notes": "Housekeeping = avionics, ADCS, pumps, heaters, as a fraction of compute power."
+    "safe_mode_reserve_h": 0.5,
+    "approx": [
+      "pmad_efficiency",
+      "housekeeping_fraction",
+      "safe_mode_reserve_h"
+    ],
+    "sources": [
+      "estimate"
+    ],
+    "notes": "Housekeeping is now the sum of the parts (avionics, attitude control, downlink, pumps). PMAD is its own part. Safe-mode reserve: hours of housekeeping the battery keeps after a fault."
   },
-
   "isl_terminals": [
     {
-      "id": "scot80", "name": "Tesat SCOT80 (10 Gbit/s)",
-      "gbps": 10, "mass_kg": 11.9, "power_w": 70, "volume_l": 42, "range_km": 4000, "trl": 9,
-      "dims_m": [0.31, 0.29, 0.47],
-      "approx": ["range_km"], "sources": ["tesat_scot80"],
+      "id": "scot80",
+      "name": "Tesat SCOT80 (10 Gbit/s)",
+      "gbps": 10,
+      "mass_kg": 11.9,
+      "power_w": 70,
+      "volume_l": 42,
+      "range_km": 4000,
+      "trl": 9,
+      "dims_m": [
+        0.31,
+        0.29,
+        0.47
+      ],
+      "approx": [
+        "range_km"
+      ],
+      "sources": [
+        "tesat_scot80"
+      ],
       "notes": "~1.2 kg, ~7 W and ~4 L per Gbit/s."
     },
     {
-      "id": "lct_100g", "name": "100 Gbit/s class optical terminal",
-      "gbps": 100, "mass_kg": 25, "power_w": 150, "volume_l": 60, "range_km": 4000, "trl": 7,
-      "dims_m": [0.35, 0.35, 0.5],
-      "approx": ["mass_kg", "power_w", "volume_l", "range_km"], "sources": ["estimate"],
+      "id": "lct_100g",
+      "name": "100 Gbit/s class optical terminal",
+      "gbps": 100,
+      "mass_kg": 25,
+      "power_w": 150,
+      "volume_l": 60,
+      "range_km": 4000,
+      "trl": 7,
+      "dims_m": [
+        0.35,
+        0.35,
+        0.5
+      ],
+      "approx": [
+        "mass_kg",
+        "power_w",
+        "volume_l",
+        "range_km"
+      ],
+      "sources": [
+        "estimate"
+      ],
       "notes": "Next-generation terminals; figures are order-of-magnitude."
     },
     {
-      "id": "dwdm_short", "name": "Short-range DWDM optical link (formation flying)",
-      "gbps": 1600, "mass_kg": 30, "power_w": 300, "volume_l": 50, "range_km": 2, "trl": 4,
-      "dims_m": [0.35, 0.35, 0.4],
-      "approx": ["mass_kg", "power_w", "volume_l", "range_km"], "sources": ["suncatcher"],
+      "id": "dwdm_short",
+      "name": "Short-range DWDM optical link (formation flying)",
+      "gbps": 1600,
+      "mass_kg": 30,
+      "power_w": 300,
+      "volume_l": 50,
+      "range_km": 2,
+      "trl": 4,
+      "dims_m": [
+        0.35,
+        0.35,
+        0.4
+      ],
+      "approx": [
+        "mass_kg",
+        "power_w",
+        "volume_l",
+        "range_km"
+      ],
+      "sources": [
+        "suncatcher"
+      ],
       "notes": "Suncatcher demonstrated 1.6 Tbit/s per transceiver pair on the bench; needs satellites within ~1 km."
     }
   ],
-
   "thrusters": [
     {
-      "id": "hall_bht6000", "name": "Hall thruster 5-6 kW (Busek BHT-6000 class), argon",
-      "thrust_mn": 320, "isp_s": 2000, "mass_kg": 30, "propellant_kg_per_l": 0.5, "tank_fraction": 0.15,
-      "approx": ["isp_s", "mass_kg", "propellant_kg_per_l", "tank_fraction"],
-      "sources": ["busek_bht6000"],
+      "id": "hall_bht6000",
+      "name": "Hall thruster 5-6 kW (Busek BHT-6000 class), argon",
+      "thrust_mn": 320,
+      "isp_s": 2000,
+      "mass_kg": 30,
+      "propellant_kg_per_l": 0.5,
+      "tank_fraction": 0.15,
+      "approx": [
+        "isp_s",
+        "mass_kg",
+        "propellant_kg_per_l",
+        "tank_fraction"
+      ],
+      "sources": [
+        "busek_bht6000"
+      ],
       "notes": "Mass includes power processing unit. Argon as on Starlink."
     }
   ],
-
   "structure": {
-    "factor_on_rest": 0.25, "l_per_kw_compute": 10, "stowed_fill_factor": 0.5,
-    "approx": ["l_per_kw_compute", "stowed_fill_factor"],
-    "sources": ["turyshev", "estimate"],
+    "factor_on_rest": 0.25,
+    "l_per_kw_compute": 10,
+    "stowed_fill_factor": 0.5,
+    "approx": [
+      "l_per_kw_compute",
+      "stowed_fill_factor"
+    ],
+    "sources": [
+      "turyshev",
+      "estimate"
+    ],
     "notes": "ADCS (CMGs, star trackers), frame, harness, hinges and masts = 25 % of everything else. Fill factor: half of the fairing volume is really usable."
   },
-
   "launchers": [
     {
-      "id": "falcon9", "name": "Falcon 9 (reusable)",
-      "payload_t": 17.5, "usable_volume_m3": 145, "fairing_diameter_m": 4.6, "fairing_height_m": 11,
-      "usd_per_kg": 3000, "launches_per_year": 170,
-      "approx": ["payload_t", "usable_volume_m3", "launches_per_year"], "sources": ["spacex_f9"],
+      "id": "falcon9",
+      "name": "Falcon 9 (reusable)",
+      "payload_t": 17.5,
+      "usable_volume_m3": 145,
+      "fairing_diameter_m": 4.6,
+      "fairing_height_m": 11,
+      "usd_per_kg": 3000,
+      "launches_per_year": 170,
+      "approx": [
+        "payload_t",
+        "usable_volume_m3",
+        "launches_per_year"
+      ],
+      "sources": [
+        "spacex_f9"
+      ],
       "notes": "22.8 t advertised (expendable); ~17.5 t with booster recovery."
     },
     {
-      "id": "starship_v3", "name": "Starship V3 (100 t)",
-      "payload_t": 100, "usable_volume_m3": 750, "fairing_diameter_m": 8, "fairing_height_m": 17,
-      "usd_per_kg": 1500, "launches_per_year": 25,
-      "approx": ["usable_volume_m3", "usd_per_kg", "launches_per_year"], "sources": ["spacex_starship"],
+      "id": "starship_v3",
+      "name": "Starship V3 (100 t)",
+      "payload_t": 100,
+      "usable_volume_m3": 750,
+      "fairing_diameter_m": 8,
+      "fairing_height_m": 17,
+      "usd_per_kg": 1500,
+      "launches_per_year": 25,
+      "approx": [
+        "usable_volume_m3",
+        "usd_per_kg",
+        "launches_per_year"
+      ],
+      "sources": [
+        "spacex_starship"
+      ],
       "notes": "Bay ~8 m x 17 m, 650-850 m3. Price and cadence are 2026 estimates."
     },
     {
-      "id": "starship_v3_150", "name": "Starship V3 (150 t target)",
-      "payload_t": 150, "usable_volume_m3": 750, "fairing_diameter_m": 8, "fairing_height_m": 17,
-      "usd_per_kg": 1000, "launches_per_year": 25,
-      "approx": ["payload_t", "usable_volume_m3", "usd_per_kg", "launches_per_year"], "sources": ["spacex_starship"],
+      "id": "starship_v3_150",
+      "name": "Starship V3 (150 t target)",
+      "payload_t": 150,
+      "usable_volume_m3": 750,
+      "fairing_diameter_m": 8,
+      "fairing_height_m": 17,
+      "usd_per_kg": 1000,
+      "launches_per_year": 25,
+      "approx": [
+        "payload_t",
+        "usable_volume_m3",
+        "usd_per_kg",
+        "launches_per_year"
+      ],
+      "sources": [
+        "spacex_starship"
+      ],
       "notes": "Full-reuse target performance."
     },
     {
-      "id": "future_200", "name": "Mid-2030s scenario (200 USD/kg)",
-      "payload_t": 150, "usable_volume_m3": 1000, "fairing_diameter_m": 9, "fairing_height_m": 22,
-      "usd_per_kg": 200, "launches_per_year": 180,
-      "approx": ["payload_t", "usable_volume_m3", "usd_per_kg", "launches_per_year"], "sources": ["bcg_2026"],
+      "id": "future_200",
+      "name": "Mid-2030s scenario (200 USD/kg)",
+      "payload_t": 150,
+      "usable_volume_m3": 1000,
+      "fairing_diameter_m": 9,
+      "fairing_height_m": 22,
+      "usd_per_kg": 200,
+      "launches_per_year": 180,
+      "approx": [
+        "payload_t",
+        "usable_volume_m3",
+        "usd_per_kg",
+        "launches_per_year"
+      ],
+      "sources": [
+        "bcg_2026"
+      ],
       "notes": "Threshold where studies find orbital compute competitive (~180 Starship flights per year)."
     }
   ],
-
-  "workloads": [
-    {
-      "id": "frontier_10t_moe", "name": "Train a 10T-parameter MoE (5 % active)",
-      "kind": "training", "params_t": 10, "active_fraction": 0.05, "tokens_t": 200,
-      "bytes_per_param": 16, "mfu": 0.35,
-      "approx": ["tokens_t", "mfu"], "sources": ["estimate"],
-      "notes": "~12,000 Rubin, ~30 MW, ~100 days. 16 bytes/param = weights + gradients + Adam states."
-    },
-    {
-      "id": "frontier_100t_moe", "name": "Train a 100T-parameter MoE (5 % active)",
-      "kind": "training", "params_t": 100, "active_fraction": 0.05, "tokens_t": 2000,
-      "bytes_per_param": 16, "mfu": 0.35,
-      "approx": ["tokens_t", "mfu"], "sources": ["estimate"],
-      "notes": "~1.2 M GPUs, ~3 GW."
-    },
-    {
-      "id": "inference_10t_moe", "name": "Serve a 10T-parameter MoE (FP4)",
-      "kind": "inference", "params_t": 10, "active_fraction": 0.05, "tokens_t": 0,
-      "bytes_per_param": 0.5, "mfu": 0.3,
-      "approx": ["mfu"], "sources": ["estimate"],
-      "notes": "Weights only in FP4; KV cache ignored."
-    }
-  ],
-
   "networking": {
-    "sync_gbps_per_gpu": 533, "diloco_gbps_per_node": 300, "inference_gbps_per_gpu": 0.5, "diloco_efficiency": 0.95,
+    "sync_gbps_per_gpu": 533,
+    "diloco_gbps_per_node": 300,
+    "inference_gbps_per_gpu": 0.5,
+    "diloco_efficiency": 0.95,
     "diloco_replica_penalty": 0.011,
-    "approx": ["sync_gbps_per_gpu", "diloco_gbps_per_node", "inference_gbps_per_gpu", "diloco_efficiency", "diloco_replica_penalty"],
-    "sources": ["diloco", "diloco_scaling", "estimate"],
+    "approx": [
+      "sync_gbps_per_gpu",
+      "diloco_gbps_per_node",
+      "inference_gbps_per_gpu",
+      "diloco_efficiency",
+      "diloco_replica_penalty"
+    ],
+    "sources": [
+      "diloco",
+      "diloco_scaling",
+      "estimate"
+    ],
     "notes": "Synchronous training across satellites needs ~40 Tbit/s per 75-GPU satellite; DiLoCo needs 0.1-0.5 Tbit/s per node. DiLoCo quality drops as replicas are added (Charles et al. 2025: +0.3 % loss at 4 replicas for 10B, +1.1 % at 8 for 2.4B, smaller for bigger models); modelled as a compute-efficiency factor 1 / (1 + penalty x log2(M)^2): ~0.91 at 8 replicas, ~0.71 at 64."
   },
-
   "economics": {
-    "bus_usd_per_kg": 1000, "opex_fraction_per_year": 0.03, "availability": 0.95,
-    "ground_usd_per_mw_20y": 265000000, "space_bcg_usd_per_mw_20y": 705000000,
-    "approx": ["bus_usd_per_kg", "opex_fraction_per_year", "availability"],
-    "sources": ["bcg_2026", "estimate"],
+    "bus_usd_per_kg": 1000,
+    "opex_fraction_per_year": 0.03,
+    "availability": 0.95,
+    "ground_usd_per_mw_20y": 265000000,
+    "space_bcg_usd_per_mw_20y": 705000000,
+    "approx": [
+      "bus_usd_per_kg",
+      "opex_fraction_per_year",
+      "availability"
+    ],
+    "sources": [
+      "bcg_2026",
+      "estimate"
+    ],
     "notes": "Ground: 230-300 M USD per MW over 20 years. Space (BCG): 660-750 M USD per MW."
   },
-
   "radiation": {
-    "inherent_shielding_mm_al": 3, "shield_density_kg_m3": 2700, "design_margin": 2,
-    "solar_cells": { "cover_mm_al": 0.2, "ref_altitude_km": 600, "ref_inclination_deg": 98, "exponent": 0.5, "max_degradation_per_year": 0.3 },
-    "training": { "checkpoint_s": 30, "restart_s": 300, "step_s": 10, "uecc_restart_fraction": 1 },
-    "approx": ["inherent_shielding_mm_al", "solar_cells", "training", "environment"],
-    "sources": ["irbem_ap8_ae8", "nist_star", "suncatcher", "ecss_radiation", "llama3", "young_1974", "estimate"],
+    "inherent_shielding_mm_al": 3,
+    "shield_density_kg_m3": 2700,
+    "design_margin": 2,
+    "solar_cells": {
+      "cover_mm_al": 0.2,
+      "ref_altitude_km": 600,
+      "ref_inclination_deg": 98,
+      "exponent": 0.5,
+      "max_degradation_per_year": 0.3
+    },
+    "training": {
+      "checkpoint_s": 30,
+      "restart_s": 300,
+      "step_s": 10,
+      "uecc_restart_fraction": 1
+    },
+    "approx": [
+      "inherent_shielding_mm_al",
+      "solar_cells",
+      "training",
+      "environment"
+    ],
+    "sources": [
+      "irbem_ap8_ae8",
+      "nist_star",
+      "suncatcher",
+      "ecss_radiation",
+      "llama3",
+      "young_1974",
+      "estimate"
+    ],
     "notes": "Environment: trapped protons (AP8 min) and electrons (AE8 max) averaged over circular orbits, dose in silicon at the centre of an aluminium sphere (Bethe proton ranges, Katz-Penfold electron ranges, no bremsstrahlung), generated by engine/tools/radiation_tables.py. Check: 650 km dawn-dusk SSO behind 10 mm gives ~180 rad/year, Suncatcher quotes ~150. Galactic cosmic rays and solar particle events are not included (they matter for latch-up and at high inclination with thin shields). Shielding: the shield mass per GPU wraps each rack (a cube of the stowed compute volume); racks, cold plates and the satellite skin add ~3 mm Al. Design margin x2 (ECSS). Solar cells: catalogue degradation holds at 600 km SSO and scales with the square root of the dose behind a thin cover glass (damage saturates). Training: a crash rolls the synchronous group back to its last checkpoint; checkpoint write 30 s and restart 5 min reproduce Meta's >90 % effective time at the ground failure rate of Llama 3 (one interruption every ~3 h on 16k GPUs). Uncorrectable HBM errors are counted as crashes (uecc_restart_fraction = 1); silent corruptions are assumed caught by checks and cost one replayed step (10 s).",
     "environment": {
-      "altitudes_km": [400, 450, 500, 550, 600, 650, 700, 750, 800, 900, 1000, 1100, 1200, 1300, 1400, 1600, 1800, 2000],
-      "inclinations_deg": [30, 53, 75, 98],
-      "thickness_mm_al": [0.2, 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 70, 100],
+      "altitudes_km": [
+        400,
+        450,
+        500,
+        550,
+        600,
+        650,
+        700,
+        750,
+        800,
+        900,
+        1000,
+        1100,
+        1200,
+        1300,
+        1400,
+        1600,
+        1800,
+        2000
+      ],
+      "inclinations_deg": [
+        30,
+        53,
+        75,
+        98
+      ],
+      "thickness_mm_al": [
+        0.2,
+        1,
+        2,
+        3,
+        5,
+        7,
+        10,
+        15,
+        20,
+        30,
+        50,
+        70,
+        100
+      ],
       "proton_rad_per_yr": [
         [
-          [75.9, 56.4, 49.4, 45.8, 40.5, 37.3, 34.8, 30.4, 26.4, 22.2, 15.7, 11.2, 8.32],
-          [151, 111, 96, 88.3, 77.3, 71.1, 66.1, 57.2, 49.6, 41.4, 29.3, 21, 15.6],
-          [266, 195, 167, 154, 135, 123, 113, 97.4, 84.1, 69.8, 49.1, 35.4, 26.4],
-          [439, 321, 272, 250, 216, 197, 179, 154, 132, 109, 76.5, 55.4, 41.5],
-          [683, 490, 413, 377, 326, 296, 268, 229, 197, 162, 113, 82.2, 61.6],
-          [1020, 718, 596, 544, 467, 423, 382, 326, 280, 230, 162, 118, 88.6],
-          [1470, 1010, 827, 749, 639, 579, 522, 446, 383, 315, 221, 162, 122],
-          [2050, 1380, 1110, 997, 845, 765, 689, 590, 507, 417, 294, 215, 163],
-          [2810, 1840, 1450, 1300, 1090, 989, 889, 762, 655, 538, 380, 279, 211],
-          [5040, 3140, 2390, 2120, 1750, 1580, 1410, 1210, 1040, 854, 604, 443, 336],
-          [8640, 5090, 3740, 3280, 2660, 2380, 2120, 1810, 1560, 1270, 898, 658, 498],
-          [14300, 7960, 5650, 4900, 3930, 3500, 3100, 2650, 2270, 1850, 1300, 953, 720],
-          [22800, 12100, 8350, 7190, 5700, 5060, 4470, 3800, 3260, 2650, 1860, 1360, 1020],
-          [35600, 18000, 12100, 10300, 8110, 7190, 6320, 5360, 4580, 3710, 2590, 1890, 1420],
-          [54300, 26100, 17100, 14400, 11200, 9910, 8670, 7330, 6250, 5040, 3490, 2540, 1910],
-          [116000, 50600, 31000, 25700, 19500, 17100, 14800, 12400, 10500, 8390, 5740, 4150, 3090],
-          [226000, 88200, 50200, 40500, 29900, 25900, 22100, 18300, 15400, 12200, 8290, 5950, 4400],
-          [408000, 142000, 74500, 58400, 41500, 35500, 29800, 24500, 20500, 16100, 10800, 7700, 5640]
+          [
+            75.9,
+            56.4,
+            49.4,
+            45.8,
+            40.5,
+            37.3,
+            34.8,
+            30.4,
+            26.4,
+            22.2,
+            15.7,
+            11.2,
+            8.32
+          ],
+          [
+            151,
+            111,
+            96,
+            88.3,
+            77.3,
+            71.1,
+            66.1,
+            57.2,
+            49.6,
+            41.4,
+            29.3,
+            21,
+            15.6
+          ],
+          [
+            266,
+            195,
+            167,
+            154,
+            135,
+            123,
+            113,
+            97.4,
+            84.1,
+            69.8,
+            49.1,
+            35.4,
+            26.4
+          ],
+          [
+            439,
+            321,
+            272,
+            250,
+            216,
+            197,
+            179,
+            154,
+            132,
+            109,
+            76.5,
+            55.4,
+            41.5
+          ],
+          [
+            683,
+            490,
+            413,
+            377,
+            326,
+            296,
+            268,
+            229,
+            197,
+            162,
+            113,
+            82.2,
+            61.6
+          ],
+          [
+            1020,
+            718,
+            596,
+            544,
+            467,
+            423,
+            382,
+            326,
+            280,
+            230,
+            162,
+            118,
+            88.6
+          ],
+          [
+            1470,
+            1010,
+            827,
+            749,
+            639,
+            579,
+            522,
+            446,
+            383,
+            315,
+            221,
+            162,
+            122
+          ],
+          [
+            2050,
+            1380,
+            1110,
+            997,
+            845,
+            765,
+            689,
+            590,
+            507,
+            417,
+            294,
+            215,
+            163
+          ],
+          [
+            2810,
+            1840,
+            1450,
+            1300,
+            1090,
+            989,
+            889,
+            762,
+            655,
+            538,
+            380,
+            279,
+            211
+          ],
+          [
+            5040,
+            3140,
+            2390,
+            2120,
+            1750,
+            1580,
+            1410,
+            1210,
+            1040,
+            854,
+            604,
+            443,
+            336
+          ],
+          [
+            8640,
+            5090,
+            3740,
+            3280,
+            2660,
+            2380,
+            2120,
+            1810,
+            1560,
+            1270,
+            898,
+            658,
+            498
+          ],
+          [
+            14300,
+            7960,
+            5650,
+            4900,
+            3930,
+            3500,
+            3100,
+            2650,
+            2270,
+            1850,
+            1300,
+            953,
+            720
+          ],
+          [
+            22800,
+            12100,
+            8350,
+            7190,
+            5700,
+            5060,
+            4470,
+            3800,
+            3260,
+            2650,
+            1860,
+            1360,
+            1020
+          ],
+          [
+            35600,
+            18000,
+            12100,
+            10300,
+            8110,
+            7190,
+            6320,
+            5360,
+            4580,
+            3710,
+            2590,
+            1890,
+            1420
+          ],
+          [
+            54300,
+            26100,
+            17100,
+            14400,
+            11200,
+            9910,
+            8670,
+            7330,
+            6250,
+            5040,
+            3490,
+            2540,
+            1910
+          ],
+          [
+            116000,
+            50600,
+            31000,
+            25700,
+            19500,
+            17100,
+            14800,
+            12400,
+            10500,
+            8390,
+            5740,
+            4150,
+            3090
+          ],
+          [
+            226000,
+            88200,
+            50200,
+            40500,
+            29900,
+            25900,
+            22100,
+            18300,
+            15400,
+            12200,
+            8290,
+            5950,
+            4400
+          ],
+          [
+            408000,
+            142000,
+            74500,
+            58400,
+            41500,
+            35500,
+            29800,
+            24500,
+            20500,
+            16100,
+            10800,
+            7700,
+            5640
+          ]
         ],
         [
-          [422, 97, 66.6, 57.5, 46.7, 41.4, 36.8, 31, 25.9, 20.5, 13.2, 8.8, 6.06],
-          [676, 160, 108, 92.8, 75.9, 67.3, 59.9, 50, 41.7, 33, 21.5, 14.6, 10.2],
-          [1010, 243, 164, 141, 115, 102, 90.1, 75.1, 62.8, 49.7, 32.5, 22.4, 15.9],
-          [1420, 354, 240, 206, 168, 149, 131, 110, 92, 73, 48.2, 33.5, 24.1],
-          [1930, 494, 335, 288, 236, 209, 185, 155, 130, 103, 68.7, 48.2, 35],
-          [2550, 674, 458, 395, 323, 287, 254, 213, 179, 143, 95.7, 67.8, 49.6],
-          [3280, 894, 610, 525, 428, 380, 337, 284, 240, 192, 130, 92.7, 68.4],
-          [4150, 1160, 786, 677, 549, 488, 433, 366, 310, 249, 170, 122, 90.5],
-          [5140, 1470, 994, 854, 691, 615, 546, 463, 393, 317, 218, 157, 117],
-          [7700, 2290, 1540, 1320, 1060, 943, 836, 711, 605, 490, 339, 245, 183],
-          [11400, 3520, 2330, 1990, 1580, 1400, 1240, 1050, 896, 725, 502, 365, 273],
-          [16400, 5260, 3420, 2900, 2280, 2020, 1780, 1510, 1290, 1040, 723, 525, 394],
-          [23400, 7710, 4950, 4180, 3270, 2890, 2540, 2150, 1830, 1480, 1030, 748, 562],
-          [33300, 11200, 7080, 5950, 4620, 4070, 3560, 3010, 2570, 2070, 1440, 1040, 783],
-          [47200, 15900, 9850, 8220, 6300, 5540, 4820, 4070, 3460, 2780, 1920, 1390, 1040],
-          [90200, 29900, 17500, 14400, 10800, 9370, 8070, 6760, 5710, 4560, 3120, 2250, 1680],
-          [161000, 51100, 28200, 22600, 16400, 14200, 12100, 9990, 8400, 6650, 4500, 3230, 2390],
-          [273000, 81000, 41700, 32400, 22800, 19500, 16300, 13400, 11200, 8770, 5870, 4190, 3070]
+          [
+            422,
+            97,
+            66.6,
+            57.5,
+            46.7,
+            41.4,
+            36.8,
+            31,
+            25.9,
+            20.5,
+            13.2,
+            8.8,
+            6.06
+          ],
+          [
+            676,
+            160,
+            108,
+            92.8,
+            75.9,
+            67.3,
+            59.9,
+            50,
+            41.7,
+            33,
+            21.5,
+            14.6,
+            10.2
+          ],
+          [
+            1010,
+            243,
+            164,
+            141,
+            115,
+            102,
+            90.1,
+            75.1,
+            62.8,
+            49.7,
+            32.5,
+            22.4,
+            15.9
+          ],
+          [
+            1420,
+            354,
+            240,
+            206,
+            168,
+            149,
+            131,
+            110,
+            92,
+            73,
+            48.2,
+            33.5,
+            24.1
+          ],
+          [
+            1930,
+            494,
+            335,
+            288,
+            236,
+            209,
+            185,
+            155,
+            130,
+            103,
+            68.7,
+            48.2,
+            35
+          ],
+          [
+            2550,
+            674,
+            458,
+            395,
+            323,
+            287,
+            254,
+            213,
+            179,
+            143,
+            95.7,
+            67.8,
+            49.6
+          ],
+          [
+            3280,
+            894,
+            610,
+            525,
+            428,
+            380,
+            337,
+            284,
+            240,
+            192,
+            130,
+            92.7,
+            68.4
+          ],
+          [
+            4150,
+            1160,
+            786,
+            677,
+            549,
+            488,
+            433,
+            366,
+            310,
+            249,
+            170,
+            122,
+            90.5
+          ],
+          [
+            5140,
+            1470,
+            994,
+            854,
+            691,
+            615,
+            546,
+            463,
+            393,
+            317,
+            218,
+            157,
+            117
+          ],
+          [
+            7700,
+            2290,
+            1540,
+            1320,
+            1060,
+            943,
+            836,
+            711,
+            605,
+            490,
+            339,
+            245,
+            183
+          ],
+          [
+            11400,
+            3520,
+            2330,
+            1990,
+            1580,
+            1400,
+            1240,
+            1050,
+            896,
+            725,
+            502,
+            365,
+            273
+          ],
+          [
+            16400,
+            5260,
+            3420,
+            2900,
+            2280,
+            2020,
+            1780,
+            1510,
+            1290,
+            1040,
+            723,
+            525,
+            394
+          ],
+          [
+            23400,
+            7710,
+            4950,
+            4180,
+            3270,
+            2890,
+            2540,
+            2150,
+            1830,
+            1480,
+            1030,
+            748,
+            562
+          ],
+          [
+            33300,
+            11200,
+            7080,
+            5950,
+            4620,
+            4070,
+            3560,
+            3010,
+            2570,
+            2070,
+            1440,
+            1040,
+            783
+          ],
+          [
+            47200,
+            15900,
+            9850,
+            8220,
+            6300,
+            5540,
+            4820,
+            4070,
+            3460,
+            2780,
+            1920,
+            1390,
+            1040
+          ],
+          [
+            90200,
+            29900,
+            17500,
+            14400,
+            10800,
+            9370,
+            8070,
+            6760,
+            5710,
+            4560,
+            3120,
+            2250,
+            1680
+          ],
+          [
+            161000,
+            51100,
+            28200,
+            22600,
+            16400,
+            14200,
+            12100,
+            9990,
+            8400,
+            6650,
+            4500,
+            3230,
+            2390
+          ],
+          [
+            273000,
+            81000,
+            41700,
+            32400,
+            22800,
+            19500,
+            16300,
+            13400,
+            11200,
+            8770,
+            5870,
+            4190,
+            3070
+          ]
         ],
         [
-          [233, 62.1, 44.5, 39.1, 32.6, 29.1, 26.2, 22.1, 18.5, 14.8, 9.57, 6.38, 4.41],
-          [370, 102, 72.4, 63.5, 53.2, 47.5, 42.6, 35.9, 30.1, 24, 15.7, 10.7, 7.52],
-          [552, 158, 112, 97.5, 81.3, 72.5, 64.8, 54.5, 45.8, 36.6, 24.2, 16.7, 11.9],
-          [791, 233, 165, 143, 118, 106, 94.2, 79.3, 66.8, 53.4, 35.6, 24.9, 18],
-          [1100, 332, 233, 203, 167, 149, 133, 112, 94.7, 75.8, 50.9, 35.9, 26.1],
-          [1490, 456, 320, 278, 229, 205, 183, 155, 131, 105, 71.1, 50.6, 37.3],
-          [1950, 610, 428, 372, 305, 273, 244, 207, 176, 141, 96.4, 69.1, 51.2],
-          [2510, 799, 559, 484, 395, 354, 317, 269, 229, 185, 127, 91.6, 68.3],
-          [3170, 1030, 720, 623, 507, 454, 406, 346, 295, 239, 165, 120, 89.5],
-          [4920, 1650, 1150, 992, 803, 717, 639, 545, 466, 379, 264, 192, 144],
-          [7400, 2560, 1740, 1500, 1200, 1070, 948, 808, 691, 561, 392, 285, 215],
-          [10900, 3860, 2580, 2210, 1750, 1550, 1370, 1170, 998, 811, 566, 413, 311],
-          [15800, 5770, 3790, 3220, 2530, 2250, 1980, 1680, 1440, 1170, 814, 593, 447],
-          [22900, 8450, 5450, 4610, 3590, 3180, 2790, 2370, 2020, 1640, 1140, 830, 624],
-          [32700, 12100, 7660, 6430, 4960, 4370, 3820, 3230, 2750, 2220, 1540, 1120, 838],
-          [64000, 23100, 13800, 11400, 8550, 7470, 6450, 5410, 4580, 3660, 2510, 1820, 1350],
-          [117000, 39900, 22300, 17900, 13100, 11300, 9630, 7990, 6730, 5330, 3610, 2600, 1920],
-          [202000, 63800, 33200, 25900, 18300, 15600, 13100, 10800, 9000, 7080, 4750, 3390, 2490]
+          [
+            233,
+            62.1,
+            44.5,
+            39.1,
+            32.6,
+            29.1,
+            26.2,
+            22.1,
+            18.5,
+            14.8,
+            9.57,
+            6.38,
+            4.41
+          ],
+          [
+            370,
+            102,
+            72.4,
+            63.5,
+            53.2,
+            47.5,
+            42.6,
+            35.9,
+            30.1,
+            24,
+            15.7,
+            10.7,
+            7.52
+          ],
+          [
+            552,
+            158,
+            112,
+            97.5,
+            81.3,
+            72.5,
+            64.8,
+            54.5,
+            45.8,
+            36.6,
+            24.2,
+            16.7,
+            11.9
+          ],
+          [
+            791,
+            233,
+            165,
+            143,
+            118,
+            106,
+            94.2,
+            79.3,
+            66.8,
+            53.4,
+            35.6,
+            24.9,
+            18
+          ],
+          [
+            1100,
+            332,
+            233,
+            203,
+            167,
+            149,
+            133,
+            112,
+            94.7,
+            75.8,
+            50.9,
+            35.9,
+            26.1
+          ],
+          [
+            1490,
+            456,
+            320,
+            278,
+            229,
+            205,
+            183,
+            155,
+            131,
+            105,
+            71.1,
+            50.6,
+            37.3
+          ],
+          [
+            1950,
+            610,
+            428,
+            372,
+            305,
+            273,
+            244,
+            207,
+            176,
+            141,
+            96.4,
+            69.1,
+            51.2
+          ],
+          [
+            2510,
+            799,
+            559,
+            484,
+            395,
+            354,
+            317,
+            269,
+            229,
+            185,
+            127,
+            91.6,
+            68.3
+          ],
+          [
+            3170,
+            1030,
+            720,
+            623,
+            507,
+            454,
+            406,
+            346,
+            295,
+            239,
+            165,
+            120,
+            89.5
+          ],
+          [
+            4920,
+            1650,
+            1150,
+            992,
+            803,
+            717,
+            639,
+            545,
+            466,
+            379,
+            264,
+            192,
+            144
+          ],
+          [
+            7400,
+            2560,
+            1740,
+            1500,
+            1200,
+            1070,
+            948,
+            808,
+            691,
+            561,
+            392,
+            285,
+            215
+          ],
+          [
+            10900,
+            3860,
+            2580,
+            2210,
+            1750,
+            1550,
+            1370,
+            1170,
+            998,
+            811,
+            566,
+            413,
+            311
+          ],
+          [
+            15800,
+            5770,
+            3790,
+            3220,
+            2530,
+            2250,
+            1980,
+            1680,
+            1440,
+            1170,
+            814,
+            593,
+            447
+          ],
+          [
+            22900,
+            8450,
+            5450,
+            4610,
+            3590,
+            3180,
+            2790,
+            2370,
+            2020,
+            1640,
+            1140,
+            830,
+            624
+          ],
+          [
+            32700,
+            12100,
+            7660,
+            6430,
+            4960,
+            4370,
+            3820,
+            3230,
+            2750,
+            2220,
+            1540,
+            1120,
+            838
+          ],
+          [
+            64000,
+            23100,
+            13800,
+            11400,
+            8550,
+            7470,
+            6450,
+            5410,
+            4580,
+            3660,
+            2510,
+            1820,
+            1350
+          ],
+          [
+            117000,
+            39900,
+            22300,
+            17900,
+            13100,
+            11300,
+            9630,
+            7990,
+            6730,
+            5330,
+            3610,
+            2600,
+            1920
+          ],
+          [
+            202000,
+            63800,
+            33200,
+            25900,
+            18300,
+            15600,
+            13100,
+            10800,
+            9000,
+            7080,
+            4750,
+            3390,
+            2490
+          ]
         ],
         [
-          [210, 56.5, 40.8, 35.6, 29.3, 26.1, 23.3, 19.6, 16.4, 13.1, 8.47, 5.69, 3.93],
-          [350, 95.1, 67.4, 58.9, 49.4, 44, 39.1, 32.8, 27.5, 21.9, 14.4, 9.85, 6.97],
-          [527, 149, 106, 93.2, 77.4, 68.8, 61.2, 51.2, 43, 34.2, 22.7, 15.7, 11.3],
-          [760, 222, 158, 139, 116, 103, 91.3, 76.5, 64.3, 51.4, 34.3, 24, 17.4],
-          [1060, 319, 226, 198, 165, 147, 130, 109, 92.2, 73.8, 49.6, 35, 25.5],
-          [1420, 437, 309, 269, 223, 200, 178, 150, 126, 101, 68.7, 48.9, 36],
-          [1860, 585, 413, 360, 298, 267, 238, 201, 170, 137, 93.8, 67.2, 49.8],
-          [2390, 766, 539, 470, 388, 347, 310, 263, 223, 180, 124, 89.4, 66.6],
-          [3030, 993, 698, 607, 499, 447, 400, 340, 290, 235, 162, 118, 88],
-          [4690, 1590, 1110, 958, 779, 696, 621, 530, 453, 368, 256, 186, 140],
-          [7040, 2460, 1680, 1440, 1160, 1030, 916, 781, 667, 542, 379, 276, 208],
-          [10400, 3730, 2490, 2130, 1690, 1500, 1330, 1130, 964, 783, 547, 399, 300],
-          [15200, 5590, 3690, 3140, 2460, 2180, 1930, 1640, 1400, 1140, 792, 578, 435],
-          [22000, 8200, 5310, 4490, 3500, 3100, 2720, 2310, 1970, 1590, 1110, 809, 608],
-          [31400, 11800, 7460, 6270, 4830, 4260, 3720, 3150, 2680, 2160, 1500, 1090, 817],
-          [61900, 22500, 13400, 11000, 8300, 7250, 6260, 5250, 4450, 3560, 2440, 1760, 1310],
-          [113000, 38700, 21700, 17400, 12700, 11000, 9370, 7780, 6550, 5190, 3520, 2530, 1870],
-          [195000, 62000, 32300, 25200, 17800, 15200, 12800, 10500, 8770, 6890, 4620, 3310, 2430]
+          [
+            210,
+            56.5,
+            40.8,
+            35.6,
+            29.3,
+            26.1,
+            23.3,
+            19.6,
+            16.4,
+            13.1,
+            8.47,
+            5.69,
+            3.93
+          ],
+          [
+            350,
+            95.1,
+            67.4,
+            58.9,
+            49.4,
+            44,
+            39.1,
+            32.8,
+            27.5,
+            21.9,
+            14.4,
+            9.85,
+            6.97
+          ],
+          [
+            527,
+            149,
+            106,
+            93.2,
+            77.4,
+            68.8,
+            61.2,
+            51.2,
+            43,
+            34.2,
+            22.7,
+            15.7,
+            11.3
+          ],
+          [
+            760,
+            222,
+            158,
+            139,
+            116,
+            103,
+            91.3,
+            76.5,
+            64.3,
+            51.4,
+            34.3,
+            24,
+            17.4
+          ],
+          [
+            1060,
+            319,
+            226,
+            198,
+            165,
+            147,
+            130,
+            109,
+            92.2,
+            73.8,
+            49.6,
+            35,
+            25.5
+          ],
+          [
+            1420,
+            437,
+            309,
+            269,
+            223,
+            200,
+            178,
+            150,
+            126,
+            101,
+            68.7,
+            48.9,
+            36
+          ],
+          [
+            1860,
+            585,
+            413,
+            360,
+            298,
+            267,
+            238,
+            201,
+            170,
+            137,
+            93.8,
+            67.2,
+            49.8
+          ],
+          [
+            2390,
+            766,
+            539,
+            470,
+            388,
+            347,
+            310,
+            263,
+            223,
+            180,
+            124,
+            89.4,
+            66.6
+          ],
+          [
+            3030,
+            993,
+            698,
+            607,
+            499,
+            447,
+            400,
+            340,
+            290,
+            235,
+            162,
+            118,
+            88
+          ],
+          [
+            4690,
+            1590,
+            1110,
+            958,
+            779,
+            696,
+            621,
+            530,
+            453,
+            368,
+            256,
+            186,
+            140
+          ],
+          [
+            7040,
+            2460,
+            1680,
+            1440,
+            1160,
+            1030,
+            916,
+            781,
+            667,
+            542,
+            379,
+            276,
+            208
+          ],
+          [
+            10400,
+            3730,
+            2490,
+            2130,
+            1690,
+            1500,
+            1330,
+            1130,
+            964,
+            783,
+            547,
+            399,
+            300
+          ],
+          [
+            15200,
+            5590,
+            3690,
+            3140,
+            2460,
+            2180,
+            1930,
+            1640,
+            1400,
+            1140,
+            792,
+            578,
+            435
+          ],
+          [
+            22000,
+            8200,
+            5310,
+            4490,
+            3500,
+            3100,
+            2720,
+            2310,
+            1970,
+            1590,
+            1110,
+            809,
+            608
+          ],
+          [
+            31400,
+            11800,
+            7460,
+            6270,
+            4830,
+            4260,
+            3720,
+            3150,
+            2680,
+            2160,
+            1500,
+            1090,
+            817
+          ],
+          [
+            61900,
+            22500,
+            13400,
+            11000,
+            8300,
+            7250,
+            6260,
+            5250,
+            4450,
+            3560,
+            2440,
+            1760,
+            1310
+          ],
+          [
+            113000,
+            38700,
+            21700,
+            17400,
+            12700,
+            11000,
+            9370,
+            7780,
+            6550,
+            5190,
+            3520,
+            2530,
+            1870
+          ],
+          [
+            195000,
+            62000,
+            32300,
+            25200,
+            17800,
+            15200,
+            12800,
+            10500,
+            8770,
+            6890,
+            4620,
+            3310,
+            2430
+          ]
         ]
       ],
       "electron_rad_per_yr": [
         [
-          [1580, 30.7, 6.91, 2.64, 0.38, 1.77e-15, 0, 0, 0, 0, 0, 0, 0],
-          [4470, 87, 19.5, 7.52, 1.08, 3.01e-15, 0, 0, 0, 0, 0, 0, 0],
-          [10400, 197, 43.3, 16.6, 2.35, 4.5e-15, 0, 0, 0, 0, 0, 0, 0],
-          [20300, 376, 81.5, 31.1, 4.34, 6.21e-15, 0, 0, 0, 0, 0, 0, 0],
-          [36000, 653, 140, 52.9, 7.35, 8.2e-15, 0, 0, 0, 0, 0, 0, 0],
-          [59200, 1050, 222, 83.7, 11.6, 1.04e-14, 0, 0, 0, 0, 0, 0, 0],
-          [92200, 1610, 336, 126, 17.5, 1.3e-14, 0, 0, 0, 0, 0, 0, 0],
-          [136000, 2350, 485, 181, 25.1, 0.159, 0, 0, 0, 0, 0, 0, 0],
-          [195000, 3330, 684, 254, 35.3, 0.262, 0, 0, 0, 0, 0, 0, 0],
-          [378000, 6400, 1300, 478, 66.4, 0.633, 0, 0, 0, 0, 0, 0, 0],
-          [671000, 11300, 2270, 832, 116, 1.23, 0, 0, 0, 0, 0, 0, 0],
-          [1110000, 18700, 3730, 1360, 191, 2.1, 0, 0, 0, 0, 0, 0, 0],
-          [1760000, 29700, 5940, 2160, 303, 3.34, 0, 0, 0, 0, 0, 0, 0],
-          [2640000, 45400, 9120, 3330, 466, 5.13, 0, 0, 0, 0, 0, 0, 0],
-          [3830000, 67000, 13600, 4970, 697, 7.57, 0, 0, 0, 0, 0, 0, 0],
-          [7330000, 134000, 27900, 10300, 1440, 15.2, 0, 0, 0, 0, 0, 0, 0],
-          [12300000, 235000, 50000, 18600, 2580, 26.7, 0, 0, 0, 0, 0, 0, 0],
-          [18200000, 361000, 78500, 29500, 4070, 41, 0, 0, 0, 0, 0, 0, 0]
+          [
+            1580,
+            30.7,
+            6.91,
+            2.64,
+            0.38,
+            1.77e-15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            4470,
+            87,
+            19.5,
+            7.52,
+            1.08,
+            3.01e-15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            10400,
+            197,
+            43.3,
+            16.6,
+            2.35,
+            4.5e-15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            20300,
+            376,
+            81.5,
+            31.1,
+            4.34,
+            6.21e-15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            36000,
+            653,
+            140,
+            52.9,
+            7.35,
+            8.2e-15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            59200,
+            1050,
+            222,
+            83.7,
+            11.6,
+            1.04e-14,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            92200,
+            1610,
+            336,
+            126,
+            17.5,
+            1.3e-14,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            136000,
+            2350,
+            485,
+            181,
+            25.1,
+            0.159,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            195000,
+            3330,
+            684,
+            254,
+            35.3,
+            0.262,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            378000,
+            6400,
+            1300,
+            478,
+            66.4,
+            0.633,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            671000,
+            11300,
+            2270,
+            832,
+            116,
+            1.23,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1110000,
+            18700,
+            3730,
+            1360,
+            191,
+            2.1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1760000,
+            29700,
+            5940,
+            2160,
+            303,
+            3.34,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2640000,
+            45400,
+            9120,
+            3330,
+            466,
+            5.13,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3830000,
+            67000,
+            13600,
+            4970,
+            697,
+            7.57,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7330000,
+            134000,
+            27900,
+            10300,
+            1440,
+            15.2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            12300000,
+            235000,
+            50000,
+            18600,
+            2580,
+            26.7,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            18200000,
+            361000,
+            78500,
+            29500,
+            4070,
+            41,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
         ],
         [
-          [20200, 1840, 700, 309, 62.7, 8.65, 0.236, 0, 0, 0, 0, 0, 0],
-          [28700, 2300, 859, 375, 75.4, 10.2, 0.269, 0, 0, 0, 0, 0, 0],
-          [39800, 2860, 1050, 453, 90, 12, 0.309, 0, 0, 0, 0, 0, 0],
-          [53900, 3510, 1260, 544, 107, 14, 0.36, 0, 0, 0, 0, 0, 0],
-          [71600, 4300, 1520, 650, 127, 16.3, 0.412, 0, 0, 0, 0, 0, 0],
-          [94800, 5220, 1810, 771, 148, 18.8, 0.478, 0, 0, 0, 0, 0, 0],
-          [123000, 6270, 2140, 904, 172, 21.5, 0.539, 0, 0, 0, 0, 0, 0],
-          [157000, 7430, 2490, 1050, 198, 24.3, 0.61, 0, 0, 0, 0, 0, 0],
-          [197000, 8740, 2870, 1200, 226, 27.3, 0.681, 0, 0, 0, 0, 0, 0],
-          [314000, 12000, 3760, 1560, 288, 33.2, 0.813, 0, 0, 0, 0, 0, 0],
-          [496000, 16400, 4900, 2010, 365, 39.9, 0.96, 0, 0, 0, 0, 0, 0],
-          [744000, 21900, 6260, 2530, 454, 47.1, 1.13, 0, 0, 0, 0, 0, 0],
-          [1110000, 29300, 8020, 3210, 567, 55.1, 1.3, 0, 0, 0, 0, 0, 0],
-          [1620000, 39600, 10400, 4110, 712, 64.1, 1.5, 0, 0, 0, 0, 0, 0],
-          [2300000, 52900, 13400, 5240, 893, 74.3, 1.72, 0, 0, 0, 0, 0, 0],
-          [4260000, 92200, 22100, 8550, 1410, 98.5, 2.19, 0, 0, 0, 0, 0, 0],
-          [7010000, 150000, 35000, 13400, 2150, 126, 2.62, 0, 0, 0, 0, 0, 0],
-          [10300000, 224000, 52300, 20000, 3130, 159, 3.18, 0, 0, 0, 0, 0, 0]
+          [
+            20200,
+            1840,
+            700,
+            309,
+            62.7,
+            8.65,
+            0.236,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            28700,
+            2300,
+            859,
+            375,
+            75.4,
+            10.2,
+            0.269,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            39800,
+            2860,
+            1050,
+            453,
+            90,
+            12,
+            0.309,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            53900,
+            3510,
+            1260,
+            544,
+            107,
+            14,
+            0.36,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            71600,
+            4300,
+            1520,
+            650,
+            127,
+            16.3,
+            0.412,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            94800,
+            5220,
+            1810,
+            771,
+            148,
+            18.8,
+            0.478,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            123000,
+            6270,
+            2140,
+            904,
+            172,
+            21.5,
+            0.539,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            157000,
+            7430,
+            2490,
+            1050,
+            198,
+            24.3,
+            0.61,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            197000,
+            8740,
+            2870,
+            1200,
+            226,
+            27.3,
+            0.681,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            314000,
+            12000,
+            3760,
+            1560,
+            288,
+            33.2,
+            0.813,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            496000,
+            16400,
+            4900,
+            2010,
+            365,
+            39.9,
+            0.96,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            744000,
+            21900,
+            6260,
+            2530,
+            454,
+            47.1,
+            1.13,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1110000,
+            29300,
+            8020,
+            3210,
+            567,
+            55.1,
+            1.3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1620000,
+            39600,
+            10400,
+            4110,
+            712,
+            64.1,
+            1.5,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            2300000,
+            52900,
+            13400,
+            5240,
+            893,
+            74.3,
+            1.72,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            4260000,
+            92200,
+            22100,
+            8550,
+            1410,
+            98.5,
+            2.19,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            7010000,
+            150000,
+            35000,
+            13400,
+            2150,
+            126,
+            2.62,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            10300000,
+            224000,
+            52300,
+            20000,
+            3130,
+            159,
+            3.18,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
         ],
         [
-          [27400, 3730, 1400, 588, 111, 14.2, 0.301, 0, 0, 0, 0, 0, 0],
-          [35500, 4470, 1670, 695, 131, 16.5, 0.345, 0, 0, 0, 0, 0, 0],
-          [45200, 5290, 1950, 812, 152, 19.1, 0.391, 0, 0, 0, 0, 0, 0],
-          [57100, 6190, 2270, 938, 175, 21.8, 0.444, 0, 0, 0, 0, 0, 0],
-          [71900, 7190, 2600, 1070, 199, 24.7, 0.51, 0, 0, 0, 0, 0, 0],
-          [90400, 8290, 2970, 1220, 225, 27.7, 0.582, 0, 0, 0, 0, 0, 0],
-          [113000, 9480, 3360, 1380, 252, 30.7, 0.641, 0, 0, 0, 0, 0, 0],
-          [139000, 10700, 3760, 1540, 281, 33.8, 0.709, 0, 0, 0, 0, 0, 0],
-          [171000, 12100, 4200, 1710, 311, 37.1, 0.784, 0, 0, 0, 0, 0, 0],
-          [263000, 15400, 5160, 2090, 376, 43.8, 0.942, 0, 0, 0, 0, 0, 0],
-          [399000, 19400, 6280, 2530, 450, 50.9, 1.11, 0, 0, 0, 0, 0, 0],
-          [599000, 24500, 7590, 3030, 535, 58.3, 1.27, 0, 0, 0, 0, 0, 0],
-          [893000, 31100, 9220, 3650, 639, 66.3, 1.44, 0, 0, 0, 0, 0, 0],
-          [1290000, 39700, 11300, 4430, 766, 75.1, 1.62, 0, 0, 0, 0, 0, 0],
-          [1820000, 51000, 13900, 5410, 925, 84.9, 1.81, 0, 0, 0, 0, 0, 0],
-          [3390000, 83300, 21200, 8170, 1360, 106, 2.15, 0, 0, 0, 0, 0, 0],
-          [5600000, 131000, 31900, 12200, 1980, 129, 2.49, 0, 0, 0, 0, 0, 0],
-          [8260000, 191000, 46000, 17600, 2780, 156, 2.89, 0, 0, 0, 0, 0, 0]
+          [
+            27400,
+            3730,
+            1400,
+            588,
+            111,
+            14.2,
+            0.301,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            35500,
+            4470,
+            1670,
+            695,
+            131,
+            16.5,
+            0.345,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            45200,
+            5290,
+            1950,
+            812,
+            152,
+            19.1,
+            0.391,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            57100,
+            6190,
+            2270,
+            938,
+            175,
+            21.8,
+            0.444,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            71900,
+            7190,
+            2600,
+            1070,
+            199,
+            24.7,
+            0.51,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            90400,
+            8290,
+            2970,
+            1220,
+            225,
+            27.7,
+            0.582,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            113000,
+            9480,
+            3360,
+            1380,
+            252,
+            30.7,
+            0.641,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            139000,
+            10700,
+            3760,
+            1540,
+            281,
+            33.8,
+            0.709,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            171000,
+            12100,
+            4200,
+            1710,
+            311,
+            37.1,
+            0.784,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            263000,
+            15400,
+            5160,
+            2090,
+            376,
+            43.8,
+            0.942,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            399000,
+            19400,
+            6280,
+            2530,
+            450,
+            50.9,
+            1.11,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            599000,
+            24500,
+            7590,
+            3030,
+            535,
+            58.3,
+            1.27,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            893000,
+            31100,
+            9220,
+            3650,
+            639,
+            66.3,
+            1.44,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1290000,
+            39700,
+            11300,
+            4430,
+            766,
+            75.1,
+            1.62,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1820000,
+            51000,
+            13900,
+            5410,
+            925,
+            84.9,
+            1.81,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3390000,
+            83300,
+            21200,
+            8170,
+            1360,
+            106,
+            2.15,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            5600000,
+            131000,
+            31900,
+            12200,
+            1980,
+            129,
+            2.49,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            8260000,
+            191000,
+            46000,
+            17600,
+            2780,
+            156,
+            2.89,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
         ],
         [
-          [23200, 3050, 1130, 473, 89.3, 11.6, 0.262, 0, 0, 0, 0, 0, 0],
-          [30500, 3670, 1350, 562, 105, 13.6, 0.296, 0, 0, 0, 0, 0, 0],
-          [39700, 4370, 1600, 661, 123, 15.8, 0.343, 0, 0, 0, 0, 0, 0],
-          [51100, 5140, 1860, 769, 143, 18.1, 0.393, 0, 0, 0, 0, 0, 0],
-          [64900, 6000, 2150, 885, 164, 20.6, 0.447, 0, 0, 0, 0, 0, 0],
-          [81400, 6930, 2460, 1010, 186, 23.2, 0.501, 0, 0, 0, 0, 0, 0],
-          [102000, 7950, 2780, 1140, 210, 25.9, 0.561, 0, 0, 0, 0, 0, 0],
-          [127000, 9070, 3140, 1280, 235, 28.7, 0.624, 0, 0, 0, 0, 0, 0],
-          [158000, 10300, 3510, 1430, 261, 31.5, 0.686, 0, 0, 0, 0, 0, 0],
-          [244000, 13200, 4350, 1760, 320, 37.5, 0.819, 0, 0, 0, 0, 0, 0],
-          [374000, 16800, 5340, 2150, 386, 43.9, 0.962, 0, 0, 0, 0, 0, 0],
-          [566000, 21500, 6540, 2610, 465, 50.5, 1.1, 0, 0, 0, 0, 0, 0],
-          [854000, 27800, 8060, 3200, 562, 57.7, 1.24, 0, 0, 0, 0, 0, 0],
-          [1240000, 35900, 9960, 3920, 681, 65.6, 1.4, 0, 0, 0, 0, 0, 0],
-          [1750000, 46500, 12400, 4850, 829, 74.1, 1.55, 0, 0, 0, 0, 0, 0],
-          [3270000, 77400, 19300, 7460, 1240, 93.2, 1.86, 0, 0, 0, 0, 0, 0],
-          [5410000, 123000, 29700, 11400, 1840, 115, 2.2, 0, 0, 0, 0, 0, 0],
-          [8000000, 182000, 43300, 16500, 2600, 139, 2.58, 0, 0, 0, 0, 0, 0]
+          [
+            23200,
+            3050,
+            1130,
+            473,
+            89.3,
+            11.6,
+            0.262,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            30500,
+            3670,
+            1350,
+            562,
+            105,
+            13.6,
+            0.296,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            39700,
+            4370,
+            1600,
+            661,
+            123,
+            15.8,
+            0.343,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            51100,
+            5140,
+            1860,
+            769,
+            143,
+            18.1,
+            0.393,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            64900,
+            6000,
+            2150,
+            885,
+            164,
+            20.6,
+            0.447,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            81400,
+            6930,
+            2460,
+            1010,
+            186,
+            23.2,
+            0.501,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            102000,
+            7950,
+            2780,
+            1140,
+            210,
+            25.9,
+            0.561,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            127000,
+            9070,
+            3140,
+            1280,
+            235,
+            28.7,
+            0.624,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            158000,
+            10300,
+            3510,
+            1430,
+            261,
+            31.5,
+            0.686,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            244000,
+            13200,
+            4350,
+            1760,
+            320,
+            37.5,
+            0.819,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            374000,
+            16800,
+            5340,
+            2150,
+            386,
+            43.9,
+            0.962,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            566000,
+            21500,
+            6540,
+            2610,
+            465,
+            50.5,
+            1.1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            854000,
+            27800,
+            8060,
+            3200,
+            562,
+            57.7,
+            1.24,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1240000,
+            35900,
+            9960,
+            3920,
+            681,
+            65.6,
+            1.4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1750000,
+            46500,
+            12400,
+            4850,
+            829,
+            74.1,
+            1.55,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            3270000,
+            77400,
+            19300,
+            7460,
+            1240,
+            93.2,
+            1.86,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            5410000,
+            123000,
+            29700,
+            11400,
+            1840,
+            115,
+            2.2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            8000000,
+            182000,
+            43300,
+            16500,
+            2600,
+            139,
+            2.58,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
         ]
       ],
       "saa_share_proton_50mev": [
-        [1, 1, 1, 1, 1, 1, 0.999, 0.996, 0.99, 0.963, 0.913, 0.837, 0.747, 0.661, 0.588, 0.475, 0.392, 0.341],
-        [0.996, 0.995, 0.995, 0.995, 0.995, 0.995, 0.994, 0.992, 0.985, 0.959, 0.908, 0.831, 0.741, 0.656, 0.587, 0.475, 0.391, 0.339],
-        [0.993, 0.993, 0.993, 0.994, 0.994, 0.994, 0.994, 0.991, 0.984, 0.956, 0.905, 0.824, 0.731, 0.65, 0.581, 0.47, 0.388, 0.337],
-        [0.997, 0.997, 0.997, 0.997, 0.997, 0.997, 0.997, 0.994, 0.986, 0.957, 0.905, 0.824, 0.731, 0.651, 0.581, 0.469, 0.389, 0.337]
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.999,
+          0.996,
+          0.99,
+          0.963,
+          0.913,
+          0.837,
+          0.747,
+          0.661,
+          0.588,
+          0.475,
+          0.392,
+          0.341
+        ],
+        [
+          0.996,
+          0.995,
+          0.995,
+          0.995,
+          0.995,
+          0.995,
+          0.994,
+          0.992,
+          0.985,
+          0.959,
+          0.908,
+          0.831,
+          0.741,
+          0.656,
+          0.587,
+          0.475,
+          0.391,
+          0.339
+        ],
+        [
+          0.993,
+          0.993,
+          0.993,
+          0.994,
+          0.994,
+          0.994,
+          0.994,
+          0.991,
+          0.984,
+          0.956,
+          0.905,
+          0.824,
+          0.731,
+          0.65,
+          0.581,
+          0.47,
+          0.388,
+          0.337
+        ],
+        [
+          0.997,
+          0.997,
+          0.997,
+          0.997,
+          0.997,
+          0.997,
+          0.997,
+          0.994,
+          0.986,
+          0.957,
+          0.905,
+          0.824,
+          0.731,
+          0.651,
+          0.581,
+          0.469,
+          0.389,
+          0.337
+        ]
       ],
       "proton_flux_50mev_cm2_s": [
-        [8.68, 16.3, 27.7, 43.6, 64.9, 92.7, 127, 168, 218, 345, 516, 751, 1080, 1510, 2050, 3430, 5020, 6630],
-        [8.1, 13.2, 20, 29.4, 41.7, 57.8, 77.9, 101, 129, 199, 295, 424, 603, 844, 1130, 1870, 2730, 3620],
-        [5.81, 9.53, 14.6, 21.4, 30.5, 42.5, 57.2, 74.9, 96.8, 153, 228, 329, 474, 666, 904, 1500, 2190, 2920],
-        [5.17, 8.74, 13.8, 20.7, 29.8, 41, 55.6, 73.1, 95.2, 149, 220, 318, 461, 649, 880, 1450, 2130, 2840]
+        [
+          8.68,
+          16.3,
+          27.7,
+          43.6,
+          64.9,
+          92.7,
+          127,
+          168,
+          218,
+          345,
+          516,
+          751,
+          1080,
+          1510,
+          2050,
+          3430,
+          5020,
+          6630
+        ],
+        [
+          8.1,
+          13.2,
+          20,
+          29.4,
+          41.7,
+          57.8,
+          77.9,
+          101,
+          129,
+          199,
+          295,
+          424,
+          603,
+          844,
+          1130,
+          1870,
+          2730,
+          3620
+        ],
+        [
+          5.81,
+          9.53,
+          14.6,
+          21.4,
+          30.5,
+          42.5,
+          57.2,
+          74.9,
+          96.8,
+          153,
+          228,
+          329,
+          474,
+          666,
+          904,
+          1500,
+          2190,
+          2920
+        ],
+        [
+          5.17,
+          8.74,
+          13.8,
+          20.7,
+          29.8,
+          41,
+          55.6,
+          73.1,
+          95.2,
+          149,
+          220,
+          318,
+          461,
+          649,
+          880,
+          1450,
+          2130,
+          2840
+        ]
       ]
     }
   },
-
   "limits": {
     "min_first_mode_hz": 0.01,
     "max_deployed_area_heritage_m2": 3000,
@@ -458,10 +3317,514 @@
       "max_rigid_span_m": 800,
       "max_debris_hits_per_year": 10,
       "structure_overhead": 0.12,
-      "approx": ["max_rigid_span_m", "max_debris_hits_per_year", "structure_overhead"]
+      "approx": [
+        "max_rigid_span_m",
+        "max_debris_hits_per_year",
+        "structure_overhead"
+      ]
     },
-    "approx": ["min_first_mode_hz", "max_deployed_area_heritage_m2", "max_propellant_fraction", "min_cluster_spacing_spans"],
-    "sources": ["estimate"],
+    "approx": [
+      "min_first_mode_hz",
+      "max_deployed_area_heritage_m2",
+      "max_propellant_fraction",
+      "min_cluster_spacing_spans"
+    ],
+    "sources": [
+      "estimate"
+    ],
     "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart)."
-  }
+  },
+  "hosts": [
+    {
+      "id": "vera_nvl72",
+      "name": "Vera CPU + NVLink 6 switches + NICs (per Rubin GPU)",
+      "kw_per_gpu": 0.5,
+      "kg_per_gpu": 7,
+      "l_per_gpu": 2.7,
+      "usd_per_gpu": 10000,
+      "cpus_per_gpu": 0.5,
+      "approx": [
+        "kw_per_gpu",
+        "kg_per_gpu",
+        "l_per_gpu",
+        "usd_per_gpu"
+      ],
+      "sources": [
+        "nvidia_rubin",
+        "supermicro_nvl72"
+      ],
+      "notes": "Everything in an NVL72 rack that is not a GPU: 36 Vera CPUs and their memory, 9 NVLink switch trays, network cards, power shelves. Shared per GPU."
+    },
+    {
+      "id": "grace_nvl72",
+      "name": "Grace CPU + NVLink 5 switches + NICs (per B300 GPU)",
+      "kw_per_gpu": 0.5,
+      "kg_per_gpu": 7,
+      "l_per_gpu": 6.6,
+      "usd_per_gpu": 8000,
+      "cpus_per_gpu": 0.5,
+      "approx": [
+        "kw_per_gpu",
+        "kg_per_gpu",
+        "l_per_gpu",
+        "usd_per_gpu"
+      ],
+      "sources": [
+        "supermicro_nvl72"
+      ],
+      "notes": "GB300 NVL72 rack ~135 kW for 72 GPUs."
+    },
+    {
+      "id": "venice_helios",
+      "name": "EPYC Venice CPU + UALink/Ethernet switches (per MI455X)",
+      "kw_per_gpu": 0.5,
+      "kg_per_gpu": 7,
+      "l_per_gpu": 3,
+      "usd_per_gpu": 8000,
+      "cpus_per_gpu": 0.25,
+      "approx": [
+        "kw_per_gpu",
+        "kg_per_gpu",
+        "l_per_gpu",
+        "usd_per_gpu"
+      ],
+      "sources": [
+        "amd_mi455x"
+      ],
+      "notes": "Helios rack: 72 MI455X, assumed NVL72-like overhead."
+    },
+    {
+      "id": "tpu_host",
+      "name": "TPU host CPU + optical circuit switch share",
+      "kw_per_gpu": 0.25,
+      "kg_per_gpu": 4,
+      "l_per_gpu": 1.5,
+      "usd_per_gpu": 4000,
+      "cpus_per_gpu": 0.25,
+      "approx": [
+        "kw_per_gpu",
+        "kg_per_gpu",
+        "l_per_gpu",
+        "usd_per_gpu"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "One host per 4 TPUs."
+    },
+    {
+      "id": "trn_host",
+      "name": "Trainium host CPU + NeuronLink switch share",
+      "kw_per_gpu": 0.25,
+      "kg_per_gpu": 4,
+      "l_per_gpu": 1.5,
+      "usd_per_gpu": 4000,
+      "cpus_per_gpu": 0.25,
+      "approx": [
+        "kw_per_gpu",
+        "kg_per_gpu",
+        "l_per_gpu",
+        "usd_per_gpu"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "Assumed like the TPU host."
+    },
+    {
+      "id": "x86_hgx",
+      "name": "x86 host + NVSwitch (HGX 8-GPU board share)",
+      "kw_per_gpu": 0.5,
+      "kg_per_gpu": 10,
+      "l_per_gpu": 6,
+      "usd_per_gpu": 8000,
+      "cpus_per_gpu": 0.25,
+      "approx": [
+        "kg_per_gpu",
+        "l_per_gpu",
+        "usd_per_gpu"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "DGX H100: 10.2 kW for 8 GPUs, so ~0.55 kW of host per GPU."
+    }
+  ],
+  "pmad": [
+    {
+      "id": "pmad_hv",
+      "name": "High-voltage power conditioning and distribution (PMAD)",
+      "efficiency": 0.92,
+      "kg_per_kw": 2.0,
+      "l_per_kw": 3,
+      "usd_per_kw": 2000,
+      "approx": [
+        "kg_per_kw",
+        "l_per_kw",
+        "usd_per_kw"
+      ],
+      "sources": [
+        "turyshev",
+        "estimate"
+      ],
+      "notes": "Array regulators, high-voltage bus, converters to the rack 48-800 V, harness. ~2 kg/kW for MW-class high-voltage buses (Turyshev); small satellites run ~5 kg/kW."
+    }
+  ],
+  "adcs": [
+    {
+      "id": "cmg_large",
+      "name": "Control moment gyroscope (ISS class)",
+      "momentum_nms": 4760,
+      "mass_kg": 270,
+      "power_w": 150,
+      "volume_l": 500,
+      "price_usd": 8000000,
+      "approx": [
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "honeywell_cmg"
+      ],
+      "notes": "The ISS keeps its attitude with four of these. Needed once the wings are long enough that drag and light pressure twist the satellite."
+    },
+    {
+      "id": "rw_hr16",
+      "name": "Reaction wheel (Honeywell HR16 class)",
+      "momentum_nms": 150,
+      "mass_kg": 12,
+      "power_w": 80,
+      "volume_l": 20,
+      "price_usd": 500000,
+      "approx": [
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "honeywell_hr16"
+      ],
+      "notes": "Standard on large satellites. Cheap and light, but stores 30x less momentum than a CMG."
+    },
+    {
+      "id": "rw_small",
+      "name": "Small reaction wheel (Blue Canyon RWP500 class)",
+      "momentum_nms": 0.5,
+      "mass_kg": 0.75,
+      "power_w": 5,
+      "volume_l": 0.5,
+      "price_usd": 60000,
+      "approx": [
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "bct_rw"
+      ],
+      "notes": "For demonstrators of a few hundred kilograms."
+    }
+  ],
+  "avionics": [
+    {
+      "id": "bus_avionics",
+      "name": "Bus avionics: flight computer, star trackers, GNSS, TT&C radio",
+      "mass_kg": 60,
+      "power_w": 400,
+      "volume_l": 80,
+      "price_usd": 3000000,
+      "approx": [
+        "mass_kg",
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "Redundant flight computers, 3 star trackers, sun sensors, GNSS receivers and an S-band telemetry radio for a large satellite."
+    },
+    {
+      "id": "smallsat_avionics",
+      "name": "Small-satellite avionics",
+      "mass_kg": 8,
+      "power_w": 60,
+      "volume_l": 10,
+      "price_usd": 400000,
+      "approx": [
+        "mass_kg",
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "For demonstrators of a few kW."
+    }
+  ],
+  "downlinks": [
+    {
+      "id": "ka_band",
+      "name": "Ka-band downlink (~2 Gbit/s)",
+      "gbps": 2,
+      "mass_kg": 20,
+      "power_w": 200,
+      "volume_l": 40,
+      "price_usd": 1500000,
+      "approx": [
+        "mass_kg",
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "Training needs little ground link: data is uploaded once and checkpoints come back down."
+    },
+    {
+      "id": "optical_ground",
+      "name": "Optical ground link (~100 Gbit/s, weather dependent)",
+      "gbps": 100,
+      "mass_kg": 25,
+      "power_w": 150,
+      "volume_l": 50,
+      "price_usd": 3000000,
+      "approx": [
+        "gbps",
+        "mass_kg",
+        "power_w",
+        "volume_l",
+        "price_usd"
+      ],
+      "sources": [
+        "estimate"
+      ],
+      "notes": "Clouds block it: needs several ground stations."
+    }
+  ],
+  "adcs_model": {
+    "cp_cg_offset_fraction": 0.05,
+    "srp_n_m2": 4.56e-06,
+    "margin": 2,
+    "slew_deg": 0,
+    "approx": [
+      "cp_cg_offset_fraction",
+      "margin"
+    ],
+    "sources": [
+      "estimate"
+    ],
+    "notes": "Disturbance torques (drag and light pressure acting 5 % of the span off the centre of mass, plus the gravity gradient on the wings at a 1 degree pointing error) accumulate for a quarter orbit before desaturation; x2 margin, at least 4 units for redundancy.",
+    "gg_error_deg": 1
+  },
+  "models": [
+    {
+      "id": "deepseek_v4_pro",
+      "name": "DeepSeek-V4-Pro",
+      "developer": "DeepSeek",
+      "released": "2026-08",
+      "open_weights": true,
+      "params_t": 1.6,
+      "active_fraction": 0.030625,
+      "tokens_t": 33,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.5,
+      "architecture": "MoE, 384 routed experts (6 + 1 shared active)",
+      "attention": "Hybrid compressed sparse attention (CSA + HCA)",
+      "context_k": 1000,
+      "precision": "FP8, FP4 routed experts (QAT)",
+      "optimizer": "Muon",
+      "approx": [
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "deepseek_v4"
+      ],
+      "notes": "Largest open model with disclosed tokens.",
+      "kind": "training"
+    },
+    {
+      "id": "kimi_k3",
+      "name": "Kimi K3",
+      "developer": "Moonshot AI",
+      "released": "2026-07",
+      "open_weights": true,
+      "params_t": 2.78,
+      "active_fraction": 0.03741007194244604,
+      "tokens_t": 40,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.5,
+      "architecture": "MoE, 896 routed experts (16 + 2 shared active)",
+      "attention": "Hybrid: 69 linear (Kimi Delta) + 24 gated MLA layers",
+      "context_k": 1000,
+      "precision": "MXFP4 experts, MXFP8 activations (QAT)",
+      "optimizer": "Muon (per head)",
+      "approx": [
+        "tokens_t",
+        "active_fraction",
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "kimi_k3"
+      ],
+      "notes": "Pretraining tokens not disclosed: 40T assumed. Active parameters: 104B in the config summary, other reports say ~50B.",
+      "kind": "training"
+    },
+    {
+      "id": "qwen38_2t4",
+      "name": "Qwen3.8-2.4T-A95B",
+      "developer": "Alibaba (Qwen)",
+      "released": "2026-08",
+      "open_weights": true,
+      "params_t": 2.4,
+      "active_fraction": 0.03958333333333334,
+      "tokens_t": 40,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE, 512 experts (10 + 1 shared active)",
+      "attention": "Hybrid: 69 Gated DeltaNet (linear) + 23 gated full attention",
+      "context_k": 262,
+      "precision": "Not disclosed (BF16/FP8 assumed)",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "qwen38"
+      ],
+      "notes": "Tokens not disclosed: 40T assumed (Qwen3 used 36T).",
+      "kind": "training"
+    },
+    {
+      "id": "glm_53",
+      "name": "GLM-5.3",
+      "developer": "Z.ai",
+      "released": "2026-08",
+      "open_weights": true,
+      "params_t": 0.744,
+      "active_fraction": 0.053763440860215055,
+      "tokens_t": 30,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (744B, 40B active)",
+      "attention": "Hybrid: Kimi Delta (linear) + DeepSeek Sparse Attention",
+      "context_k": 1000,
+      "precision": "Not disclosed",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "glm53"
+      ],
+      "notes": "Base pretrained on 30T tokens.",
+      "kind": "training"
+    },
+    {
+      "id": "mistral_large_4",
+      "name": "Mistral Large 4",
+      "developer": "Mistral AI",
+      "released": "2026-09",
+      "open_weights": true,
+      "params_t": 1.0,
+      "active_fraction": 0.052,
+      "tokens_t": 30,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (1T, 52B active)",
+      "attention": "Not disclosed",
+      "context_k": 0,
+      "precision": "Not disclosed",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "model_tracker"
+      ],
+      "notes": "Size from the release name (1T-A52B). Tokens not disclosed: 30T assumed. European.",
+      "kind": "training"
+    },
+    {
+      "id": "frontier_closed_2026",
+      "name": "Closed frontier, GPT-6 class",
+      "developer": "OpenAI / Google / Anthropic / xAI class",
+      "released": "2026-09",
+      "open_weights": false,
+      "params_t": 8,
+      "active_fraction": 0.0625,
+      "tokens_t": 310,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.3,
+      "architecture": "MoE (sizes not disclosed: 8T total, 500B active assumed)",
+      "attention": "Not disclosed",
+      "context_k": 1000,
+      "precision": "FP8 / FP4 assumed",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "params_t",
+        "active_fraction",
+        "tokens_t",
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "epoch_gpt6",
+        "model_tracker"
+      ],
+      "notes": "Closed labs publish no sizes. This class is sized to Epoch AI's estimate for GPT-6 Astra (~9.4e26 FLOP, trained on >=100k GB200): 6 x 0.5T active x 310T tokens = 9.3e26 FLOP.",
+      "kind": "training"
+    },
+    {
+      "id": "next_frontier_1e28",
+      "name": "Next frontier (10x compute, 2028 projection)",
+      "developer": "Projection",
+      "released": "2028",
+      "open_weights": false,
+      "params_t": 30,
+      "active_fraction": 0.05,
+      "tokens_t": 1100,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.5,
+      "architecture": "MoE (30T, 1.5T active, projection)",
+      "attention": "Hybrid linear + sparse (trend)",
+      "context_k": 1000,
+      "precision": "FP4-heavy (trend)",
+      "optimizer": "Muon-class (trend)",
+      "approx": [
+        "params_t",
+        "active_fraction",
+        "tokens_t",
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "estimate",
+        "epoch_gpt6"
+      ],
+      "notes": "One order of magnitude above the 2026 frontier (~1e28 FLOP), the scale orbital datacenters are pitched for.",
+      "kind": "training"
+    }
+  ]
 }

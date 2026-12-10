@@ -1,7 +1,7 @@
 // Scenario = one satellite design, grouped into nodes (a lone satellite or an
 // assembled station of N cells), flown as a fleet, running a workload.
 // Produces budgets and the list of physical limits sorted by how close they are.
-import type { Catalog, Limit, Scenario } from "./types";
+import type { Catalog, Gpu, Limit, Model, Scenario } from "./types";
 import { evaluateSatellite, type SatelliteResult } from "./satellite";
 import { debrisFlux, neighbourDistanceKm } from "./orbit";
 import { find } from "./catalog";
@@ -18,9 +18,13 @@ export interface ScenarioResult {
     launch_years: number; neighbour_km: number; pflops_fp8: number; pflops_fp4: number;
   };
   workload: {
-    name: string; kind: "training" | "inference"; min_gpus_per_replica: number; fits_in_node: boolean;
+    id: string; name: string; kind: "training"; min_gpus_per_replica: number; fits_in_node: boolean;
     required_gbps_per_node: number; provided_gbps_per_node: number; efficiency: number;
-    train_days: number | null; tokens_per_s: number | null; feasible: boolean; note: string;
+    /** Training FLOPs of the model (6 x active parameters x tokens). */
+    flops: number;
+    /** Dense training throughput of one GPU for this model's FP8/FP4 mix, PFLOPS. */
+    pflops_per_gpu: number;
+    train_days: number | null; feasible: boolean; note: string;
   };
   radiation: RestartWaste & { domain_gpus: number };
   cost_usd: { capex: number; total: number; per_mw_20y: number; vs_ground: number };
@@ -36,7 +40,17 @@ function lim(
   return { id, label, group, value, limit, unit, ratio, scales, detail, approx, soft };
 }
 
-/** Limits that only depend on one satellite / cell. */
+/** Training FLOPs: 6 x active parameters x tokens. */
+export function trainingFlops(wl: Model): number {
+  return 6 * wl.params_t * 1e12 * wl.active_fraction * wl.tokens_t * 1e12;
+}
+
+/** Dense training PFLOPS of one GPU for a model that runs `fp4_fraction` of its FLOPs in FP4. */
+export function trainPflopsPerGpu(gpu: Gpu, wl: Model): number {
+  const f = Math.max(0, Math.min(1, wl.fp4_fraction ?? 0));
+  return 1 / ((1 - f) / gpu.pflops_fp8 + f / gpu.pflops_fp4_train);
+}
+
 /** Compute-efficiency factor of DiLoCo with M replicas: 1 / (1 + k log2(M)^2). */
 export function dilocoReplicaFactor(replicas: number, cat: Catalog): number {
   const k = cat.networking.diloco_replica_penalty ?? 0;
@@ -46,7 +60,19 @@ export function dilocoReplicaFactor(replicas: number, cat: Catalog): number {
 export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog): Limit[] {
   const L = cat.limits;
   const launcher = find(cat.launchers, sc.satellite.launcher);
-  return [
+  // Parts the user sized by hand are checked against what the loads need.
+  const z = sat.sizing;
+  const checked: Limit[] = [];
+  if (!z.solar_kw.auto) checked.push(
+    lim("power_supply", "Solar array supply (end of life)", "power", 1, sat.power.supply_ratio, "×", false,
+      `The installed array gives ${(sat.power.supply_ratio * 100).toFixed(0)} % of what the loads and the battery recharge need at end of life.`, true, false));
+  if (!z.battery_kwh.auto) checked.push(
+    lim("battery_energy", "Battery energy", "power", sat.sizing.battery_kwh.required, sat.sizing.battery_kwh.installed, "kWh", false,
+      "Energy to ride through the worst eclipse at the chosen load, plus a safe-mode reserve, at the allowed depth of discharge.", true));
+  if (!z.adcs_units.auto) checked.push(
+    lim("adcs_momentum", "Attitude control momentum", "structure", sat.adcs.momentum_nms, sat.adcs.units > 1 ? (sat.adcs.units - 1) * find(cat.adcs, sat.parts.adcs).momentum_nms : 0, "N·m·s", true,
+      `Drag, light pressure and gravity gradient twist the satellite by ~${sat.adcs.torque_mn_m.toFixed(1)} mN·m; the wheels must soak it up for a quarter orbit (one unit kept spare).`, true));
+  return [...checked,
     lim("launch_mass", `Launcher mass (${launcher.name})`, "launch", sat.mass_kg.total / 1000, launcher.payload_t, "t", true,
       "Satellite mass against what the launcher puts in low orbit. At ~40 kg/kW this is usually the first wall.", false),
     lim("launch_volume", `Fairing volume (${launcher.name})`, "launch", sat.volume_l.packed / 1000, launcher.usable_volume_m3, "m³", true,
@@ -70,7 +96,7 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
 
 export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   const sat = evaluateSatellite(sc.satellite, cat);
-  const wl = find(cat.workloads, sc.workload);
+  const wl = find(cat.models, sc.workload);
   const gpu = find(cat.gpus, sc.satellite.gpu);
   const isl = find(cat.isl_terminals, sc.satellite.isl);
   const launcher = find(cat.launchers, sc.satellite.launcher);
@@ -100,53 +126,41 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     pflops_fp8: sat.perf.pflops_fp8 * cells * nodes, pflops_fp4: sat.perf.pflops_fp4 * cells * nodes,
   };
 
-  // ---- Workload ------------------------------------------------------------
+  // ---- Model to train ------------------------------------------------------
   const minGpus = Math.ceil((wl.params_t * 1e12 * wl.bytes_per_param) / (gpu.hbm_gb * 1e9));
   const fits = node.gpus >= minGpus;
   let required = 0;
   let effFactor = 1;
   let note = "";
   let feasible = true;
-  if (wl.kind === "training") {
-    if (nodes === 1) {
-      required = 0;
-      note = fits ? "Single node: training stays inside the node." : "The model does not fit in this node and there is no other node to share it with.";
-      feasible = fits;
-    } else if (fits && sc.strategy === "diloco") {
-      required = net.diloco_gbps_per_node;
-      effFactor = net.diloco_efficiency * dilocoReplicaFactor(nodes, cat);
-      note = "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node).";
-    } else {
-      required = net.sync_gbps_per_gpu * node.gpus;
-      note = fits
-        ? "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
-        : "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.";
-      feasible = fleet.gpus >= minGpus;
-    }
-  } else {
-    required = net.inference_gbps_per_gpu * node.gpus;
+  if (nodes === 1) {
+    required = 0;
+    note = fits ? "Single node: training stays inside the node." : "The model does not fit in this node and there is no other node to share it with.";
     feasible = fits;
-    note = fits ? "Each node serves complete model replicas." : "The model weights do not fit in one node.";
+  } else if (fits && sc.strategy === "diloco") {
+    required = net.diloco_gbps_per_node;
+    effFactor = net.diloco_efficiency * dilocoReplicaFactor(nodes, cat);
+    note = "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node).";
+  } else {
+    required = net.sync_gbps_per_gpu * node.gpus;
+    note = fits
+      ? "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
+      : "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.";
+    feasible = fleet.gpus >= minGpus;
   }
   const provided = node.isl_gbps;
   const bwFactor = required > 0 ? Math.min(1, provided / required) : 1;
   // Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
-  const domain = wl.kind === "training"
-    ? (nodes === 1 || (fits && sc.strategy === "diloco") ? node.gpus : fleet.gpus)
-    : Math.min(minGpus, node.gpus);
-  const rw = restartWaste(domain, sat.radiation, cat, wl.kind);
-  const efficiency = feasible ? wl.mfu * effFactor * bwFactor * rw.goodput : 0;
+  const domain = nodes === 1 || (fits && sc.strategy === "diloco") ? node.gpus : fleet.gpus;
+  const rw = restartWaste(domain, sat.radiation, cat, "training");
+  // An array that cannot carry the load throttles the GPUs.
+  const powerFactor = Math.min(1, sat.power.supply_ratio);
+  const efficiency = feasible ? wl.mfu * effFactor * bwFactor * rw.goodput * powerFactor : 0;
   const avail = cat.economics.availability;
-  let trainDays: number | null = null;
-  let tokensPerS: number | null = null;
-  if (wl.kind === "training") {
-    const flops = 6 * wl.params_t * 1e12 * wl.active_fraction * wl.tokens_t * 1e12;
-    const rate = fleet.gpus * gpu.pflops_fp8 * 1e15 * efficiency * avail;
-    trainDays = rate > 0 ? flops / rate / 86400 : null;
-  } else {
-    const rate = fleet.gpus * gpu.pflops_fp4 * 1e15 * efficiency;
-    tokensPerS = rate > 0 ? rate / (2 * wl.params_t * 1e12 * wl.active_fraction) : 0;
-  }
+  const flops = trainingFlops(wl);
+  const pfPerGpu = trainPflopsPerGpu(gpu, wl);
+  const rate = fleet.gpus * pfPerGpu * 1e15 * efficiency * avail;
+  const trainDays = rate > 0 ? flops / rate / 86400 : null;
 
   // ---- Cost ------------------------------------------------------------------
   const capex = sat.cost_usd.capex * cells * overhead * nodes;
@@ -165,11 +179,11 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
         "Untrackable 1–10 cm impacts per year on the whole sheet; each one needs inspection or a cell swap.", true, false, true),
     );
   }
-  if (wl.kind === "training") {
+  {
     limits.push(lim("radiation_restarts", "Radiation restarts (marginal compute)", "radiation", rw.marginal, 1, "", true,
       `Proton hits crash a GPU or its host ~${rw.interrupts_per_day.toFixed(rw.interrupts_per_day < 10 ? 1 : 0)} times a day in this ${Math.round(domain)}-GPU synchronous group; each crash rolls the whole group back to its last checkpoint (${(rw.waste * 100).toFixed(0)} % of the time lost). Above 1, adding GPUs to the group lowers its useful compute.`));
   }
-  if (nodes > 1 || (wl.kind === "training" && !fits)) {
+  if (nodes > 1 || !fits) {
     if (required > 0) {
       limits.push(lim("isl_bandwidth", "Laser link bandwidth per node", "network", required / 1000, provided / 1000, "Tbit/s", true,
         `${note} Provided by ${sc.satellite.isl_count * cells} × ${isl.name}.`, true));
@@ -184,7 +198,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
         `Nodes flying in formation must stay ~${spans} spans apart (span ${span.toFixed(0)} m).`));
     }
   }
-  if (!fits && (nodes === 1 || wl.kind === "inference")) {
+  if (!fits && nodes === 1) {
     limits.push(lim("model_fit", `Model fits in one node (${wl.name})`, "workload", minGpus, node.gpus, "GPUs", false,
       `${wl.params_t}T parameters × ${wl.bytes_per_param} bytes need ${minGpus} GPUs of ${gpu.hbm_gb} GB HBM.`, false));
   }
@@ -199,9 +213,9 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   return {
     sat, node, fleet,
     workload: {
-      name: wl.name, kind: wl.kind, min_gpus_per_replica: minGpus, fits_in_node: fits,
+      id: wl.id, name: wl.name, kind: "training", min_gpus_per_replica: minGpus, fits_in_node: fits,
       required_gbps_per_node: required, provided_gbps_per_node: provided, efficiency,
-      train_days: trainDays, tokens_per_s: tokensPerS, feasible, note,
+      flops, pflops_per_gpu: pfPerGpu, train_days: trainDays, feasible, note,
     },
     radiation: { domain_gpus: domain, ...rw },
     cost_usd: { capex, total, per_mw_20y, vs_ground: per_mw_20y / cat.economics.ground_usd_per_mw_20y },
@@ -229,9 +243,9 @@ export function scalingWalls(sc: Scenario, cat: Catalog, maxSize?: number): Scal
       ? { ...sc, fleet: { ...sc.fleet, planes: 1, per_plane: 1 }, node: { ...sc.node, cells: size } }
       : { ...sc, fleet: { ...sc.fleet, planes: 1, per_plane: 1 }, satellite: { ...sc.satellite, gpu_count: size } };
   const kwPer = (size: number) =>
-    station ? evaluateSatellite(sc.satellite, cat).power.compute_kw * size : size * find(cat.gpus, sc.satellite.gpu).power_kw;
+    station ? evaluateSatellite(sc.satellite, cat).power.compute_kw * size : evaluateSatellite({ ...sc.satellite, gpu_count: size }, cat).power.compute_kw;
 
-  const cellLevel = new Set(["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat"]);
+  const cellLevel = new Set(["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat", "adcs_momentum"]);
   const probe = evaluateScenario(make(1), cat).limits.filter(
     (l) => l.scales && l.id !== "budget" && l.id !== "launch_cadence" && !(station && cellLevel.has(l.id)),
   );

@@ -4,8 +4,9 @@ import { describe, expect, test } from "vitest";
 import reference from "../../../../data/reference_results.json";
 import { catalog, presets } from "../catalog";
 import { evaluateScenario, scalingWalls } from "../scenario";
+import type { Scenario } from "../types";
 
-type Cases = Record<string, Record<string, number | string[] | null>>;
+type Cases = Record<string, { scenario: Scenario; values: Record<string, number | string[] | null> }>;
 const cases = (reference as unknown as { cases: Cases }).cases;
 
 function getPath(obj: unknown, path: string): unknown {
@@ -13,12 +14,13 @@ function getPath(obj: unknown, path: string): unknown {
 }
 
 describe("TS engine == Python engine", () => {
-  for (const p of presets) {
-    test(p.id!, () => {
-      const res = evaluateScenario(p, catalog);
-      const ref = cases[p.id!];
-      expect(ref, `missing reference for ${p.id}`).toBeDefined();
-      for (const [key, expected] of Object.entries(ref)) {
+  test("every preset has a reference case", () => {
+    for (const p of presets) expect(cases[p.id!], `missing reference for ${p.id}`).toBeDefined();
+  });
+  for (const [id, { scenario, values }] of Object.entries(cases)) {
+    test(id, () => {
+      const res = evaluateScenario(scenario, catalog);
+      for (const [key, expected] of Object.entries(values)) {
         if (key === "limits_order") {
           expect(res.limits.map((l) => l.id)).toEqual(expected);
           continue;

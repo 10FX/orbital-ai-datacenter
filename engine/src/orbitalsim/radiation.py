@@ -74,12 +74,14 @@ def dose_rate(altitude_km: float, inclination_deg: float, thickness_mm: float, c
 def shield_thickness_mm(d: dict[str, Any], gpu: dict, cat: Catalog) -> dict[str, float]:
     """Aluminium-equivalent thickness around the compute, from the shielding mass per GPU.
 
-    The shield wraps each rack as a cube of the stowed compute volume; the rack chassis, cold plates and
+    The shield wraps each rack as a cube of the stowed compute volume (GPUs and their hosts); the rack chassis, cold plates and
     the satellite's own skin and panels add a fixed inherent thickness.
     """
     R = cat["radiation"]
+    host_id = d.get("host") or gpu["host"]
+    host_l = next(h["l_per_gpu"] for h in cat["hosts"] if h["id"] == host_id)
     n = max(1, min(d["gpu_count"], gpu["gpus_per_rack"]))
-    volume_m3 = n * gpu["stowed_l"] / 1000
+    volume_m3 = n * (gpu["stowed_l"] + host_l) / 1000
     area_per_gpu = 6 * volume_m3 ** (2 / 3) / n
     added = d["shielding_kg_per_gpu"] / (area_per_gpu * R["shield_density_kg_m3"]) * 1000
     return {"area_per_gpu_m2": area_per_gpu, "added_mm": added, "total_mm": added + R["inherent_shielding_mm_al"]}

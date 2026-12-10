@@ -15,16 +15,37 @@ from .radiation import radiation_effects, solar_degradation
 
 BREAKDOWN_KEYS = (
     "compute",
+    "host",
     "shielding",
     "solar",
     "radiators",
     "thermal_loop",
     "battery",
+    "pmad",
     "isl",
+    "downlink",
+    "adcs",
+    "avionics",
     "propulsion",
     "propellant",
     "structure",
 )
+
+
+def _given(x: Any) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0
+
+
+def parts_of(d: dict[str, Any], cat: Catalog) -> dict[str, str]:
+    """Part ids of a design, with the defaults v1 designs relied on."""
+    gpu = find(cat["gpus"], d["gpu"])
+    return {
+        "host": d.get("host") or gpu["host"],
+        "pmad": d.get("pmad") or cat["pmad"][0]["id"],
+        "avionics": d.get("avionics") or cat["avionics"][0]["id"],
+        "downlink": d.get("downlink") or cat["downlinks"][0]["id"],
+        "adcs": d.get("adcs") or cat["adcs"][0]["id"],
+    }
 
 
 def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
@@ -35,36 +56,109 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     isl = find(cat["isl_terminals"], d["isl"])
     thr = find(cat["thrusters"], d["thruster"])
     launcher = find(cat["launchers"], d["launcher"])
+    parts = parts_of(d, cat)
+    host = find(cat["hosts"], parts["host"])
+    pmad = find(cat["pmad"], parts["pmad"])
+    avio = find(cat["avionics"], parts["avionics"])
+    dl = find(cat["downlinks"], parts["downlink"])
+    cmg = find(cat["adcs"], parts["adcs"])
+    dl_count = max(0, d.get("downlink_count", 1) if d.get("downlink_count") is not None else 1)
     ph = cat["physics"]
-    pw = cat["power"]
+    tl = cat["thermal_loop"]
+    am = cat["adcs_model"]
 
     orbit = orbit_info(d["altitude_km"], d["orbit"], d["inclination_deg"], d["beta_worst_deg"], cat)
     radiation = radiation_effects(d, gpu, orbit["inclination_deg"], cat)
     degradation = solar_degradation(solar["degradation_per_year"], d["altitude_km"], orbit["inclination_deg"], cat)
 
-    # ---- Power ----------------------------------------------------------
-    compute_kw = d["gpu_count"] * gpu["power_kw"]
-    isl_kw = d["isl_count"] * isl["power_w"] / 1000
-    housekeeping_kw = pw["housekeeping_fraction"] * compute_kw
-    load_kw = compute_kw + isl_kw + housekeeping_kw
+    solar_kw_set = _given(d.get("solar_kw"))
+    radiator_set = _given(d.get("radiator_m2")) and d["radiator_m2"] > 0
+    battery_set = _given(d.get("battery_kwh"))
+    adcs_set = _given(d.get("adcs_count"))
 
-    eclipse_h, sun_h = orbit["eclipse_min"] / 60, orbit["sun_min"] / 60
-    eclipse_energy_kwh = load_kw * d["eclipse_load_fraction"] * eclipse_h
-    reserve_kwh = housekeeping_kw * pw["safe_mode_reserve_h"]
-    battery_kwh = (eclipse_energy_kwh + reserve_kwh) / bat["depth_of_discharge"]
+    adcs_units = d["adcs_count"] if adcs_set else 4
+    adcs_required = 4
+    torque = momentum = 0.0
+    supply_ratio = 1.0
+    radiator_temp = d["radiator_temp_k"]
 
-    recharge_kw = eclipse_energy_kwh / (sun_h * bat["round_trip"]) if sun_h > 0 else 0.0
-    array_eol_kw = (load_kw + recharge_kw) / pw["pmad_efficiency"]
-    array_bol_kw = array_eol_kw / (1 - degradation) ** d["lifetime_years"]
-    pmad_loss_kw = array_eol_kw * (1 - pw["pmad_efficiency"])
-    solar_area = array_bol_kw * 1000 / (ph["solar_constant_w_m2"] * solar["efficiency"] * solar["packing"])
+    # Power, heat and attitude control depend on each other: iterate a few passes.
+    for _ in range(4):
+        # ---- Power ---------------------------------------------------------
+        gpu_kw = d["gpu_count"] * gpu["power_kw"]
+        host_kw = d["gpu_count"] * host["kw_per_gpu"]
+        compute_kw = gpu_kw + host_kw
+        isl_kw = d["isl_count"] * isl["power_w"] / 1000
+        pumps_kw = compute_kw * tl["pump_w_per_kw_heat"] / 1000
+        housekeeping_kw = (avio["power_w"] + dl_count * dl["power_w"] + adcs_units * cmg["power_w"]) / 1000 + pumps_kw
+        load_kw = compute_kw + isl_kw + housekeeping_kw
 
-    # ---- Heat -----------------------------------------------------------
-    heat_kw = load_kw + pmad_loss_kw
-    emitted = rad["emissivity"] * ph["stefan_boltzmann"] * d["radiator_temp_k"] ** 4
-    flux_w_m2 = rad["faces"] * max(1.0, emitted - rad["absorbed_w_m2_per_face"])
-    radiator_area = heat_kw * 1000 / flux_w_m2
-    junction_k = d["radiator_temp_k"] + cat["thermal_loop"]["chip_to_radiator_dt_k"]
+        eclipse_h, sun_h = orbit["eclipse_min"] / 60, orbit["sun_min"] / 60
+        eclipse_energy_kwh = load_kw * d["eclipse_load_fraction"] * eclipse_h
+        reserve_kwh = housekeeping_kw * cat["power"]["safe_mode_reserve_h"]
+        battery_required = (eclipse_energy_kwh + reserve_kwh) / bat["depth_of_discharge"]
+        battery_kwh = d["battery_kwh"] if battery_set else battery_required
+
+        recharge_kw = eclipse_energy_kwh / (sun_h * bat["round_trip"]) if sun_h > 0 else 0.0
+        needed_eol = (load_kw + recharge_kw) / pmad["efficiency"]
+        life = (1 - degradation) ** d["lifetime_years"]
+        array_required_bol = needed_eol / life
+        array_bol_kw = d["solar_kw"] if solar_kw_set else array_required_bol
+        array_eol_kw = array_bol_kw * life
+        supply_ratio = array_eol_kw / needed_eol if needed_eol > 0 else 1.0
+        pmad_loss_kw = min(array_eol_kw, needed_eol) * (1 - pmad["efficiency"])
+        solar_area = array_bol_kw * 1000 / (ph["solar_constant_w_m2"] * solar["efficiency"] * solar["packing"])
+
+        # ---- Heat ----------------------------------------------------------
+        heat_kw = load_kw + pmad_loss_kw
+        emitted = rad["emissivity"] * ph["stefan_boltzmann"] * d["radiator_temp_k"] ** 4
+        flux_w_m2 = rad["faces"] * max(1.0, emitted - rad["absorbed_w_m2_per_face"])
+        radiator_required = heat_kw * 1000 / flux_w_m2
+        if radiator_set:
+            # Fixed area: the radiator runs as hot as it must to reject the heat.
+            radiator_area = d["radiator_m2"]
+            per_face = heat_kw * 1000 / (radiator_area * rad["faces"]) + rad["absorbed_w_m2_per_face"]
+            radiator_temp = (per_face / (rad["emissivity"] * ph["stefan_boltzmann"])) ** 0.25
+            flux_w_m2 = heat_kw * 1000 / radiator_area
+        else:
+            radiator_area = radiator_required
+            radiator_temp = d["radiator_temp_k"]
+
+        # ---- Attitude control ------------------------------------------------
+        span = max(math.sqrt(solar_area * solar["aspect_ratio"] / max(1, d["solar_wings"])), 1) * 2
+        arm = am["cp_cg_offset_fraction"] * span
+        v = orbit["velocity_km_s"] * 1000
+        drag_t = (
+            0.5
+            * air_density(d["altitude_km"], cat)
+            * v**2
+            * ph["drag"]["cd"]
+            * ph["drag"]["frontal_area_fraction"]
+            * (solar_area + radiator_area)
+        )
+        srp_n = am["srp_n_m2"] * solar_area
+        r = orbit["radius_km"] * 1000
+        wing_mass = array_bol_kw * 1000 / solar["w_per_kg"] + radiator_area * rad["kg_per_m2"]
+        inertia = wing_mass * span**2 / 12
+        gg = 3 * (ph["mu_km3_s2"] * 1e9) / r**3 * inertia * math.sin(2 * am["gg_error_deg"] * math.pi / 180) / 2
+        torque = (drag_t + srp_n) * arm + gg
+        momentum = torque * (orbit["period_min"] * 60) / 4 * am["margin"]
+
+        def units_for(u: dict, momentum: float = momentum) -> int:
+            return max(4, math.ceil(momentum / u["momentum_nms"]) + 1)
+
+        if not d.get("adcs"):
+            # No part chosen: take the lightest set of wheels or gyros that stores the momentum.
+            best = cat["adcs"][0]
+            for u in cat["adcs"][1:]:
+                if units_for(u) * u["mass_kg"] < units_for(best) * best["mass_kg"]:
+                    best = u
+            cmg = best
+            parts["adcs"] = cmg["id"]
+        adcs_required = units_for(cmg)
+        if not adcs_set:
+            adcs_units = adcs_required
+    junction_k = radiator_temp + tl["chip_to_radiator_dt_k"]
 
     # ---- Geometry & stiffness (first mode ~ 1/L^2) ------------------------
     wings = max(1, d["solar_wings"])
@@ -78,12 +172,17 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     # ---- Masses (kg) ----------------------------------------------------
     m = {
         "compute": d["gpu_count"] * gpu["mass_kg"],
+        "host": d["gpu_count"] * host["kg_per_gpu"],
         "shielding": d["gpu_count"] * d["shielding_kg_per_gpu"],
         "solar": array_bol_kw * 1000 / solar["w_per_kg"],
         "radiators": radiator_area * rad["kg_per_m2"],
-        "thermal_loop": heat_kw * cat["thermal_loop"]["kg_per_kw_heat"],
+        "thermal_loop": heat_kw * tl["kg_per_kw_heat"],
         "battery": battery_kwh * 1000 / bat["pack_wh_per_kg"],
+        "pmad": array_eol_kw * pmad["kg_per_kw"],
         "isl": d["isl_count"] * isl["mass_kg"],
+        "downlink": dl_count * dl["mass_kg"],
+        "adcs": adcs_units * cmg["mass_kg"],
+        "avionics": avio["mass_kg"],
         "propulsion": d["thruster_count"] * thr["mass_kg"],
         "propellant": 0.0,
         "structure": 0.0,
@@ -96,12 +195,17 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     for _ in range(6):
         rest = (
             m["compute"]
+            + m["host"]
             + m["shielding"]
             + m["solar"]
             + m["radiators"]
             + m["thermal_loop"]
             + m["battery"]
+            + m["pmad"]
             + m["isl"]
+            + m["downlink"]
+            + m["adcs"]
+            + m["avionics"]
             + m["propulsion"]
             + m["propellant"] * thr["tank_fraction"]
         )
@@ -116,12 +220,17 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     # ---- Stowed volumes (litres) ------------------------------------------
     v = {
         "compute": d["gpu_count"] * gpu["stowed_l"],
+        "host": d["gpu_count"] * host["l_per_gpu"],
         "shielding": d["gpu_count"] * d["shielding_kg_per_gpu"] / 2.7,
         "solar": array_bol_kw / solar["kw_per_m3_stowed"] * 1000,
         "radiators": radiator_area * rad["thickness_m"] * 1000,
-        "thermal_loop": heat_kw * cat["thermal_loop"]["l_per_kw_heat"],
+        "thermal_loop": heat_kw * tl["l_per_kw_heat"],
         "battery": battery_kwh * 1000 / bat["wh_per_l"],
+        "pmad": array_eol_kw * pmad["l_per_kw"],
         "isl": d["isl_count"] * isl["volume_l"],
+        "downlink": dl_count * dl["volume_l"],
+        "adcs": adcs_units * cmg["volume_l"],
+        "avionics": avio["volume_l"],
         "propulsion": d["thruster_count"] * 50,
         "propellant": m["propellant"] / thr["propellant_kg_per_l"],
         "structure": compute_kw * cat["structure"]["l_per_kw_compute"],
@@ -134,10 +243,20 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
 
     eco = cat["economics"]
     c_gpus = d["gpu_count"] * gpu["price_usd"]
+    c_host = d["gpu_count"] * host["usd_per_gpu"]
     c_solar = array_bol_kw * 1000 * solar["usd_per_w"]
-    c_bus = (dry - m["compute"] - m["solar"]) * eco["bus_usd_per_kg"]
+    # Bus: priced parts at their own price, the rest (structure, radiators, battery, tanks...) per kg.
+    priced = (
+        avio["price_usd"]
+        + dl_count * dl["price_usd"]
+        + adcs_units * cmg["price_usd"]
+        + array_eol_kw * pmad["usd_per_kw"]
+        + heat_kw * tl["usd_per_kw_heat"]
+    )
+    per_kg = dry - m["compute"] - m["host"] - m["solar"] - m["avionics"] - m["downlink"] - m["adcs"] - m["pmad"] - m["thermal_loop"]
+    c_bus = priced + per_kg * eco["bus_usd_per_kg"]
     c_launch = mass_total * launcher["usd_per_kg"]
-    capex = c_gpus + c_solar + c_bus + c_launch
+    capex = c_gpus + c_host + c_solar + c_bus + c_launch
     opex = capex * eco["opex_fraction_per_year"] * d["lifetime_years"]
     total = capex + opex
     usd_per_mw_20y = total / (compute_kw / 1000) * (20 / d["lifetime_years"]) if compute_kw > 0 else 0.0
@@ -151,6 +270,8 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         "orbit": orbit,
         "radiation": {**radiation, "solar_degradation_per_year": degradation},
         "power": dict(
+            gpu_kw=gpu_kw,
+            host_kw=host_kw,
             compute_kw=compute_kw,
             isl_kw=isl_kw,
             housekeeping_kw=housekeeping_kw,
@@ -158,15 +279,25 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             array_eol_kw=array_eol_kw,
             array_bol_kw=array_bol_kw,
             pmad_loss_kw=pmad_loss_kw,
+            supply_ratio=supply_ratio,
         ),
         "thermal": dict(
             heat_kw=heat_kw,
             flux_w_m2=flux_w_m2,
             radiator_area_m2=radiator_area,
+            radiator_temp_k=radiator_temp,
             junction_k=junction_k,
             junction_max_k=gpu["t_junction_max_k"],
         ),
-        "battery": dict(energy_kwh=battery_kwh),
+        "battery": dict(energy_kwh=battery_kwh, required_kwh=battery_required),
+        "adcs": dict(torque_mn_m=torque * 1000, momentum_nms=momentum, units=adcs_units, units_required=adcs_required),
+        "sizing": dict(
+            solar_kw=dict(required=array_required_bol, installed=array_bol_kw, auto=not solar_kw_set),
+            radiator_m2=dict(required=radiator_required, installed=radiator_area, auto=not radiator_set),
+            battery_kwh=dict(required=battery_required, installed=battery_kwh, auto=not battery_set),
+            adcs_units=dict(required=adcs_required, installed=adcs_units, auto=not adcs_set),
+        ),
+        "parts": parts,
         "propulsion": dict(drag_n=drag_n, dv_per_year_m_s=dv_per_year, dv_total_m_s=dv_total, propellant_kg=m["propellant"]),
         "mass_kg": {**m, "total": mass_total},
         "volume_l": {**v, "raw": raw, "packed": packed},
@@ -186,6 +317,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             gpus=d["gpu_count"],
             pflops_fp8=d["gpu_count"] * gpu["pflops_fp8"],
             pflops_fp4=d["gpu_count"] * gpu["pflops_fp4"],
+            pflops_fp4_train=d["gpu_count"] * gpu["pflops_fp4_train"],
             hbm_tb=d["gpu_count"] * gpu["hbm_gb"] / 1000,
             isl_gbps=d["isl_count"] * isl["gbps"],
         ),
@@ -195,7 +327,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             per_launch=min(by_mass, by_volume),
             binding="mass" if by_mass <= by_volume else "volume",
         ),
-        "cost_usd": dict(gpus=c_gpus, solar=c_solar, bus=c_bus, launch=c_launch, capex=capex, opex=opex, total=total),
+        "cost_usd": dict(gpus=c_gpus, host=c_host, solar=c_solar, bus=c_bus, launch=c_launch, capex=capex, opex=opex, total=total),
         "kpi": dict(
             kg_per_kw=per_kw(mass_total),
             l_per_kw=per_kw(packed),

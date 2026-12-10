@@ -12,6 +12,33 @@ const isFr = () => getLang() === "fr";
 
 const ITEM_FR: Record<string, string> = {
   rubin: "NVIDIA Rubin (Vera Rubin NVL72, version spatiale)",
+  b300: "NVIDIA Blackwell Ultra B300 (GB300 NVL72)",
+  mi455x: "AMD Instinct MI455X (baie Helios)",
+  tpu_v7: "Google TPU v7 Ironwood",
+  trainium3: "AWS Trainium3",
+  h100: "NVIDIA H100 (a volé sur Starcloud-1)",
+  tpu_v6e: "Google TPU v6e Trillium (a volé sur Suncatcher M1)",
+  vera_nvl72: "CPU Vera + switchs NVLink 6 + cartes réseau (par GPU Rubin)",
+  grace_nvl72: "CPU Grace + switchs NVLink 5 + cartes réseau (par GPU B300)",
+  venice_helios: "CPU EPYC Venice + switchs UALink/Ethernet (par MI455X)",
+  tpu_host: "CPU hôte TPU + part de switch optique",
+  trn_host: "CPU hôte Trainium + part de switch NeuronLink",
+  x86_hgx: "Hôte x86 + NVSwitch (part de carte HGX 8 GPU)",
+  pmad_hv: "Conditionnement et distribution haute tension (PMAD)",
+  cmg_large: "Gyroscope à moment de contrôle (classe ISS)",
+  rw_hr16: "Roue de réaction (classe Honeywell HR16)",
+  rw_small: "Petite roue de réaction (classe Blue Canyon RWP500)",
+  bus_avionics: "Avionique : ordinateur de bord, viseurs d'étoiles, GNSS, radio de télémesure",
+  smallsat_avionics: "Avionique de petit satellite",
+  ka_band: "Liaison descendante bande Ka (~2 Gbit/s)",
+  optical_ground: "Liaison optique vers le sol (~100 Gbit/s, dépend de la météo)",
+  deepseek_v4_pro: "DeepSeek-V4-Pro",
+  kimi_k3: "Kimi K3",
+  qwen38_2t4: "Qwen3.8-2.4T-A95B",
+  glm_53: "GLM-5.3",
+  mistral_large_4: "Mistral Large 4",
+  frontier_closed_2026: "Frontière fermée, classe GPT-6",
+  next_frontier_1e28: "Prochaine frontière (calcul ×10, projection 2028)",
   si_rollout: "Cellules silicium sur ailes déroulables (type ROSA)",
   iii_v_rollout: "Cellules multijonction III-V sur ailes déroulables",
   honeycomb_2s: "Panneaux nid d'abeille double face, boucle liquide pompée",
@@ -26,9 +53,6 @@ const ITEM_FR: Record<string, string> = {
   starship_v3: "Starship V3 (100 t)",
   starship_v3_150: "Starship V3 (objectif 150 t)",
   future_200: "Scénario milieu des années 2030 (200 USD/kg)",
-  frontier_10t_moe: "Entraîner un MoE de 10T paramètres (5 % actifs)",
-  frontier_100t_moe: "Entraîner un MoE de 100T paramètres (5 % actifs)",
-  inference_10t_moe: "Servir un MoE de 10T paramètres (FP4)",
 };
 
 /** Catalogue item name in the page language. */
@@ -77,19 +101,27 @@ export function presetDescription(p: { id?: string; description?: string }): str
 }
 
 export const COMPONENT_LABELS_FR: Record<string, string> = {
-  compute: "Calcul (baies de GPU)",
+  compute: "Calcul (GPU)",
+  host: "Hôtes (CPU, switchs)",
   shielding: "Blindage contre les radiations",
   solar: "Ailes solaires",
   radiators: "Radiateurs",
   thermal_loop: "Boucle thermique",
   battery: "Batterie",
+  pmad: "Conditionnement électrique (PMAD)",
   isl: "Terminaux laser",
+  downlink: "Liaison sol",
+  adcs: "Contrôle d'attitude",
+  avionics: "Avionique",
   propulsion: "Propulseurs + réservoirs",
   propellant: "Ergol",
-  structure: "Structure, SCAO, câblage",
+  structure: "Structure, câblage",
 };
 
 const LIMIT_FR: Record<string, string> = {
+  power_supply: "Puissance des panneaux (fin de vie)",
+  battery_energy: "Énergie de la batterie",
+  adcs_momentum: "Moment du contrôle d'attitude",
   solar_wing_stiffness: "Rigidité des ailes solaires",
   radiator_stiffness: "Rigidité des ailes de radiateurs",
   deployed_area: "Surface déployée vs. existant",
@@ -113,7 +145,7 @@ export function limitLabel(l: { id: string; label: string }, sc?: Scenario): str
   if (!isFr()) return l.label;
   if (l.id === "launch_mass" && sc) return `Masse au lancement (${nameOf(catalog.launchers, sc.satellite.launcher)})`;
   if (l.id === "launch_volume" && sc) return `Volume de coiffe (${nameOf(catalog.launchers, sc.satellite.launcher)})`;
-  if (l.id === "model_fit" && sc) return `Le modèle tient dans un nœud (${nameOf(catalog.workloads, sc.workload)})`;
+  if (l.id === "model_fit" && sc) return `Le modèle tient dans un nœud (${nameOf(catalog.models, sc.workload)})`;
   return LIMIT_FR[l.id] ?? l.label;
 }
 
@@ -141,7 +173,7 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
   const islName = isl ? itemName(isl) : "";
   const launcher = catalog.launchers.find((x) => x.id === sc.satellite.launcher);
   const gpu = catalog.gpus.find((x) => x.id === sc.satellite.gpu);
-  const wl = catalog.workloads.find((x) => x.id === sc.workload);
+  const wl = catalog.models.find((x) => x.id === sc.workload);
   switch (l.id) {
     case "launch_mass":
       return "Masse du satellite face à ce que le lanceur met en orbite basse. À ~40 kg/kW, c'est souvent le premier mur.";
@@ -153,6 +185,12 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
       return "Même loi en 1/L² pour les radiateurs déployables.";
     case "deployed_area":
       return "La plus grande surface jamais déployée en orbite est celle de l'ISS (~3 000 m² de panneaux). Au-delà, rien n'a été conçu ni n'a volé.";
+    case "power_supply":
+      return `Les panneaux installés donnent ${fmt(s.power.supply_ratio * 100, 0)} % de ce que demandent les charges et la recharge de la batterie en fin de vie.`;
+    case "battery_energy":
+      return "Énergie pour traverser la pire éclipse à la charge choisie, plus une réserve de mode survie, à la profondeur de décharge autorisée.";
+    case "adcs_momentum":
+      return `La traînée, la pression de la lumière et le gradient de gravité tordent le satellite d'environ ${fmt(s.adcs.torque_mn_m, 1)} mN·m ; les roues doivent l'absorber pendant un quart d'orbite (une unité en secours).`;
     case "junction_temp":
       return "Température des radiateurs + écart de la plaque froide et de la boucle. Des radiateurs plus chauds sont plus petits (T⁴), mais les puces cuisent.";
     case "propellant":
