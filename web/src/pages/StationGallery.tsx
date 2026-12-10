@@ -233,6 +233,13 @@ export default function StationGallery({ onOpen }: Props) {
                 <span className="ccard-name">{tr("New design", "Nouveau design")}</span>
                 <span className="st-summary">{tr("Starts from the 100 kW reference satellite.", "Part du satellite de référence de 100 kW.")}</span>
               </motion.button>
+              <motion.a className="ccard st-new" href="/assembly" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                <span className="st-plus" aria-hidden>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 12h18M7 7v10M12 7v10M17 7v10" /></svg>
+                </span>
+                <span className="ccard-name">{tr("Assemble a modular station", "Assembler une station modulaire")}</span>
+                <span className="st-summary">{tr("Compute, power and radiator modules on a truss, with real cables, cooling lines and structural checks.", "Modules de calcul, d'énergie et de radiateurs sur une poutre, avec vrais câbles, tuyaux et calcul de structure.")}</span>
+              </motion.a>
               {mine.map((d, i) => (
                 <div key={d.id} className="st-mine">
                   <motion.button layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(d.scenario), name: d.name, savedId: d.id })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>

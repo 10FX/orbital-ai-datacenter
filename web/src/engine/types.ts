@@ -50,6 +50,11 @@ export interface Radiator extends Sourced {
   /** Body-mounted panels only: area cap = factor x (bus hardware volume, m3)^(2/3). */
   body_area_factor?: number;
 }
+export interface Truss extends Sourced {
+  id: string; name: string; width_m: number; bay_m: number;
+  longeron_od_mm: number; longeron_wall_mm: number; e_gpa: number; density_kg_m3: number;
+  allowable_mpa: number; bracing_factor: number; usd_per_kg: number;
+}
 export interface Battery extends Sourced {
   id: string; name: string;
   cell_wh_per_kg: number; pack_wh_per_kg: number; wh_per_l: number;
@@ -123,6 +128,19 @@ export interface Catalog {
     pump_w_per_kw_heat: number; usd_per_kw_heat: number;
   } & Sourced;
   power: { safe_mode_reserve_h: number } & Sourced;
+  /** Modular station: truss, power bus, fluid lines, docking, launch loads (Assemble page). */
+  assembly: {
+    trusses: Truss[];
+    power_bus: { voltage_v: number; current_density_a_mm2: number; conductor_resistivity_ohm_m: number; conductor_density_kg_m3: number; harness_factor: number } & Sourced;
+    fluid_lines: {
+      fluid: string; cp_j_kg_k: number; density_kg_m3: number; delta_t_k: number; velocity_m_s: number;
+      tube_wall_mm: number; tube_density_kg_m3: number; friction_factor: number; pump_efficiency: number;
+    } & Sourced;
+    docking: { mechanism_kg: number; closing_velocity_m_s: number; lateral_velocity_m_s: number; berthing_velocity_m_s: number; stroke_m: number } & Sourced;
+    launch_loads: { axial_g: number; lateral_g: number } & Sourced;
+    module_structure_factor: number;
+    module_gap_m: number;
+  } & Sourced;
   /** Time-domain test (Test in orbit page). */
   mission: {
     heat_capacity_j_kg_k: number; compute_thermal_share: number; eclipse_absorbed_fraction: number;
