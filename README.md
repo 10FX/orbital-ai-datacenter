@@ -1,5 +1,7 @@
 # Orbital AI Datacenter Simulator
 
+**Live demo: [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacenter.vercel.app)**
+
 **How big can an AI datacenter in orbit get before physics says no?**
 
 An interactive simulator to design satellites, in-orbit-assembled stations and constellations for AI training and inference, with today's hardware (NVIDIA Rubin, roll-out solar wings, two-sided radiators, laser links, Starship and Falcon 9). Change a block, and the budgets (power, heat, mass, stowed volume, deployed area, FLOPS, bandwidth, cost) and the list of physical limits update instantly, in 3D, at real scale.
@@ -69,7 +71,7 @@ uv run orbitalsim czml constellation_sync > fleet.czml   # open in CesiumJS
 uv run pytest
 ```
 
-Deploy: the `web/` folder is a static Vite app, ready for Vercel (`vercel.json` included, root directory `web`).
+Deploy: the `web/` folder is a static Vite app, deployed on Vercel at [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacenter.vercel.app) (`vercel.json` included, root directory `web`, every push to `main` redeploys).
 
 ```
 $ uv run orbitalsim walls ref_100kw
@@ -107,6 +109,8 @@ MIT.
 ---
 
 ## En français
+
+Démo en ligne : [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacenter.vercel.app).
 
 **Jusqu'où peut grandir un data center d'IA en orbite avant qu'une limite physique ne l'arrête ?**
 

@@ -195,13 +195,19 @@ export default function GlobeView({ scenario, result }: { scenario: Scenario; re
         </div>
       </div>
       <div className="overlay">
-        <b>{fmt(result.fleet.nodes, 0)} {station ? "stations" : "satellites"}</b> at {fmt(scenario.satellite.altitude_km, 0)} km,{" "}
+        <b>{fmt(result.fleet.nodes, 0)} {station ? "station" : "satellite"}{result.fleet.nodes === 1 ? "" : "s"}</b> at {fmt(scenario.satellite.altitude_km, 0)} km,{" "}
         {scenario.satellite.orbit === "sso_dawn_dusk" ? "dawn-dusk sun-synchronous" : "inclined"} ({fmt(o.inclination_deg, 1)}°), period {fmt(o.period_min, 1)} min.
         <div className="muted">
           {scenario.fleet.layout === "cluster"
             ? `Formation of ${result.fleet.nodes} nodes ${fmt(scenario.fleet.cluster_spacing_km, 2)} km apart (looks like one dot at this scale).`
-            : `${scenario.fleet.planes} plane(s) × ${scenario.fleet.per_plane}, nearest neighbour ${fmt(result.fleet.neighbour_km, 0)} km.`}{" "}
-          Links are <span style={{ color: linkOk ? "var(--ok)" : "var(--bad)" }}>{linkOk ? "sufficient" : "the bottleneck"}</span> for the workload.
+            : result.fleet.nodes === 1
+              ? "A single node, so no inter-satellite links are needed."
+              : `${scenario.fleet.planes} plane${scenario.fleet.planes === 1 ? "" : "s"} × ${scenario.fleet.per_plane}, nearest neighbour ${fmt(result.fleet.neighbour_km, 0)} km.`}{" "}
+          {result.fleet.nodes > 1 && (
+            <>
+              Links are <span style={{ color: linkOk ? "var(--ok)" : "var(--bad)" }}>{linkOk ? "sufficient" : "the bottleneck"}</span> for the workload.
+            </>
+          )}
           {allSlots.length > MAX_DRAWN ? ` Showing ${MAX_DRAWN} of ${allSlots.length}.` : ""} Sun is the yellow dot (+X).
         </div>
       </div>

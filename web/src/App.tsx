@@ -9,6 +9,15 @@ import SatelliteView from "./components/SatelliteView";
 
 type View = "globe" | "satellite";
 
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
 function fromHash(): Scenario | null {
   try {
     const h = window.location.hash.slice(1);
@@ -25,6 +34,7 @@ export default function App() {
     () => fromHash() ?? structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0]),
   );
   const [view, setView] = useState<View>(params.get("view") === "globe" ? "globe" : "satellite");
+  const [webgl] = useState(hasWebGL);
   const [highlight, setHighlight] = useState<string | null>(null);
 
   // Shareable URL: the whole scenario lives in the hash.
@@ -55,7 +65,7 @@ export default function App() {
           </button>
         </div>
         <div className="spacer" />
-        <span className="muted">
+        <span className="muted scenario-name">
           {scenario.name ?? "Custom design"} · catalogue {catalog.version}
         </span>
         <a href="https://github.com/10FX/orbital-ai-datacenter" target="_blank" rel="noreferrer">
@@ -68,7 +78,16 @@ export default function App() {
       </aside>
 
       <main className="stage">
-        {view === "globe" ? (
+        {!webgl ? (
+          <div className="nogl">
+            <div>
+              <b>3D view unavailable</b>
+              This browser has WebGL turned off, so the 3D satellite and globe cannot be drawn.
+              <br />
+              All the numbers on the sides still work. Try a recent Chrome, Edge, Firefox or Safari with hardware acceleration on.
+            </div>
+          </div>
+        ) : view === "globe" ? (
           <GlobeView scenario={scenario} result={result} />
         ) : (
           <SatelliteView scenario={scenario} result={result} highlight={highlight} onHover={setHighlight} />
