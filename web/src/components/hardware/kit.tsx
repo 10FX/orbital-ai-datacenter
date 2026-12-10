@@ -1,0 +1,161 @@
+// Shared materials for the hardware models. Every material belongs to one budget line
+// (compute, solar, radiators...), so hovering a line in the results lights up all of its
+// pieces at once, and dims the rest, without rebuilding any geometry.
+import { createContext, useContext, useEffect, useMemo } from "react";
+import * as THREE from "three";
+import { mliTexture, radiatorTexture, solarRoughness, solarTexture, trayTexture } from "../textures";
+
+export interface MatDef {
+  color?: string;
+  metalness?: number;
+  roughness?: number;
+  map?: () => THREE.Texture;
+  roughnessMap?: () => THREE.Texture;
+  emissiveMap?: () => THREE.Texture;
+  emissive?: string | [number, number, number];
+  emissiveIntensity?: number;
+  /** texture repeats along u and v */
+  repeat?: [number, number];
+  opacity?: number;
+  /** unlit (glowing apertures, plumes) */
+  basic?: boolean;
+  additive?: boolean;
+}
+
+interface Entry { k: string; m: THREE.Material; e?: THREE.Color; ei: number; em: THREE.Texture | null; o: number; t: boolean }
+
+const HL = new THREE.Color("#39c6ff");
+
+export class Kit {
+  private entries = new Map<string, Entry>();
+  private highlight: string | null = null;
+
+  /** One material per (budget line, look, texture repeat), created on first use. */
+  get(k: string, id: string, d: MatDef): THREE.Material {
+    const rep = d.repeat ? `${d.repeat[0].toFixed(2)}x${d.repeat[1].toFixed(2)}` : "";
+    const key = `${k}|${id}|${rep}`;
+    const hit = this.entries.get(key);
+    if (hit) return hit.m;
+    const tex = (f?: () => THREE.Texture) => {
+      if (!f) return null;
+      const t = f().clone();
+      const r = d.repeat ?? [1, 1];
+      t.repeat.set(Math.max(0.05, r[0]), Math.max(0.05, r[1]));
+      t.needsUpdate = true;
+      return t;
+    };
+    let m: THREE.Material;
+    if (d.basic) {
+      m = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(...((Array.isArray(d.emissive) ? d.emissive : [1, 1, 1]) as [number, number, number])),
+        toneMapped: false,
+        transparent: d.opacity !== undefined || d.additive,
+        opacity: d.opacity ?? 1,
+        blending: d.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        depthWrite: !d.additive,
+        side: THREE.DoubleSide,
+      });
+    } else {
+      m = new THREE.MeshStandardMaterial({
+        color: d.color ?? "#cccccc",
+        map: tex(d.map),
+        roughnessMap: tex(d.roughnessMap),
+        emissiveMap: tex(d.emissiveMap),
+        emissive: typeof d.emissive === "string" ? new THREE.Color(d.emissive) : Array.isArray(d.emissive) ? new THREE.Color(...d.emissive) : new THREE.Color(0, 0, 0),
+        emissiveIntensity: d.emissiveIntensity ?? 0,
+        metalness: d.metalness ?? 0.3,
+        roughness: d.roughness ?? 0.6,
+        side: THREE.DoubleSide,
+        envMapIntensity: 0.9,
+        transparent: d.opacity !== undefined,
+        opacity: d.opacity ?? 1,
+      });
+    }
+    const std = m as THREE.MeshStandardMaterial;
+    const e: Entry = { k, m, e: std.emissive?.clone(), ei: std.emissiveIntensity ?? 0, em: std.emissiveMap ?? null, o: m.opacity, t: m.transparent };
+    this.entries.set(key, e);
+    this.paint(e);
+    return m;
+  }
+
+  private paint(x: Entry) {
+    const on = this.highlight === x.k;
+    const dim = this.highlight !== null && !on;
+    const std = x.m as THREE.MeshStandardMaterial;
+    if (std.isMeshStandardMaterial && x.e) {
+      std.emissive.copy(on ? HL : x.e);
+      std.emissiveIntensity = on ? 0.9 : x.ei;
+      std.emissiveMap = on ? null : x.em;
+    }
+    x.m.transparent = dim || x.t;
+    x.m.opacity = dim ? 0.15 * (x.o || 1) : x.o;
+    x.m.depthWrite = !dim && !(x.m.blending === THREE.AdditiveBlending);
+    x.m.needsUpdate = true;
+  }
+
+  setHighlight(h: string | null) {
+    if (h === this.highlight) return;
+    this.highlight = h;
+    this.entries.forEach((x) => this.paint(x));
+  }
+
+  dispose() {
+    this.entries.forEach(({ m }) => {
+      const s = m as THREE.MeshStandardMaterial;
+      s.map?.dispose();
+      s.roughnessMap?.dispose();
+      s.emissiveMap?.dispose();
+      m.dispose();
+    });
+    this.entries.clear();
+  }
+}
+
+const KitContext = createContext<Kit | null>(null);
+export const KitProvider = KitContext.Provider;
+
+export function useKit(highlight: string | null) {
+  const kit = useMemo(() => new Kit(), []);
+  useEffect(() => kit.setHighlight(highlight), [kit, highlight]);
+  useEffect(() => () => kit.dispose(), [kit]);
+  return kit;
+}
+
+/** Material of budget line `k` with look `id` (see LOOKS). */
+export function useMat(k: string, id: keyof typeof LOOKS, repeat?: [number, number]) {
+  const kit = useContext(KitContext)!;
+  return kit.get(k, id, repeat ? { ...LOOKS[id], repeat } : LOOKS[id]);
+}
+
+/** Looks of real flight and datacenter hardware. */
+export const LOOKS = {
+  aluminium: { color: "#b9bfc8", metalness: 0.85, roughness: 0.32 },
+  anodised: { color: "#3a3f48", metalness: 0.6, roughness: 0.45 },
+  darkMetal: { color: "#1d2026", metalness: 0.7, roughness: 0.4 },
+  steel: { color: "#8b929e", metalness: 0.9, roughness: 0.3 },
+  copper: { color: "#c77b4a", metalness: 1, roughness: 0.28 },
+  gold: { color: "#d4a640", metalness: 1, roughness: 0.25 },
+  whitePaint: { color: "#eef1f5", metalness: 0.02, roughness: 0.6 },
+  carbon: { color: "#25282d", metalness: 0.35, roughness: 0.38 },
+  ceramic: { color: "#f3efe6", metalness: 0, roughness: 0.85 },
+  pcb: { color: "#1e5a3a", metalness: 0.2, roughness: 0.55 },
+  coldBlue: { color: "#3f86d8", metalness: 0.3, roughness: 0.45 },
+  hotRed: { color: "#d4553c", metalness: 0.3, roughness: 0.45 },
+  hoseGrey: { color: "#7a808a", metalness: 0.2, roughness: 0.7 },
+  harness: { color: "#2a2b2e", metalness: 0.1, roughness: 0.8 },
+  harnessOrange: { color: "#d97a2b", metalness: 0.1, roughness: 0.7 },
+  glass: { color: "#1a2333", metalness: 0.9, roughness: 0.08 },
+  batteryCase: { color: "#5a616d", metalness: 0.55, roughness: 0.5 },
+  solarCells: { map: solarTexture, roughnessMap: solarRoughness, metalness: 0.35, roughness: 1, color: "#8da3d6" },
+  solarBack: { color: "#d9dce2", metalness: 0.1, roughness: 0.8 },
+  radiatorPanel: { map: radiatorTexture, metalness: 0.05, roughness: 0.55, color: "#ffffff" },
+  mli: { map: mliTexture, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
+  mliSilver: { map: mliTexture, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
+  trayCompute: { map: () => trayTexture("compute"), emissiveMap: () => trayTexture("compute", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
+  traySwitch: { map: () => trayTexture("switch"), emissiveMap: () => trayTexture("switch", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
+  trayPower: { map: () => trayTexture("power"), emissiveMap: () => trayTexture("power", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
+  ledBlue: { basic: true, emissive: [0.3, 1.4, 3] },
+  ledGreen: { basic: true, emissive: [0.3, 2.4, 1.1] },
+  laser: { basic: true, emissive: [3, 0.6, 1.4] },
+  plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.32 },
+} satisfies Record<string, MatDef & { repeat?: [number, number] }>;

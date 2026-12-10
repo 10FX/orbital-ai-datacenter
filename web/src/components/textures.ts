@@ -121,3 +121,55 @@ export const rackTexture = (emissive = false) =>
       }
     }
   });
+
+/**
+ * Front bezel of one 1U tray (53.7 cm x 4.4 cm), drawn on a 12:1 canvas.
+ * kind: compute (vents, NIC cages, LEDs), switch (port cages), power (PSU slots with fans).
+ */
+export const trayTexture = (kind: "compute" | "switch" | "power", emissive = false) =>
+  make(`tray-${kind}-${emissive ? "e" : "c"}`, 768, (g, s) => {
+    const h = s / 12;
+    g.fillStyle = emissive ? "#000" : "#2b2f37";
+    g.fillRect(0, 0, s, s);
+    const r = rand(kind === "compute" ? 5 : kind === "switch" ? 9 : 13);
+    for (let row = 0; row < 12; row++) {
+      const y = row * h;
+      if (!emissive) {
+        g.fillStyle = "#353a44";
+        g.fillRect(2, y + 2, s - 4, h - 4);
+        // handles
+        g.fillStyle = "#9aa1ad";
+        g.fillRect(6, y + 10, 10, h - 20);
+        g.fillRect(s - 16, y + 10, 10, h - 20);
+        if (kind === "compute") {
+          g.fillStyle = "#14161a";
+          for (let v = 0; v < 40; v++) for (let w = 0; w < 4; w++) g.fillRect(30 + v * 9, y + 12 + w * 9, 5, 5);
+          g.fillStyle = "#0e0f12";
+          for (let p = 0; p < 4; p++) g.fillRect(420 + p * 72, y + 14, 60, h - 28);
+          g.fillStyle = "#6c7380";
+          for (let p = 0; p < 4; p++) g.fillRect(424 + p * 72, y + 18, 52, 3);
+        } else if (kind === "switch") {
+          g.fillStyle = "#0e0f12";
+          for (let p = 0; p < 16; p++) g.fillRect(40 + p * 42, y + 14, 34, h - 28);
+          g.fillStyle = "#6c7380";
+          for (let p = 0; p < 16; p++) g.fillRect(43 + p * 42, y + 17, 28, 2);
+        } else {
+          for (let p = 0; p < 6; p++) {
+            const x = 40 + p * 118;
+            g.fillStyle = "#1c1f24";
+            g.fillRect(x, y + 8, 106, h - 16);
+            g.fillStyle = "#0a0b0d";
+            g.beginPath();
+            g.arc(x + 30, y + h / 2, h / 2 - 14, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+      }
+      for (let l = 0; l < 3; l++) {
+        const on = r() > 0.2;
+        const col = kind === "power" ? "#3ecf8e" : l === 0 ? "#3ecf8e" : r() > 0.5 ? "#39c6ff" : "#3ecf8e";
+        g.fillStyle = on ? col : emissive ? "#000" : "#111";
+        g.fillRect(22 + l * 0, y + 12 + l * 12, 5, 5);
+      }
+    }
+  });
