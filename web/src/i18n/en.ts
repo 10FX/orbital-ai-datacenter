@@ -226,6 +226,7 @@ const en = {
   views: {
     scaleGrid: (s: string) => `Scale grid (${s})`,
     stationCaption: (cells: string, span: string, km2: string, t: string) => `${cells} cells docked in a sheet of ${span} m × ${span} m (${km2} km²), ${t} t.`,
+    stationDrawn: (z: string, y: string, span: string) => `Drawn as real satellites side by side, wings and radiators clear of each other: ${z} m × ${y} m. The engine's ${span} m assumes the arrays tile without gaps. The cells nearest the camera show every part.`,
     stationNote: (alt: string) => `Dashed outline: ISS footprint. Earth drawn at its true size from ${alt} km.`,
     realScale: "Real scale.",
     satCaption: (wl: string, ww: string, n: number, rl: string, rw: string, racks: number) =>

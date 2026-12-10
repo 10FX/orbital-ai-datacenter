@@ -58,6 +58,10 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 | **200 satellites in orbit: laser links in red are the bottleneck** | **Best design per case** |
 | ![Constellation](docs/img/globe.png) | ![Optimiser](docs/img/optimiser.png) |
 
+**A 4.5 MW station assembled from specialised modules on a 512 m truss, every part at real size**
+
+![Assembled station](docs/img/assembly.png)
+
 ## Architecture
 
 ```mermaid

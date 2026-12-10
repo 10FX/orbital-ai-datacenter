@@ -328,7 +328,8 @@ export default function Station3D({ a, r, hover, onHover, height = 560 }: { a: A
         </Suspense>
         <KitProvider value={kit}>
           <HoverProvider value={api}>
-            <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`}>
+            {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
+            <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`} position={[0, comX - r.length_m / 2, 0]}>
               <Truss length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
             </Hov>
             <Lines r={r} comX={comX} width={truss.width_m} />
@@ -338,7 +339,7 @@ export default function Station3D({ a, r, hover, onHover, height = 560 }: { a: A
           </HoverProvider>
         </KitProvider>
         <OrbitControls makeDefault enableDamping autoRotate={spin} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
-        <CameraKeeper size={size} reset={reset} dir={[0.7, 0.25, 0.67]} distance={Math.max(60, reach * 3.2)} target={[0, coreY, 0]} />
+        <CameraKeeper size={size} reset={reset} dir={[0.7, 0.25, 0.67]} distance={Math.max(60, reach * 3.2, r.length_m * 0.5)} target={[0, coreY, 0]} />
         <Effects bloom={0.8} threshold={0.9} />
       </Canvas>
       {tip ? (
