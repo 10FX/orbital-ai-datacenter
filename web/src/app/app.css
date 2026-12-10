@@ -41,3 +41,7 @@
   .app-tabs a { flex: 1; text-align: center; padding: 7px 10px; }
   .page { padding-top: 104px; }
 }
+.app-link { font-size: 13px; color: var(--text-2); padding: 6px 10px; border-radius: 999px; transition: color 0.2s, background 0.2s; }
+.app-link:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.app-link.on { color: var(--text); }
+@media (max-width: 640px) { .app-link { display: none; } }

@@ -20,6 +20,25 @@ describe("catalogue", () => {
       }
     }
   });
+  test("every part says how mature it is (status, TRL, what proves it)", () => {
+    const parts = lists.filter((k) => k !== "models");
+    const statuses = ["flown", "qualified", "ground", "announced", "concept"];
+    for (const k of parts) {
+      for (const item of catalog[k] as { id: string; evidence?: { status: string; trl: number; heritage: string; heritage_fr: string } }[]) {
+        const e = item.evidence;
+        expect(e, `${k}/${item.id}`).toBeDefined();
+        expect(statuses, `${k}/${item.id}`).toContain(e!.status);
+        expect(e!.trl, `${k}/${item.id}`).toBeGreaterThanOrEqual(1);
+        expect(e!.trl, `${k}/${item.id}`).toBeLessThanOrEqual(9);
+        if (e!.status === "flown") expect(e!.trl, `${k}/${item.id} flown`).toBeGreaterThanOrEqual(6);
+        expect(e!.heritage.length && e!.heritage_fr.length, `${k}/${item.id}`).toBeTruthy();
+      }
+    }
+    for (const k of ["thermal_loop", "structure"] as const) expect(catalog[k].evidence, k).toBeDefined();
+  });
+  test("every source is dated", () => {
+    for (const [id, s] of Object.entries(catalog.sources)) expect(s.date, id).toMatch(/^(checked )?\d{4}(-\d{2}(-\d{2})?)?$/);
+  });
   test("every accelerator has a host part", () => {
     for (const g of catalog.gpus) expect(catalog.hosts.find((h) => h.id === g.host), g.id).toBeDefined();
   });

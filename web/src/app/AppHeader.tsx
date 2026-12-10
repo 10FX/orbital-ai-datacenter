@@ -29,7 +29,8 @@ const GitHubIcon = () => (
 
 /** The four-tab header shared by every app page. */
 export default function AppHeader({ tab, solid = true, right, onTab }: {
-  tab: Tab; solid?: boolean; right?: React.ReactNode;
+  /** Current tab, or null on a page outside the four tabs (Validation). */
+  tab: Tab | null; solid?: boolean; right?: React.ReactNode;
   /** Handle a tab change in place (return true) instead of loading the page. */
   onTab?: (tab: Tab) => boolean;
 }) {
@@ -58,6 +59,9 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
       </nav>
       <div className="app-top-right">
         {right}
+        <a href="/validation" className={`app-link ${tab === null ? "on" : ""}`} aria-current={tab === null ? "page" : undefined}>
+          {tr("Validation", "Validation")}
+        </a>
         <LangSwitch />
         <a className="icon-btn" href="https://github.com/10FX/orbital-ai-datacenter" target="_blank" rel="noreferrer" aria-label="GitHub">
           <GitHubIcon />

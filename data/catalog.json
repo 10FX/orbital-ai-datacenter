@@ -4,143 +4,228 @@
   "sources": {
     "turyshev": {
       "title": "S. Turyshev, mass and power scaling of orbital AI compute (arXiv 2604.27197)",
-      "url": "https://arxiv.org/pdf/2604.27197"
+      "url": "https://arxiv.org/pdf/2604.27197",
+      "date": "2026-04"
     },
     "suncatcher": {
       "title": "Google Project Suncatcher, space-based ML compute (arXiv 2511.19468)",
-      "url": "https://arxiv.org/abs/2511.19468"
+      "url": "https://arxiv.org/abs/2511.19468",
+      "date": "2025-11"
     },
     "nvidia_space": {
       "title": "NVIDIA launches Vera Rubin NVL72 space computing platform",
-      "url": "https://nvidianews.nvidia.com/news/nvidia-launches-vera-rubin-nvl72-space-computing-platform"
+      "url": "https://nvidianews.nvidia.com/news/nvidia-launches-vera-rubin-nvl72-space-computing-platform",
+      "date": "2026-03"
     },
     "supermicro_nvl72": {
       "title": "Supermicro SuperCluster GB200 NVL72 datasheet",
-      "url": "https://www.supermicro.com/datasheet/datasheet_SuperCluster_GB200_NVL72.pdf"
+      "url": "https://www.supermicro.com/datasheet/datasheet_SuperCluster_GB200_NVL72.pdf",
+      "date": "2025"
     },
     "nasa_saw": {
       "title": "NASA, advanced solar array wing technology",
-      "url": "https://ntrs.nasa.gov/api/citations/20160000702/downloads/20160000702.pdf"
+      "url": "https://ntrs.nasa.gov/api/citations/20160000702/downloads/20160000702.pdf",
+      "date": "2016-01"
     },
     "rosa": {
       "title": "Roll Out Solar Array (ROSA)",
-      "url": "https://en.wikipedia.org/wiki/Roll_Out_Solar_Array"
+      "url": "https://en.wikipedia.org/wiki/Roll_Out_Solar_Array",
+      "date": "checked 2026-12"
     },
     "spacex_ai1": {
       "title": "Inside SpaceX's AI1 satellite (110 m2 radiators)",
-      "url": "https://analyticsindiamag.com/deep-tech/inside-spacexs-ai1-satellite-that-musk-calls-a-rack-of-compute-in-space"
+      "url": "https://analyticsindiamag.com/deep-tech/inside-spacexs-ai1-satellite-that-musk-calls-a-rack-of-compute-in-space",
+      "date": "2026"
     },
     "enersys_absl": {
       "title": "EnerSys ABSL 72 Ah space cell datasheet",
-      "url": "https://www.enersys.com/4987cc/globalassets/documents/product-documentation/absl/amer/amer-en-ds-qua-72ah_0426_web.pdf"
+      "url": "https://www.enersys.com/4987cc/globalassets/documents/product-documentation/absl/amer/amer-en-ds-qua-72ah_0426_web.pdf",
+      "date": "2026-04"
     },
     "tesat_scot80": {
       "title": "Tesat SCOT80 laser terminal",
-      "url": "https://satnow.com/products/laser-communication-terminals/tesat-spacecom-gmbh-co-kg/155-1423-scot80"
+      "url": "https://satnow.com/products/laser-communication-terminals/tesat-spacecom-gmbh-co-kg/155-1423-scot80",
+      "date": "checked 2026-12"
     },
     "busek_bht6000": {
       "title": "Busek BHT-6000 Hall thruster",
-      "url": "https://www.busek.com/bht6000"
+      "url": "https://www.busek.com/bht6000",
+      "date": "checked 2026-12"
     },
     "bcg_2026": {
       "title": "BCG, space data centers economics (Aug. 2026)",
-      "url": null
+      "url": null,
+      "date": "2026-08"
     },
     "esa_env_2026": {
       "title": "ESA Space Environment Report (May 2026)",
-      "url": "https://www.esa.int/Space_Safety/Space_Debris/ESA_Space_Environment_Report_2026"
+      "url": "https://www.esa.int/Space_Safety/Space_Debris/ESA_Space_Environment_Report_2026",
+      "date": "2026-05"
     },
     "spacex_f9": {
       "title": "SpaceX Falcon 9 user guide / capabilities",
-      "url": "https://www.spacex.com/vehicles/falcon-9/"
+      "url": "https://www.spacex.com/vehicles/falcon-9/",
+      "date": "checked 2026-12"
     },
     "spacex_starship": {
       "title": "SpaceX Starship (V3) capabilities",
-      "url": "https://www.spacex.com/vehicles/starship/"
+      "url": "https://www.spacex.com/vehicles/starship/",
+      "date": "checked 2026-12"
     },
     "diloco": {
       "title": "DiLoCo: distributed low-communication training (arXiv 2311.08105)",
-      "url": "https://arxiv.org/abs/2311.08105"
+      "url": "https://arxiv.org/abs/2311.08105",
+      "date": "2023-11"
     },
     "diloco_scaling": {
       "title": "Charles et al., Scaling laws for DiLoCo (arXiv 2503.09799)",
-      "url": "https://arxiv.org/abs/2503.09799"
+      "url": "https://arxiv.org/abs/2503.09799",
+      "date": "2025-03"
     },
     "irbem_ap8_ae8": {
       "title": "AP8 / AE8 trapped proton and electron models (NASA), run through the IRBEM library (SpacePy)",
-      "url": "https://github.com/PRBEM/IRBEM"
+      "url": "https://github.com/PRBEM/IRBEM",
+      "date": "checked 2026-12"
     },
     "nist_star": {
       "title": "NIST PSTAR / ESTAR stopping powers and ranges",
-      "url": "https://physics.nist.gov/PhysRefData/Star/Text/intro.html"
+      "url": "https://physics.nist.gov/PhysRefData/Star/Text/intro.html",
+      "date": "checked 2026-12"
     },
     "ecss_radiation": {
       "title": "ECSS-E-ST-10-12C, methods for the calculation of radiation received and its effects (radiation design margin x2)",
-      "url": null
+      "url": null,
+      "date": "2008-03"
     },
     "llama3": {
       "title": "Meta, The Llama 3 herd of models, section 3.3.4 (466 interruptions in 54 days on 16,384 H100, >90 % effective training time)",
-      "url": "https://arxiv.org/abs/2407.21783"
+      "url": "https://arxiv.org/abs/2407.21783",
+      "date": "2024-07"
     },
     "young_1974": {
       "title": "J. W. Young, A first order approximation to the optimum checkpoint interval (CACM, 1974)",
-      "url": "https://doi.org/10.1145/361147.361115"
+      "url": "https://doi.org/10.1145/361147.361115",
+      "date": "1974-09"
     },
     "estimate": {
       "title": "Order-of-magnitude estimate made for this project (see notes)",
-      "url": null
+      "url": null,
+      "date": "2026-12"
     },
     "nvidia_rubin": {
       "title": "NVIDIA Vera Rubin NVL72 (288 GB HBM4, 50 PF NVFP4 inference, 35 PF dense NVFP4 training; rack 190-230 kW)",
-      "url": "https://newspaceeconomy.ca/2026/11/12/ai-processors-market-landscape-2026/"
+      "url": "https://newspaceeconomy.ca/2026/11/12/ai-processors-market-landscape-2026/",
+      "date": "2026-11"
     },
     "amd_mi455x": {
       "title": "AMD Instinct MI455X / Helios rack (432 GB HBM4, 20 PF FP8, 40 PF FP4)",
-      "url": "https://www.amd.com/en/products/accelerators/instinct/mi400.html"
+      "url": "https://www.amd.com/en/products/accelerators/instinct/mi400.html",
+      "date": "checked 2026-12"
     },
     "ai_chips_2026": {
       "title": "AI processors market landscape 2026 (TPU v7 Ironwood, Trainium3, B300, MI455X specs)",
-      "url": "https://newspaceeconomy.ca/2026/11/12/ai-processors-market-landscape-2026/"
+      "url": "https://newspaceeconomy.ca/2026/11/12/ai-processors-market-landscape-2026/",
+      "date": "2026-11"
     },
     "nvidia_space_1": {
       "title": "NVIDIA launches space computing: Space-1 Vera Rubin module, IGX Thor (Mar. 2026)",
-      "url": "https://nvidianews.nvidia.com/news/space-computing"
+      "url": "https://nvidianews.nvidia.com/news/space-computing",
+      "date": "2026-03"
     },
     "honeywell_cmg": {
       "title": "Honeywell / Airbus control moment gyroscopes (ISS CMG: 4,760 N·m·s, ~270 kg)",
-      "url": "https://en.wikipedia.org/wiki/Control_moment_gyroscope"
+      "url": "https://en.wikipedia.org/wiki/Control_moment_gyroscope",
+      "date": "checked 2026-12"
     },
     "honeywell_hr16": {
       "title": "Honeywell HR16 reaction wheel (up to 150 N·m·s, ~12 kg)",
-      "url": "https://aerospace.honeywell.com/us/en/products-and-services/product/hardware-and-systems/space-systems/reaction-wheels"
+      "url": "https://aerospace.honeywell.com/us/en/products-and-services/product/hardware-and-systems/space-systems/reaction-wheels",
+      "date": "checked 2026-12"
     },
     "deepseek_v4": {
       "title": "DeepSeek-V4 technical report (1.6T / 49B active, 33T tokens, FP4 routed experts)",
-      "url": "https://1011-a.github.io/reports/deepseek-v4/technical/"
+      "url": "https://1011-a.github.io/reports/deepseek-v4/technical/",
+      "date": "2026"
     },
     "kimi_k3": {
       "title": "Kimi K3 (Moonshot AI): 2.8T MoE, 896 experts, MXFP4 experts, hybrid linear attention",
-      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5"
+      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5",
+      "date": "2026"
     },
     "qwen38": {
       "title": "Qwen3.8-2.4T-A95B open weights (Aug. 2026)",
-      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5"
+      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5",
+      "date": "2026-08"
     },
     "glm53": {
       "title": "Z.ai GLM-5.3 (744B / 40B active, 30T-token base)",
-      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5"
+      "url": "https://buzzgrewal.medium.com/why-2026s-best-ai-models-keep-97-of-their-brains-asleep-the-trillion-parameter-recipe-behind-e1a867abb8a5",
+      "date": "2026"
     },
     "model_tracker": {
       "title": "AI model release tracker 2026 (Mistral-Large-4-1T-A52B, GPT-6, Gemini 4, Claude 5.5)",
-      "url": "https://axis-intelligence.com/ai-model-release-tracker/"
+      "url": "https://axis-intelligence.com/ai-model-release-tracker/",
+      "date": "checked 2026-12"
     },
     "epoch_gpt6": {
       "title": "Epoch AI estimate for GPT-6 Astra: ~9.4e26 FLOP (range 5e26-2e27), >=100k GB200",
-      "url": "https://ai2027-tracker.com/predictions/training-compute/"
+      "url": "https://ai2027-tracker.com/predictions/training-compute/",
+      "date": "2026"
     },
     "bct_rw": {
       "title": "Blue Canyon Technologies reaction wheels (RWP500: 0.5 N·m·s, 0.75 kg)",
-      "url": "https://www.bluecanyontech.com/components"
+      "url": "https://www.bluecanyontech.com/components",
+      "date": "checked 2026-12"
+    },
+    "nasa_atcs": {
+      "title": "NASA, ISS Active Thermal Control System overview (6 radiator ORUs, 23.3 m x 3.4 m, 1,123 kg each, 70 kW)",
+      "url": "https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf",
+      "date": "checked 2026-12"
+    },
+    "nasa_irosa": {
+      "title": "NASA STMD, Roll-Out Solar Arrays impact story (iROSA: >28 kW at beginning of life)",
+      "url": "https://www.nasa.gov/directorates/stmd/impact-story-roll-out-solar-arrays/",
+      "date": "2024-05"
+    },
+    "starlink_tech": {
+      "title": "Starlink technology page (3 optical inter-satellite links per satellite, up to 200 Gbit/s)",
+      "url": "https://starlink.com/technology",
+      "date": "checked 2026-12"
+    },
+    "starship_flight14": {
+      "title": "Space.com, Starship Flight 15 report (ship first reached orbit on Flight 14, 28 Sep. 2026, 26 Starlink V3 deployed)",
+      "url": "https://www.space.com/space-exploration/launches-spacecraft/spacex-starship-flight-15-chopsticks-double-catch-super-heavy-ship",
+      "date": "2026-11"
+    },
+    "suncatcher_m1": {
+      "title": "Google, first AI response from the Suncatcher prototype (Oct. 2026); ~1 kW, one TPU at a time for 15-20 min",
+      "url": "https://io-fund.com/ai-stocks/ai-data-centers-in-space-google-spacex",
+      "date": "2026-11"
+    },
+    "starcloud_1": {
+      "title": "Gunter's Space Page, Starcloud-1 (~60 kg, one H100, ~495 km)",
+      "url": "https://space.skyrocket.de/doc_sdat/starcloud-1.htm",
+      "date": "checked 2026-12"
+    },
+    "starcloud_1_power": {
+      "title": "Black Knight Space Labs, Starcloud-1 mission (~1 kW solar array, duty-cycled H100)",
+      "url": "https://blacknightspacelabs.com/blog/starcloud-nvidia-h100-orbit-first-ai-training-space",
+      "date": "2026"
+    },
+    "celestrak_iss": {
+      "title": "CelesTrak, ISS (ZARYA) orbital elements, epoch 9 Dec. 2026 (a = 6,795.4 km, period 92.915 min)",
+      "url": "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=JSON",
+      "date": "2026-12-09"
+    },
+    "busek_qual": {
+      "title": "Busek, BHT-6000 qualification and production status (Sep. 2025)",
+      "url": "https://www.busek.com/bht6000",
+      "date": "2025-09"
+    },
+    "americaspace_irosa": {
+      "title": "AmericaSpace, new Boeing-built solar arrays for the ISS (iROSA: 19 m x 6 m)",
+      "url": "https://www.americaspace.com/2021/01/13/new-boeing-built-solar-arrays-to-provide-power-hike-for-space-station/",
+      "date": "2021-01"
     }
   },
   "physics": {
@@ -255,7 +340,13 @@
         "supermicro_nvl72",
         "suncatcher"
       ],
-      "notes": "Chip and its compute-tray share. The Vera CPUs, NVLink switches and NICs are a separate part (vera_nvl72). Rack total ~2.8 kW per GPU, i.e. ~200 kW per NVL72 (NVIDIA quotes 190-230 kW). Space variant announced at ~1/3 of the terrestrial volume. Radiation: no public data for NVIDIA parts; taken from Google's proton tests of a TPU v6e (same class: 4-5 nm logic + HBM)."
+      "notes": "Chip and its compute-tray share. The Vera CPUs, NVLink switches and NICs are a separate part (vera_nvl72). Rack total ~2.8 kW per GPU, i.e. ~200 kW per NVL72 (NVIDIA quotes 190-230 kW). Space variant announced at ~1/3 of the terrestrial volume. Radiation: no public data for NVIDIA parts; taken from Google's proton tests of a TPU v6e (same class: 4-5 nm logic + HBM).",
+      "evidence": {
+        "status": "announced",
+        "trl": 5,
+        "heritage": "Space-1 Vera Rubin module announced (Mar. 2026), first flight planned 2027 on Orbital's test satellite. Not proton-tested in public.",
+        "heritage_fr": "Module Space-1 Vera Rubin annoncé (mars 2026), premier vol prévu en 2027. Aucun test aux protons publié."
+      }
     },
     {
       "t_junction_max_k": 378,
@@ -296,7 +387,13 @@
         "supermicro_nvl72",
         "suncatcher"
       ],
-      "notes": "1.4 kW TDP. Terrestrial rack packaging, no space variant announced. Rack ~1.9 kW per GPU with the Grace hosts and NVLink switches."
+      "notes": "1.4 kW TDP. Terrestrial rack packaging, no space variant announced. Rack ~1.9 kW per GPU with the Grace hosts and NVLink switches.",
+      "evidence": {
+        "status": "ground",
+        "trl": 4,
+        "heritage": "Terrestrial datacenter product. No space variant, no public radiation test.",
+        "heritage_fr": "Produit de data center terrestre. Pas de version spatiale ni de test de radiations publié."
+      }
     },
     {
       "t_junction_max_k": 378,
@@ -338,7 +435,13 @@
         "ai_chips_2026",
         "suncatcher"
       ],
-      "notes": "432 GB of HBM4 holds a 1.5x bigger model replica per GPU than Rubin. Power and price not published: assumed Rubin-class. No space variant announced."
+      "notes": "432 GB of HBM4 holds a 1.5x bigger model replica per GPU than Rubin. Power and price not published: assumed Rubin-class. No space variant announced.",
+      "evidence": {
+        "status": "ground",
+        "trl": 3,
+        "heritage": "Terrestrial product shipping in 2026. No space variant, no radiation data.",
+        "heritage_fr": "Produit terrestre livré en 2026. Pas de version spatiale ni de données de radiations."
+      }
     },
     {
       "t_junction_max_k": 378,
@@ -377,7 +480,13 @@
         "ai_chips_2026",
         "suncatcher"
       ],
-      "notes": "Not sold: only Google can fly it (Suncatcher). Price is an internal cost estimate. Radiation figures are Google's own TPU proton tests, so they are the best-known of the catalogue."
+      "notes": "Not sold: only Google can fly it (Suncatcher). Price is an internal cost estimate. Radiation figures are Google's own TPU proton tests, so they are the best-known of the catalogue.",
+      "evidence": {
+        "status": "ground",
+        "trl": 4,
+        "heritage": "Google datacenter chip. Its predecessor passed Google's proton tests and flew; v7 itself has not flown.",
+        "heritage_fr": "Puce de data center de Google. Sa devancière a passé les tests aux protons et a volé ; la v7 n'a pas volé."
+      }
     },
     {
       "t_junction_max_k": 378,
@@ -417,7 +526,13 @@
         "ai_chips_2026",
         "suncatcher"
       ],
-      "notes": "Only AWS can deploy it. Power and price not published."
+      "notes": "Only AWS can deploy it. Power and price not published.",
+      "evidence": {
+        "status": "ground",
+        "trl": 3,
+        "heritage": "AWS datacenter chip. No space plan or radiation data published.",
+        "heritage_fr": "Puce de data center d'AWS. Aucun projet spatial ni donnée de radiations publiés."
+      }
     },
     {
       "t_junction_max_k": 378,
@@ -454,9 +569,16 @@
       ],
       "sources": [
         "ai_chips_2026",
-        "suncatcher"
+        "suncatcher",
+        "starcloud_1"
       ],
-      "notes": "Previous generation, kept because it is the only datacenter GPU that has flown (Starcloud-1, Nov. 2025). No FP4."
+      "notes": "Previous generation, kept because it is the only datacenter GPU that has flown (Starcloud-1, Nov. 2025). No FP4.",
+      "evidence": {
+        "status": "flown",
+        "trl": 7,
+        "heritage": "Flying on Starcloud-1 since Nov. 2025 (one GPU, duty-cycled). Trained a small language model in orbit.",
+        "heritage_fr": "Vole sur Starcloud-1 depuis nov. 2025 (un GPU, par intermittence). A entraîné un petit modèle de langage en orbite."
+      }
     },
     {
       "id": "tpu_v6e",
@@ -491,9 +613,16 @@
       ],
       "sources": [
         "suncatcher",
-        "ai_chips_2026"
+        "ai_chips_2026",
+        "suncatcher_m1"
       ],
-      "notes": "Previous Google generation, the chip Google proton-tested and flew on the Suncatcher prototype (Oct. 2026). 918 TFLOPS BF16, 1.84 POPS INT8 (used here as its FP8 rate)."
+      "notes": "Previous Google generation, the chip Google proton-tested and flew on the Suncatcher prototype (Oct. 2026). 918 TFLOPS BF16, 1.84 POPS INT8 (used here as its FP8 rate).",
+      "evidence": {
+        "status": "flown",
+        "trl": 7,
+        "heritage": "Proton-tested by Google (2025) and flying on Suncatcher M1 since Oct. 2026, one TPU at a time.",
+        "heritage_fr": "Testé aux protons par Google (2025) et en vol sur Suncatcher M1 depuis oct. 2026, un TPU à la fois."
+      }
     }
   ],
   "solar": [
@@ -518,9 +647,16 @@
       "sources": [
         "nasa_saw",
         "rosa",
-        "turyshev"
+        "turyshev",
+        "nasa_irosa"
       ],
-      "notes": "~100 W/kg at wing level, ~5 m2 per kW of compute. A rigid panel takes ~4x the stowed volume."
+      "notes": "~100 W/kg at wing level, ~5 m2 per kW of compute. A rigid panel takes ~4x the stowed volume.",
+      "evidence": {
+        "status": "qualified",
+        "trl": 6,
+        "heritage": "Roll-out wings fly on the ISS (iROSA, since 2021) with III-V cells; silicon cells fly on Starlink. The pairing at this scale has not flown.",
+        "heritage_fr": "Les ailes déroulables volent sur l'ISS (iROSA, depuis 2021) avec des cellules III-V ; le silicium vole sur Starlink. L'association à cette échelle n'a pas volé."
+      }
     },
     {
       "id": "iii_v_rollout",
@@ -543,9 +679,17 @@
       ],
       "sources": [
         "nasa_saw",
-        "rosa"
+        "rosa",
+        "nasa_irosa",
+        "americaspace_irosa"
       ],
-      "notes": "~3.7 m2 per kW of compute, much more expensive per watt."
+      "notes": "~3.7 m2 per kW of compute, much more expensive per watt.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Six iROSA wings on the ISS since 2021, >28 kW each at beginning of life; also DART and Gateway PPE.",
+        "heritage_fr": "Six ailes iROSA sur l'ISS depuis 2021, plus de 28 kW chacune en début de vie ; aussi DART et Gateway PPE."
+      }
     }
   ],
   "radiators": [
@@ -565,9 +709,16 @@
       ],
       "sources": [
         "turyshev",
-        "spacex_ai1"
+        "spacex_ai1",
+        "nasa_atcs"
       ],
-      "notes": "~1,000 W/m2 net at 350 K, ~1 m2 per kW. Consistent with the 110 m2 announced for SpaceX AI1."
+      "notes": "~1,000 W/m2 net at 350 K, ~1 m2 per kW. Consistent with the 110 m2 announced for SpaceX AI1.",
+      "evidence": {
+        "status": "flown",
+        "trl": 7,
+        "heritage": "Deployable two-sided pumped-loop radiators fly on the ISS (6 x 79 m2, 70 kW) at ~280 K. Running them at 350 K and 5 kg/m2 has not flown.",
+        "heritage_fr": "Des radiateurs déployables double face à boucle pompée volent sur l'ISS (6 x 79 m², 70 kW) vers 280 K. À 350 K et 5 kg/m², rien n'a volé."
+      }
     },
     {
       "id": "lightweight_2s",
@@ -587,7 +738,13 @@
       "sources": [
         "turyshev"
       ],
-      "notes": "2-5 kg/m2 targets; lower maturity."
+      "notes": "2-5 kg/m2 targets; lower maturity.",
+      "evidence": {
+        "status": "concept",
+        "trl": 4,
+        "heritage": "Design target from recent studies (2-5 kg/m2).",
+        "heritage_fr": "Cible de conception d'études récentes (2-5 kg/m²)."
+      }
     },
     {
       "id": "single_sided",
@@ -606,7 +763,13 @@
       "sources": [
         "turyshev"
       ],
-      "notes": "Up to ~12.5 kg/kW: one face only."
+      "notes": "Up to ~12.5 kg/kW: one face only.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Body-mounted radiators fly on almost every satellite.",
+        "heritage_fr": "Les radiateurs fixés sur la caisse volent sur presque tous les satellites."
+      }
     }
   ],
   "thermal_loop": {
@@ -621,11 +784,18 @@
       "usd_per_kw_heat"
     ],
     "sources": [
-      "estimate"
+      "estimate",
+      "nasa_atcs"
     ],
     "notes": "Single-phase water-glycol or ammonia loop. dT = cold plate + loop temperature drop. Pumps draw ~12 W per kW of heat (ISS loops: ~1-1.5 %).",
     "pump_w_per_kw_heat": 12,
-    "usd_per_kw_heat": 1500
+    "usd_per_kw_heat": 1500,
+    "evidence": {
+      "status": "flown",
+      "trl": 6,
+      "heritage": "ISS ammonia loops move 70 kW. MW-class loops at 350 K have not flown.",
+      "heritage_fr": "Les boucles d'ammoniac de l'ISS évacuent 70 kW. Rien de classe mégawatt à 350 K n'a volé."
+    }
   },
   "batteries": [
     {
@@ -644,7 +814,13 @@
       "sources": [
         "enersys_absl"
       ],
-      "notes": "Depth of discharge limited to ~20-30 % in LEO to reach ~30,000 cycles (5 years)."
+      "notes": "Depth of discharge limited to ~20-30 % in LEO to reach ~30,000 cycles (5 years).",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "ABSL Li-ion cells fly on hundreds of satellites.",
+        "heritage_fr": "Les cellules Li-ion ABSL volent sur des centaines de satellites."
+      }
     }
   ],
   "power": {
@@ -680,7 +856,13 @@
       "sources": [
         "tesat_scot80"
       ],
-      "notes": "~1.2 kg, ~7 W and ~4 L per Gbit/s."
+      "notes": "~1.2 kg, ~7 W and ~4 L per Gbit/s.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Tesat SCOT80 flies on operational constellations.",
+        "heritage_fr": "Le SCOT80 de Tesat vole sur des constellations opérationnelles."
+      }
     },
     {
       "id": "lct_100g",
@@ -690,7 +872,7 @@
       "power_w": 150,
       "volume_l": 60,
       "range_km": 4000,
-      "trl": 7,
+      "trl": 8,
       "dims_m": [
         0.35,
         0.35,
@@ -703,9 +885,16 @@
         "range_km"
       ],
       "sources": [
-        "estimate"
+        "estimate",
+        "starlink_tech"
       ],
-      "notes": "Next-generation terminals; figures are order-of-magnitude."
+      "notes": "Next-generation terminals; figures are order-of-magnitude.",
+      "evidence": {
+        "status": "flown",
+        "trl": 8,
+        "heritage": "Starlink lasers run up to 200 Gbit/s on thousands of satellites, but are not sold; merchant 100 Gbit/s terminals are newer.",
+        "heritage_fr": "Les lasers Starlink atteignent 200 Gbit/s sur des milliers de satellites, mais ne sont pas vendus ; les terminaux 100 Gbit/s du commerce sont plus récents."
+      }
     },
     {
       "id": "dwdm_short",
@@ -730,7 +919,13 @@
       "sources": [
         "suncatcher"
       ],
-      "notes": "Suncatcher demonstrated 1.6 Tbit/s per transceiver pair on the bench; needs satellites within ~1 km."
+      "notes": "Suncatcher demonstrated 1.6 Tbit/s per transceiver pair on the bench; needs satellites within ~1 km.",
+      "evidence": {
+        "status": "ground",
+        "trl": 4,
+        "heritage": "1.6 Tbit/s per transceiver pair shown on Google's bench; a two-satellite flight test is planned for 2027.",
+        "heritage_fr": "1,6 Tbit/s par paire d'émetteurs montré au banc par Google ; un essai à deux satellites est prévu en 2027."
+      }
     }
   ],
   "thrusters": [
@@ -749,9 +944,16 @@
         "tank_fraction"
       ],
       "sources": [
-        "busek_bht6000"
+        "busek_bht6000",
+        "busek_qual"
       ],
-      "notes": "Mass includes power processing unit. Argon as on Starlink."
+      "notes": "Mass includes power processing unit. Argon as on Starlink.",
+      "evidence": {
+        "status": "qualified",
+        "trl": 6,
+        "heritage": "In qualification for NASA's Gateway PPE; 5 kW-class Hall thrusters fly on GEO satellites. Argon at this power is less proven than xenon.",
+        "heritage_fr": "En qualification pour le PPE de Gateway (NASA) ; des propulseurs Hall de 5 kW volent sur des satellites géostationnaires. L'argon à cette puissance est moins éprouvé que le xénon."
+      }
     }
   ],
   "structure": {
@@ -766,7 +968,13 @@
       "turyshev",
       "estimate"
     ],
-    "notes": "ADCS (CMGs, star trackers), frame, harness, hinges and masts = 25 % of everything else. Fill factor: half of the fairing volume is really usable."
+    "notes": "ADCS (CMGs, star trackers), frame, harness, hinges and masts = 25 % of everything else. Fill factor: half of the fairing volume is really usable.",
+    "evidence": {
+      "status": "concept",
+      "trl": 3,
+      "heritage": "Rule of thumb (25 % of the rest), not a structural analysis.",
+      "heritage_fr": "Règle empirique (25 % du reste), pas un calcul de structure."
+    }
   },
   "launchers": [
     {
@@ -786,7 +994,13 @@
       "sources": [
         "spacex_f9"
       ],
-      "notes": "22.8 t advertised (expendable); ~17.5 t with booster recovery."
+      "notes": "22.8 t advertised (expendable); ~17.5 t with booster recovery.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Hundreds of flights, boosters reused 30+ times.",
+        "heritage_fr": "Des centaines de vols, propulseurs réutilisés plus de 30 fois."
+      }
     },
     {
       "id": "starship_v3",
@@ -803,9 +1017,16 @@
         "launches_per_year"
       ],
       "sources": [
-        "spacex_starship"
+        "spacex_starship",
+        "starship_flight14"
       ],
-      "notes": "Bay ~8 m x 17 m, 650-850 m3. Price and cadence are 2026 estimates."
+      "notes": "Bay ~8 m x 17 m, 650-850 m3. Price and cadence are 2026 estimates.",
+      "evidence": {
+        "status": "flown",
+        "trl": 7,
+        "heritage": "Reached orbit on Flight 14 (28 Sep. 2026) and deployed 26 Starlink V3; not yet in routine service.",
+        "heritage_fr": "En orbite au vol 14 (28 sept. 2026), 26 Starlink V3 déployés ; pas encore en service régulier."
+      }
     },
     {
       "id": "starship_v3_150",
@@ -825,7 +1046,13 @@
       "sources": [
         "spacex_starship"
       ],
-      "notes": "Full-reuse target performance."
+      "notes": "Full-reuse target performance.",
+      "evidence": {
+        "status": "concept",
+        "trl": 5,
+        "heritage": "Full-reuse performance target, not yet demonstrated.",
+        "heritage_fr": "Objectif de performance en réutilisation complète, pas encore démontré."
+      }
     },
     {
       "id": "future_200",
@@ -845,7 +1072,13 @@
       "sources": [
         "bcg_2026"
       ],
-      "notes": "Threshold where studies find orbital compute competitive (~180 Starship flights per year)."
+      "notes": "Threshold where studies find orbital compute competitive (~180 Starship flights per year).",
+      "evidence": {
+        "status": "concept",
+        "trl": 2,
+        "heritage": "Price scenario from economic studies, not a vehicle.",
+        "heritage_fr": "Scénario de prix tiré d'études économiques, pas un lanceur."
+      }
     }
   ],
   "networking": {
@@ -3353,7 +3586,13 @@
         "nvidia_rubin",
         "supermicro_nvl72"
       ],
-      "notes": "Everything in an NVL72 rack that is not a GPU: 36 Vera CPUs and their memory, 9 NVLink switch trays, network cards, power shelves. Shared per GPU."
+      "notes": "Everything in an NVL72 rack that is not a GPU: 36 Vera CPUs and their memory, 9 NVLink switch trays, network cards, power shelves. Shared per GPU.",
+      "evidence": {
+        "status": "announced",
+        "trl": 4,
+        "heritage": "Part of the Vera Rubin rack; the space module is announced, not flown.",
+        "heritage_fr": "Fait partie de la baie Vera Rubin ; le module spatial est annoncé, pas encore volé."
+      }
     },
     {
       "id": "grace_nvl72",
@@ -3372,7 +3611,13 @@
       "sources": [
         "supermicro_nvl72"
       ],
-      "notes": "GB300 NVL72 rack ~135 kW for 72 GPUs."
+      "notes": "GB300 NVL72 rack ~135 kW for 72 GPUs.",
+      "evidence": {
+        "status": "ground",
+        "trl": 4,
+        "heritage": "Terrestrial rack hardware only.",
+        "heritage_fr": "Matériel de baie terrestre uniquement."
+      }
     },
     {
       "id": "venice_helios",
@@ -3391,7 +3636,13 @@
       "sources": [
         "amd_mi455x"
       ],
-      "notes": "Helios rack: 72 MI455X, assumed NVL72-like overhead."
+      "notes": "Helios rack: 72 MI455X, assumed NVL72-like overhead.",
+      "evidence": {
+        "status": "ground",
+        "trl": 3,
+        "heritage": "Terrestrial rack hardware only.",
+        "heritage_fr": "Matériel de baie terrestre uniquement."
+      }
     },
     {
       "id": "tpu_host",
@@ -3410,7 +3661,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "One host per 4 TPUs."
+      "notes": "One host per 4 TPUs.",
+      "evidence": {
+        "status": "flown",
+        "trl": 6,
+        "heritage": "A TPU host flies on Suncatcher M1; figures per TPU are estimated.",
+        "heritage_fr": "Un hôte TPU vole sur Suncatcher M1 ; les chiffres par TPU sont estimés."
+      }
     },
     {
       "id": "trn_host",
@@ -3429,7 +3686,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "Assumed like the TPU host."
+      "notes": "Assumed like the TPU host.",
+      "evidence": {
+        "status": "ground",
+        "trl": 3,
+        "heritage": "Terrestrial hardware, figures estimated.",
+        "heritage_fr": "Matériel terrestre, chiffres estimés."
+      }
     },
     {
       "id": "x86_hgx",
@@ -3447,7 +3710,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "DGX H100: 10.2 kW for 8 GPUs, so ~0.55 kW of host per GPU."
+      "notes": "DGX H100: 10.2 kW for 8 GPUs, so ~0.55 kW of host per GPU.",
+      "evidence": {
+        "status": "flown",
+        "trl": 6,
+        "heritage": "An x86 host runs the H100 on Starcloud-1; per-GPU figures from the DGX H100 datasheet.",
+        "heritage_fr": "Un hôte x86 pilote le H100 de Starcloud-1 ; chiffres par GPU tirés de la fiche DGX H100."
+      }
     }
   ],
   "pmad": [
@@ -3467,7 +3736,13 @@
         "turyshev",
         "estimate"
       ],
-      "notes": "Array regulators, high-voltage bus, converters to the rack 48-800 V, harness. ~2 kg/kW for MW-class high-voltage buses (Turyshev); small satellites run ~5 kg/kW."
+      "notes": "Array regulators, high-voltage bus, converters to the rack 48-800 V, harness. ~2 kg/kW for MW-class high-voltage buses (Turyshev); small satellites run ~5 kg/kW.",
+      "evidence": {
+        "status": "qualified",
+        "trl": 5,
+        "heritage": "The ISS runs a 160 V, ~120 kW bus. MW-class high-voltage buses have not flown.",
+        "heritage_fr": "L'ISS utilise un bus de 160 V et ~120 kW. Aucun bus haute tension de classe mégawatt n'a volé."
+      }
     }
   ],
   "adcs": [
@@ -3487,7 +3762,13 @@
       "sources": [
         "honeywell_cmg"
       ],
-      "notes": "The ISS keeps its attitude with four of these. Needed once the wings are long enough that drag and light pressure twist the satellite."
+      "notes": "The ISS keeps its attitude with four of these. Needed once the wings are long enough that drag and light pressure twist the satellite.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Four CMGs hold the ISS attitude since 2000.",
+        "heritage_fr": "Quatre gyroscopes de ce type tiennent l'attitude de l'ISS depuis 2000."
+      }
     },
     {
       "id": "rw_hr16",
@@ -3505,7 +3786,13 @@
       "sources": [
         "honeywell_hr16"
       ],
-      "notes": "Standard on large satellites. Cheap and light, but stores 30x less momentum than a CMG."
+      "notes": "Standard on large satellites. Cheap and light, but stores 30x less momentum than a CMG.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Standard reaction wheel on large satellites.",
+        "heritage_fr": "Roue de réaction standard des gros satellites."
+      }
     },
     {
       "id": "rw_small",
@@ -3523,7 +3810,13 @@
       "sources": [
         "bct_rw"
       ],
-      "notes": "For demonstrators of a few hundred kilograms."
+      "notes": "For demonstrators of a few hundred kilograms.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Flies on hundreds of small satellites.",
+        "heritage_fr": "Vole sur des centaines de petits satellites."
+      }
     }
   ],
   "avionics": [
@@ -3543,7 +3836,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "Redundant flight computers, 3 star trackers, sun sensors, GNSS receivers and an S-band telemetry radio for a large satellite."
+      "notes": "Redundant flight computers, 3 star trackers, sun sensors, GNSS receivers and an S-band telemetry radio for a large satellite.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Standard equipment; mass and power are estimates for a large bus.",
+        "heritage_fr": "Équipement standard ; masse et puissance estimées pour une grosse plateforme."
+      }
     },
     {
       "id": "smallsat_avionics",
@@ -3561,7 +3860,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "For demonstrators of a few kW."
+      "notes": "For demonstrators of a few kW.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Standard equipment; mass and power are estimates.",
+        "heritage_fr": "Équipement standard ; masse et puissance estimées."
+      }
     }
   ],
   "downlinks": [
@@ -3582,7 +3887,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "Training needs little ground link: data is uploaded once and checkpoints come back down."
+      "notes": "Training needs little ground link: data is uploaded once and checkpoints come back down.",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "Ka-band downlinks are standard on Earth-observation and communication satellites.",
+        "heritage_fr": "Les liaisons descendantes en bande Ka sont la norme sur les satellites d'observation et de télécoms."
+      }
     },
     {
       "id": "optical_ground",
@@ -3602,7 +3913,13 @@
       "sources": [
         "estimate"
       ],
-      "notes": "Clouds block it: needs several ground stations."
+      "notes": "Clouds block it: needs several ground stations.",
+      "evidence": {
+        "status": "flown",
+        "trl": 7,
+        "heritage": "NASA TBIRD sent 200 Gbit/s to the ground in 2022-2023 (demonstration).",
+        "heritage_fr": "TBIRD (NASA) a transmis 200 Gbit/s vers le sol en 2022-2023 (démonstration)."
+      }
     }
   ],
   "adcs_model": {

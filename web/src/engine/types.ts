@@ -1,10 +1,22 @@
 // Types shared by the engine and the UI. Field names mirror data/catalog.json
 // and the Python engine (engine/src/orbitalsim) so results can be cross-checked.
 
+/** How far a part is from flying: what it has done, its NASA readiness level, and what proves it. */
+export interface Evidence {
+  /** flown = works in orbit today; qualified = flight hardware or proven family, not this exact use;
+   *  ground = works on the ground only; announced = a product or flight announced; concept = study or target. */
+  status: "flown" | "qualified" | "ground" | "announced" | "concept";
+  /** Technology readiness level, 1 (idea) to 9 (proven in operation). */
+  trl: number;
+  heritage: string;
+  heritage_fr: string;
+}
+
 export interface Sourced {
   approx?: string[];
   sources?: string[];
   notes?: string;
+  evidence?: Evidence;
 }
 
 export interface Gpu extends Sourced {
@@ -89,7 +101,7 @@ export type Workload = Model;
 
 export interface Catalog {
   version: string;
-  sources: Record<string, { title: string; url: string | null }>;
+  sources: Record<string, { title: string; url: string | null; date: string }>;
   physics: {
     solar_constant_w_m2: number; stefan_boltzmann: number;
     earth_radius_km: number; mu_km3_s2: number; j2: number; g0: number;
