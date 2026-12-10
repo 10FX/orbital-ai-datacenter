@@ -3,7 +3,7 @@
 // only there to make it read like flight hardware. The Earth below is drawn at the angular
 // size it has from the orbit's altitude, with the sun along +X (dawn-dusk orbit).
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Grid, Html, Lightformer, Line, OrbitControls, Stars } from "@react-three/drei";
+import { Environment, Grid, Lightformer, Line, OrbitControls, Stars } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
@@ -206,6 +206,38 @@ function SunDisc({ size }: { size: number }) {
   );
 }
 
+/**
+ * Text drawn into a canvas texture on a sprite. Used instead of drei's <Html>, whose separate
+ * React root throws "removeChild ... not a child of this node" when the Canvas unmounts
+ * (e.g. switching to the Optimiser tab).
+ */
+function TextLabel({ text, position, height = 0.022, color }: { text: string; position: [number, number, number]; height?: number; color: string }) {
+  const tex = useMemo(() => {
+    const c = document.createElement("canvas");
+    const ctx = c.getContext("2d")!;
+    const font = "600 44px system-ui, -apple-system, Segoe UI, sans-serif";
+    ctx.font = font;
+    c.width = Math.ceil(ctx.measureText(text).width) + 16;
+    c.height = 60;
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 8, 31);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [text, color]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  const aspect = tex.image.width / tex.image.height;
+  // Constant size on screen, like an HTML label (height as a fraction of the viewport).
+  return (
+    <sprite position={position} scale={[height * aspect, height, 1]}>
+      <spriteMaterial map={tex} transparent depthWrite={false} toneMapped={false} sizeAttenuation={false} />
+    </sprite>
+  );
+}
+
 /** ISS footprint (~109 m truss x ~73 m), drawn flat for scale. */
 function ScaleRefs({ y, x = 0 }: { y: number; x?: number }) {
   const rect = (w: number, d: number): [number, number, number][] => [
@@ -214,9 +246,7 @@ function ScaleRefs({ y, x = 0 }: { y: number; x?: number }) {
   return (
     <group>
       <Line points={rect(73, 109)} color="#ffb547" lineWidth={1.2} dashed dashSize={2} gapSize={1} transparent opacity={0.8} />
-      <Html position={[x, y + 0.5, -58]} center style={{ color: "#ffb547", fontSize: 11, whiteSpace: "nowrap", pointerEvents: "none" }}>
-        ISS footprint (109 m × 73 m)
-      </Html>
+      <TextLabel text="ISS footprint (109 m × 73 m)" position={[x, y + 0.5, -58]} color="#ffb547" />
     </group>
   );
 }
