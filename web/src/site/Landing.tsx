@@ -1,8 +1,10 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
+import { motion, useInView, useScroll, useTransform } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
 import { busd, fmt } from "../format";
+import { designScenario, loadPareto, type ParetoData } from "../components/pareto";
+import Seg from "../ui/Seg";
 import Logo from "../ui/Logo";
 import { LangSwitch, rich, t } from "../i18n";
 import "./landing.css";
@@ -12,6 +14,8 @@ const GITHUB = "https://github.com/10FX/orbital-ai-datacenter";
 const ease = [0.22, 1, 0.36, 1] as const;
 const near = (x: number, step: number) => fmt(Math.round(x / step) * step, 0);
 const preset = (id: string) => presets.find((p) => p.id === id)!;
+const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
+const LOW_KM = 420;
 
 function hasWebGL(): boolean {
   try {
@@ -28,40 +32,69 @@ function useFigures() {
     const refR = evaluateScenario(ref, catalog);
     const refWalls = scalingWalls(ref, catalog);
     const st = preset("station_100mw");
-    const stWalls = scalingWalls(st, catalog);
     const stR = evaluateScenario(st, catalog);
+    const wall = (ws: ReturnType<typeof scalingWalls>, id: string) => (ws.find((w) => w.id === id)?.max_power_kw ?? NaN) / 1000;
+    const stationAt = (alt: number) => {
+      const sc = structuredClone(st);
+      sc.satellite.altitude_km = alt;
+      const ws = scalingWalls(sc, catalog);
+      return WALL_IDS.map((id) => ({ id, mw: wall(ws, id) }));
+    };
+    const high = st.satellite.altitude_km;
+    const walls = { high: stationAt(high), low: stationAt(LOW_KM) };
+    const get = (k: "high" | "low", id: string) => walls[k].find((w) => w.id === id)!.mw;
     const cs = evaluateScenario(preset("constellation_sync"), catalog);
-    const hy = preset("hybrid_diloco");
-    const hyR = evaluateScenario(hy, catalog);
-    const wall = (ws: typeof refWalls, id: string) => ws.find((w) => w.id === id)?.max_power_kw ?? NaN;
     return {
       kgPerKw: refR.sat.kpi.kg_per_kw,
       wingShare: (refR.sat.mass_kg.solar + refR.sat.mass_kg.radiators) / refR.sat.mass_kg.total,
       satWallKw: refWalls[0]?.max_power_kw ?? NaN,
-      satWallLabel: refWalls[0]?.label ?? "",
-      stationWalls: [
-        { label: "ISS-scale assembly", mw: wall(stWalls, "station_mass") / 1000 },
-        { label: "Debris impacts", mw: wall(stWalls, "station_debris") / 1000 },
-        { label: "Structural rigidity", mw: wall(stWalls, "station_span") / 1000 },
-      ],
+      highKm: high,
+      walls,
+      issMw: get("high", "station_mass"),
+      radHighMw: get("high", "radiation_restarts"),
+      radLowMw: get("low", "radiation_restarts"),
+      // Biggest single station: the lowest physical wall (not assembly experience) in a low orbit.
+      ceilingMw: Math.min(get("low", "radiation_restarts"), get("low", "station_span"), get("low", "station_debris")),
       stationSpan: stR.limits.find((l) => l.id === "station_span")?.limit ?? stR.node.span_m,
       needTbps: cs.workload.required_gbps_per_node / 1000,
       haveTbps: cs.workload.provided_gbps_per_node / 1000,
       csNodes: cs.fleet.nodes,
-      hy: {
-        nodes: hyR.fleet.nodes,
-        nodeMw: hyR.node.power_kw / 1000,
-        fleetMw: hyR.fleet.power_mw,
-        days: hyR.workload.train_days ?? NaN,
-        costB: hyR.cost_usd.total / 1e9,
-        vsGround: hyR.cost_usd.vs_ground,
-        gpus: hyR.fleet.gpus,
-        workload: hyR.workload.name,
-      },
       gpus: catalog.gpus.length,
       parts: catalog.gpus.length + catalog.solar.length + catalog.radiators.length + catalog.batteries.length + catalog.isl_terminals.length + catalog.thrusters.length + catalog.launchers.length,
     };
   }, []);
+}
+
+/** The optimiser's pick for a 60-day run (heritage mode), re-evaluated live. */
+function useAnswer() {
+  const [a, setA] = useState<ReturnType<typeof answerFigures> | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadPareto().then((d) => live && setA(answerFigures(d)));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return a;
+}
+
+function answerFigures(d: ParetoData) {
+  const m = d.modes.heritage;
+  const pick = m.highlights.find((h) => /60 days/.test(h.label)) ?? m.highlights[1] ?? m.highlights[0];
+  const sc = designScenario(d, m.designs[pick.index]);
+  const r = evaluateScenario(sc, catalog);
+  return {
+    href: `/lab#s=${btoa(encodeURIComponent(JSON.stringify(sc)))}`,
+    nodes: r.fleet.nodes,
+    nodeMw: r.node.power_kw / 1000,
+    fleetMw: r.fleet.power_mw,
+    days: r.workload.train_days ?? NaN,
+    costB: r.cost_usd.total / 1e9,
+    vsGround: r.cost_usd.vs_ground,
+    gpus: r.fleet.gpus,
+    altKm: sc.satellite.altitude_km,
+    spacingKm: r.fleet.neighbour_km,
+  };
 }
 
 function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
@@ -119,7 +152,7 @@ function HeroGlobe() {
   );
 }
 
-function Hero({ f }: { f: ReturnType<typeof useFigures> }) {
+function Hero({ f, a }: { f: ReturnType<typeof useFigures>; a: Answer }) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const globeY = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
@@ -161,11 +194,11 @@ function Hero({ f }: { f: ReturnType<typeof useFigures> }) {
           <span>{t.hero.strip[1]}</span>
         </div>
         <div>
-          <b className="num">~{near(f.stationWalls[2].mw, 10)} MW</b>
+          <b className="num">~{near(f.ceilingMw, 10)} MW</b>
           <span>{t.hero.strip[2]}</span>
         </div>
         <div>
-          <b className="num">{fmt(f.hy.days, 0)} {t.hero.days}</b>
+          <b className="num">{a ? fmt(a.days, 0) : "–"} {t.hero.days}</b>
           <span>{t.hero.strip[3]}</span>
         </div>
       </motion.div>
@@ -229,7 +262,11 @@ function Img({ src, alt, caption }: { src: string; alt: string; caption: string 
 }
 
 function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
-  const maxWall = Math.max(...f.stationWalls.map((w) => w.mw));
+  const [orbit, setOrbit] = useState<"high" | "low">("high");
+  const maxWall = Math.max(...f.walls.high.map((w) => w.mw), ...f.walls.low.map((w) => w.mw));
+  const ws = [...f.walls[orbit]].sort((x, y) => x.mw - y.mw);
+  const ladderRef = useRef<HTMLDivElement>(null);
+  const ladderIn = useInView(ladderRef, { once: true, margin: "-10% 0px" });
   const ratio = f.needTbps / f.haveTbps;
   return (
     <section className="section" id="findings">
@@ -295,42 +332,54 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
           title={
             <>
               {t.findings.f3Title1}
-              <span className="hl num">~{near(f.stationWalls[2].mw, 10)} MW</span>
+              <span className="hl num">~{near(f.ceilingMw, 10)} MW</span>
               {t.findings.f3Title2}
             </>
           }
           media={
             <div className="viz">
-              <div className="viz-title">{t.findings.f3VizTitle}</div>
-              <div className="ladder">
-                {f.stationWalls.map((w, i) => (
-                  <div className="ladder-row" key={w.label}>
-                    <span>{t.findings.walls[i]}</span>
+              <div className="viz-head">
+                <div className="viz-title">{t.findings.f3VizTitle}</div>
+                <Seg
+                  value={orbit}
+                  onChange={setOrbit}
+                  options={[
+                    { id: "high", label: `${f.highKm} km` },
+                    { id: "low", label: `${LOW_KM} km` },
+                  ]}
+                />
+              </div>
+              <div className="ladder" ref={ladderRef}>
+                {ws.map((w, i) => (
+                  <motion.div layout className="ladder-row" key={w.id} transition={{ duration: 0.6, ease }}>
+                    <span>{t.findings.walls[w.id]}</span>
                     <div className="ladder-track">
                       <motion.div
-                        className="ladder-bar"
+                        className={`ladder-bar${w.id === "radiation_restarts" ? " rad" : ""}`}
                         initial={{ width: 0 }}
-                        whileInView={{ width: `${(Math.log10(1 + w.mw) / Math.log10(1 + maxWall)) * 100}%` }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 1.2, ease, delay: 0.15 * i }}
+                        animate={{ width: ladderIn ? `${(Math.log10(1 + w.mw) / Math.log10(1 + maxWall)) * 100}%` : 0 }}
+                        transition={{ duration: 1.2, ease, delay: 0.1 * i }}
                       />
                     </div>
                     <b className="num">{fmt(w.mw, w.mw < 20 ? 1 : 0)} MW</b>
-                  </div>
+                  </motion.div>
                 ))}
               </div>
               <img className="viz-img" src="/img/station.webp" alt={t.findings.f3Alt} loading="lazy" />
             </div>
           }
         >
-          <p>{rich(t.findings.f3Body(fmt(f.stationWalls[0].mw, 1), fmt(f.stationWalls[1].mw, 0), near(f.stationSpan, 100)))}</p>
+          <p>{rich(t.findings.f3Body(fmt(f.issMw, 1), String(f.highKm), fmt(f.radHighMw, 0), String(LOW_KM), near(f.radLowMw, 10), near(f.stationSpan, 100)))}</p>
         </Finding>
       </div>
     </section>
   );
 }
 
-function Answer({ f }: { f: ReturnType<typeof useFigures> }) {
+type Answer = ReturnType<typeof answerFigures> | null;
+
+function Answer({ a }: { a: Answer }) {
+  if (!a) return <section className="section answer" id="answer" style={{ minHeight: "80vh" }} />;
   return (
     <section className="section answer" id="answer">
       <div className="wrap">
@@ -339,39 +388,39 @@ function Answer({ f }: { f: ReturnType<typeof useFigures> }) {
             <span className="num">04</span> · {t.answer.kicker}
           </div>
           <h2 className="h2">
-            {t.answer.title1(f.hy.nodes, fmt(f.hy.nodeMw, 0))}
+            {t.answer.title1(a.nodes, fmt(a.nodeMw, 1))}
             <br />
             <span className="dim">{t.answer.title2}</span>
           </h2>
-          <p className="lede narrow">{t.answer.lede}</p>
+          <p className="lede narrow">{t.answer.lede(String(a.altKm), near(a.spacingKm, 5))}</p>
         </Reveal>
         <Reveal delay={0.1}>
           <div className="answer-card">
             <img src="/img/hybrid.webp" alt={t.answer.alt} loading="lazy" />
             <div className="answer-stats">
               <div>
-                <b className="num">{fmt(f.hy.days, 0)} {t.hero.days}</b>
+                <b className="num">{fmt(a.days, 0)} {t.hero.days}</b>
                 <span>{t.answer.stats[0]}</span>
               </div>
               <div>
-                <b className="num">{fmt(f.hy.fleetMw, 0)} MW</b>
+                <b className="num">{fmt(a.fleetMw, 0)} MW</b>
                 <span>
-                  {fmt(f.hy.gpus / 1000, 0)}k {t.answer.stats[1]}
+                  {fmt(a.gpus / 1000, 0)}k {t.answer.stats[1]}
                 </span>
               </div>
               <div>
-                <b className="num">{busd(f.hy.costB)}</b>
+                <b className="num">{busd(a.costB)}</b>
                 <span>{t.answer.stats[2]}</span>
               </div>
               <div>
-                <b className="num">{fmt(f.hy.vsGround, 1)}×</b>
+                <b className="num">{fmt(a.vsGround, 1)}×</b>
                 <span>{t.answer.stats[3]}</span>
               </div>
             </div>
           </div>
         </Reveal>
         <Reveal delay={0.15} className="cta-row center">
-          <a className="btn btn-primary" href="/lab?preset=hybrid_diloco">
+          <a className="btn btn-primary" href={a.href}>
             {t.answer.explore} <span className="arrow">→</span>
           </a>
           <a className="btn btn-ghost" href="/lab?view=pareto">
@@ -435,16 +484,17 @@ function Closing() {
 
 export default function Landing() {
   const f = useFigures();
+  const a = useAnswer();
   useEffect(() => {
     document.title = t.meta.landingTitle;
   }, []);
   return (
     <div className="site">
       <Nav />
-      <Hero f={f} />
+      <Hero f={f} a={a} />
       <Problem />
       <Findings f={f} />
-      <Answer f={f} />
+      <Answer a={a} />
       <Method f={f} />
       <Closing />
       <footer className="foot">

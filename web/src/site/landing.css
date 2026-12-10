@@ -76,11 +76,14 @@
 .viz-bar.have { background: var(--text); min-width: 4px; }
 .viz-big { font-size: clamp(56px, 7vw, 96px); font-weight: 600; letter-spacing: -0.05em; line-height: 1; margin-top: 40px; }
 .ladder { display: flex; flex-direction: column; gap: 16px; }
-.ladder-row { display: grid; grid-template-columns: 150px 1fr 72px; gap: 16px; align-items: center; font-size: 14px; }
+.viz-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 28px; }
+.viz-head .viz-title { margin-bottom: 0; }
+.ladder-row { display: grid; grid-template-columns: 170px 1fr 72px; gap: 16px; align-items: center; font-size: 14px; }
 .ladder-row span { color: var(--text-2); }
 .ladder-row b { text-align: right; font-weight: 500; }
 .ladder-track { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); }
 .ladder-bar { height: 100%; border-radius: 4px; background: linear-gradient(90deg, rgba(138, 180, 255, 0.35), var(--accent)); }
+.ladder-bar.rad { background: linear-gradient(90deg, rgba(245, 196, 81, 0.35), #f5c451); }
 .viz-img { display: block; width: calc(100% + 64px); margin: 32px -32px -32px; aspect-ratio: 16 / 9; object-fit: cover; }
 
 /* Answer */
