@@ -30,7 +30,7 @@ const en = {
     cards: [
       ["Every kilogram flies on a rocket.", "Mass per kilowatt decides the launch bill, so every block is weighed: chips, wings, radiators, batteries, structure."],
       ["Heat can only leave as light.", "With no air, radiators must glow it away. Their area grows with power, and so does their mass."],
-      ["Big things get floppy.", "Huge wings and radiators vibrate, get hit by debris and must be assembled in orbit. That is where the walls are."],
+      ["Big things get floppy.", "Huge wings and radiators vibrate, get hit by debris and must be assembled in orbit, while the radiation belts crash the chips. That is where the walls are."],
     ] as [string, string][],
   },
   findings: {
@@ -54,17 +54,18 @@ const en = {
     f3Kicker: "An assembled station",
     f3Title1: "Stations scale to ",
     f3Title2: ", then physics says stop.",
-    f3VizTitle: "Where a station assembled from 100 kW cells hits each wall",
-    walls: ["ISS-scale assembly", "Debris impacts", "Structural rigidity"],
+    f3VizTitle: "Where a station of 100 kW cells hits each wall",
+    walls: { station_mass: "ISS-scale assembly", radiation_restarts: "Radiation restarts", station_debris: "Debris impacts", station_span: "Structural rigidity" } as Record<string, string>,
     f3Alt: "3D model of a 100 MW station made of docked cells",
-    f3Body: (iss: string, debris: string, span: string) =>
-      `Docking autonomous cells into a flat sheet goes much further. Past **${iss} MW** it outweighs the ISS, the most we have ever assembled. Debris strikes grow too frequent near ${debris} MW, and a sheet ${span} m wide can no longer hold its shape.`,
+    f3Body: (iss: string, high: string, radHigh: string, low: string, radLow: string, span: string) =>
+      `Docking autonomous cells into a flat sheet goes much further. Past **${iss} MW** it outweighs the ISS, the most we have ever assembled. Then radiation decides: at ${high} km, protons crash a GPU so often that one synchronous station stops gaining compute near **${radHigh} MW**. Fly it at ${low} km and that wall moves to ~${radLow} MW, about where a sheet ${span} m wide can no longer hold its shape.`,
   },
   answer: {
     kicker: "The answer",
-    title1: (n: number, mw: string) => `${n} stations of ${mw} MW,`,
+    title1: (n: number, mw: string) => `${n} stations of ${mw}\u00a0MW,`,
     title2: "trained with DiLoCo.",
-    lede: "Each station holds a full copy of the model and flies about 100 km from the next. They only sync now and then, so ordinary lasers are enough. Every one stays close to what the ISS has already proven.",
+    lede: (alt: string, km: string) =>
+      `Each station holds a full copy of the model and flies low, at ${alt} km, where radiation rarely crashes the chips, about ${km} km from the next. They only sync now and then, so ordinary lasers are enough. Every one stays close to what the ISS has already proven.`,
     alt: "An AI station in orbit above the Earth",
     stats: ["to train a 10T-parameter model", "GPUs in orbit", "over the fleet’s life", "the cost per MW of a ground data center"],
     explore: "Explore this design",
@@ -77,7 +78,7 @@ const en = {
     items: (parts: number) =>
       [
         ["Real hardware", `${parts} catalogued components, from GPUs and solar cells to laser terminals and launchers. Every figure carries its source.`],
-        ["First-order physics", "Power, heat, structure, orbit, debris, links and launch, each checked against a hard limit or against what has flown."],
+        ["First-order physics", "Power, heat, structure, orbit, debris, radiation, links and launch, each checked against a hard limit or against what has flown."],
         ["Twin engines", "A Python engine and a TypeScript one run the same model and must agree to one part in a million, checked on every commit."],
         ["Multi-objective search", "An NSGA-II optimiser explores thousands of architectures and keeps only those no other design beats on cost, time and margin."],
       ] as [string, string][],

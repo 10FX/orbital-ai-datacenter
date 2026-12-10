@@ -31,7 +31,7 @@ const fr: Dict = {
     cards: [
       ["Chaque kilo part en fusée.", "La masse par kilowatt fixe la facture de lancement, donc chaque bloc est pesé : puces, ailes, radiateurs, batteries, structure."],
       ["La chaleur ne part qu'en lumière.", "Sans air, les radiateurs doivent la rayonner. Leur surface grandit avec la puissance, et leur masse aussi."],
-      ["Ce qui est grand devient souple.", "Les grandes ailes et les radiateurs vibrent, prennent des débris et doivent être assemblés en orbite. C'est là que sont les murs."],
+      ["Ce qui est grand devient souple.", "Les grandes ailes et les radiateurs vibrent, prennent des débris et doivent être assemblés en orbite, pendant que les ceintures de radiations font planter les puces. C'est là que sont les murs."],
     ],
   },
   findings: {
@@ -55,17 +55,18 @@ const fr: Dict = {
     f3Kicker: "Une station assemblée",
     f3Title1: "Les stations montent jusqu'à ",
     f3Title2: ", puis la physique dit stop.",
-    f3VizTitle: "Où une station faite de cellules de 100 kW touche chaque mur",
-    walls: ["Assemblage à l'échelle de l'ISS", "Impacts de débris", "Rigidité de la structure"],
+    f3VizTitle: "Où une station de cellules de 100 kW touche chaque mur",
+    walls: { station_mass: "Assemblage à l'échelle de l'ISS", radiation_restarts: "Redémarrages dus aux radiations", station_debris: "Impacts de débris", station_span: "Rigidité de la structure" },
     f3Alt: "Modèle 3D d'une station de 100 MW faite de cellules amarrées",
-    f3Body: (iss, debris, span) =>
-      `Amarrer des cellules autonomes en une grande plaque va bien plus loin. Au-delà de **${iss} MW**, elle pèse plus que l'ISS, le plus gros assemblage jamais réalisé. Les débris frappent trop souvent vers ${debris} MW, et une plaque de ${span} m ne tient plus sa forme.`,
+    f3Body: (iss, high, radHigh, low, radLow, span) =>
+      `Amarrer des cellules autonomes en une grande plaque va bien plus loin. Au-delà de **${iss} MW**, elle pèse plus que l'ISS, le plus gros assemblage jamais réalisé. Ensuite, ce sont les radiations qui décident : à ${high} km, les protons font planter un GPU si souvent qu'une station synchrone cesse de gagner du calcul vers **${radHigh} MW**. À ${low} km, ce mur recule à ~${radLow} MW, à peu près là où une plaque de ${span} m ne tient plus sa forme.`,
   },
   answer: {
     kicker: "La réponse",
-    title1: (n, mw) => `${n} stations de ${mw} MW,`,
+    title1: (n, mw) => `${n} stations de ${mw}\u00a0MW,`,
     title2: "entraînées avec DiLoCo.",
-    lede: "Chaque station porte une copie complète du modèle et vole à environ 100 km de la suivante. Elles ne se synchronisent que de temps en temps, donc des lasers ordinaires suffisent. Chacune reste proche de ce que l'ISS a déjà prouvé.",
+    lede: (alt, km) =>
+      `Chaque station porte une copie complète du modèle et vole bas, à ${alt} km, où les radiations font rarement planter les puces, à environ ${km} km de la suivante. Elles ne se synchronisent que de temps en temps, donc des lasers ordinaires suffisent. Chacune reste proche de ce que l'ISS a déjà prouvé.`,
     alt: "Une station d'IA en orbite au-dessus de la Terre",
     stats: ["pour entraîner un modèle de 10T paramètres", "GPU en orbite", "sur la durée de vie de la flotte", "le coût par MW d'un data center au sol"],
     explore: "Explorer ce design",
@@ -77,7 +78,7 @@ const fr: Dict = {
     title2: "Chaque chiffre, ouvert.",
     items: (parts) => [
       ["Du vrai matériel", `${parts} composants catalogués, des GPU et cellules solaires aux terminaux laser et lanceurs. Chaque chiffre a sa source.`],
-      ["Physique de premier ordre", "Énergie, chaleur, structure, orbite, débris, liaisons et lancement, chacun comparé à une limite dure ou à ce qui a déjà volé."],
+      ["Physique de premier ordre", "Énergie, chaleur, structure, orbite, débris, radiations, liaisons et lancement, chacun comparé à une limite dure ou à ce qui a déjà volé."],
       ["Deux moteurs jumeaux", "Un moteur Python et un moteur TypeScript calculent le même modèle et doivent concorder à un millionième près, vérifié à chaque commit."],
       ["Recherche multi-objectif", "Un optimiseur NSGA-II explore des milliers d'architectures et ne garde que celles qu'aucune autre ne bat sur le coût, le délai et la marge."],
     ],
