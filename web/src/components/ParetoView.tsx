@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { presets } from "../engine/catalog";
 import type { Scenario } from "../engine/types";
 import { fmt } from "../format";
+import Seg from "../ui/Seg";
 
 // Output of `orbitalsim optimise` (engine/src/orbitalsim/constellation.py).
 export interface Design {
@@ -44,13 +45,13 @@ export interface ParetoData {
 }
 
 const ARCH_COLORS: Record<string, string> = {
-  "Assembled stations + DiLoCo": "#7c5cff",
-  "Single assembled station": "#39c6ff",
-  "Assembled stations, sync": "#9aa4b2",
-  "Big satellites + DiLoCo": "#3ecf8e",
-  "Single satellite": "#ffb547",
-  "Constellation, sync": "#ff5d8f",
-  "Satellite swarm, sync": "#ff8a3d",
+  "Assembled stations + DiLoCo": "#8ab4ff",
+  "Single assembled station": "#c4a7ff",
+  "Assembled stations, sync": "#7a7a85",
+  "Big satellites + DiLoCo": "#4ade9b",
+  "Single satellite": "#f5c451",
+  "Constellation, sync": "#ff7eb6",
+  "Satellite swarm, sync": "#ff9f5a",
 };
 
 const LIMIT_LABELS: Record<string, string> = {
@@ -130,7 +131,8 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
     <div className="pareto">
       <div className="pareto-head">
         <div>
-          <h2>Optimal constellations: {data.workload.name}</h2>
+          <div className="kicker-sm">Optimiser · {data.workload.name}</div>
+          <h2>The best designs, found by search.</h2>
           <p className="muted">
             {data.algorithm.name} explored {m.evaluations.toLocaleString("en-US")} architectures (satellite or assembled station, GPU, cell size,
             wings, radiators, lasers, launcher, altitude, orbit, node count, layout, DiLoCo or synchronous). Each dot is a design no other design
@@ -138,14 +140,14 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             {data.deploy_years} years, current technology.
           </p>
         </div>
-        <div className="tabs">
-          <button className={mode === "heritage" ? "on" : ""} onClick={() => setMode("heritage")} title="Soft limits are hard: nothing bigger than the ISS">
-            Within heritage
-          </button>
-          <button className={mode === "beyond_heritage" ? "on" : ""} onClick={() => setMode("beyond_heritage")} title="Soft limits may be exceeded">
-            Beyond heritage
-          </button>
-        </div>
+        <Seg<"heritage" | "beyond_heritage">
+          value={mode}
+          onChange={setMode}
+          options={[
+            { id: "heritage", label: "Within heritage" },
+            { id: "beyond_heritage", label: "Beyond heritage" },
+          ]}
+        />
       </div>
 
       <div className="pareto-body">
@@ -175,7 +177,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
                 r={hiIdx.has(i) ? 6.5 : p.on_2d_front ? 4 : 2.6}
                 fill={ARCH_COLORS[p.archetype] ?? "#ccc"}
                 opacity={p.on_2d_front || hiIdx.has(i) ? 0.95 : 0.35}
-                stroke={i === sel ? "#fff" : hiIdx.has(i) ? "#fff8" : "none"}
+                stroke={i === sel ? "#fff" : hiIdx.has(i) ? "#fff8" : "#000"}
                 strokeWidth={i === sel ? 2 : 1}
                 onMouseEnter={() => setHover(i)}
                 onClick={() => setSel(i)}
@@ -244,7 +246,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             ))}
           </div>
           {d ? (
-            <div className="section">
+            <div className="pcard">
               <h3>
                 <span>{hiIdx.get(shown!) ?? "Selected design"}</span>
               </h3>
@@ -265,13 +267,13 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
                 {d.soft_over.length ? ` Beyond heritage on: ${d.soft_over.map((s) => LIMIT_LABELS[s] ?? s).join(", ")}.` : " Within everything flown so far."}
                 {d.run_cost_busd ? ` One training run uses $${fmt(d.run_cost_busd, 2)} B of the fleet's 5-year cost.` : ""}
               </div>
-              <button className="primary" onClick={() => onLoad(designScenario(data, d))}>
+              <button className="btn btn-primary full" onClick={() => onLoad(designScenario(data, d))}>
                 Open this design in the simulator
               </button>
             </div>
           ) : null}
 
-          <div className="section">
+          <div className="pcard">
             <h3><span>Recommended picks</span></h3>
             {m.highlights.map((h) => {
               const p = m.designs[h.index];
@@ -285,7 +287,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             })}
           </div>
 
-          <div className="section">
+          <div className="pcard">
             <h3><span>Convergence (hypervolume)</span><span>{hv.length ? `gen ${hv[hv.length - 1].generation}` : ""}</span></h3>
             <svg viewBox="0 0 300 60" className="hv">
               <polyline

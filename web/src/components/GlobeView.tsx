@@ -127,8 +127,8 @@ const linkFragment = /* glsl */ `
     gl_FragColor = vec4(color * (0.55 + pulse * 3.0), 1.0);
   }`;
 
-function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs }: {
-  slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][];
+function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor }: {
+  slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][]; linkColor?: string;
 }) {
   const dpr = useThree((s) => s.viewport.dpr);
   const nodes = useMemo(() => {
@@ -166,14 +166,14 @@ function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs }: {
   const linkMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(linkOk ? "#2cff9a" : "#ff3b55") }, time: { value: 0 } },
+        uniforms: { color: { value: new THREE.Color(linkColor ?? (linkOk ? "#2cff9a" : "#ff3b55")) }, time: { value: 0 } },
         vertexShader: linkVertex,
         fragmentShader: linkFragment,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-    [linkOk],
+    [linkOk, linkColor],
   );
   const lit = station ? [1.6, 1.25, 0.6] : [1.1, 1.15, 1.3];
   const dark = [0.5, 0.12, 0.1];
@@ -238,9 +238,18 @@ function Intro({ from, to }: { from: THREE.Vector3; to: THREE.Vector3 }) {
 
 const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
 const CAM_TO = new THREE.Vector3(0.4, 1.25, 3.9);
+const CAM_HERO = new THREE.Vector3(1.6, 1.25, 3.9);
 
-export default function GlobeView({ scenario, result }: { scenario: Scenario; result: ScenarioResult }) {
-  const [speed, setSpeed] = useState(60);
+export default function GlobeView({ scenario, result, variant = "full", speed: speedProp }: {
+  scenario: Scenario;
+  result: ScenarioResult;
+  /** "hero": decorative, no overlays or controls, neutral link colour. "bare": no overlays (embeds, renders). */
+  variant?: "full" | "hero" | "bare";
+  speed?: number;
+}) {
+  const [speedState, setSpeed] = useState(60);
+  const speed = speedProp ?? speedState;
+  const hero = variant === "hero";
   const [spin, setSpin] = useState(true);
   const mobile = useMemo(isMobile, []);
   const timeRef = useRef(0);
@@ -281,7 +290,7 @@ export default function GlobeView({ scenario, result }: { scenario: Scenario; re
         camera={{ fov: 40, position: CAM_FROM.toArray(), near: 0.01, far: 300 }}
         dpr={mobile ? [1, 1.5] : [1, 2]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
-        style={{ background: "#010208" }}
+        style={{ background: "#000" }}
       >
         <Stars radius={90} depth={40} count={mobile ? 3000 : 7000} factor={3.2} saturation={0.2} fade speed={0.3} />
         <Sun />
@@ -290,11 +299,13 @@ export default function GlobeView({ scenario, result }: { scenario: Scenario; re
         </Suspense>
         <Atmosphere />
         <OrbitLines slots={slots} />
-        <Fleet slots={slots} timeRef={timeRef} speed={speed} linkOk={linkOk} station={station} linkPairs={linkPairs} />
-        <Intro from={CAM_FROM} to={CAM_TO} />
-        <OrbitControls makeDefault enablePan={false} enableDamping minDistance={1.25} maxDistance={12} autoRotate={spin} autoRotateSpeed={0.35} onStart={() => setSpin(false)} />
+        <Fleet slots={slots} timeRef={timeRef} speed={speed} linkOk={linkOk} station={station} linkPairs={linkPairs} linkColor={hero ? "#9cc3ff" : undefined} />
+        <Intro from={CAM_FROM} to={hero ? CAM_HERO : CAM_TO} />
+        <OrbitControls makeDefault enablePan={false} enableZoom={!hero} enableDamping minDistance={1.25} maxDistance={12} autoRotate={spin} autoRotateSpeed={hero ? 0.25 : 0.35} onStart={() => setSpin(false)} />
         <Effects bloom={1.1} threshold={0.75} />
       </Canvas>
+      {variant === "full" ? (
+        <>
       <div className="overlay tr">
         <div className="row" style={{ gridTemplateColumns: "1fr 150px", margin: 0 }}>
           <label>Time ×{speed}</label>
@@ -318,6 +329,8 @@ export default function GlobeView({ scenario, result }: { scenario: Scenario; re
           {allSlots.length > MAX_DRAWN ? ` Showing ${MAX_DRAWN} of ${allSlots.length}.` : ""} Sun at +X. Red dots are in Earth's shadow.
         </div>
       </div>
+        </>
+      ) : null}
     </>
   );
 }
