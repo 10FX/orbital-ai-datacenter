@@ -7,10 +7,12 @@ export const VIEWPORT = { width: 1600, height: 900 };
 // `scrollTo` scrolls a landing-page section into view first (its reveal animations then play).
 export const SHOTS = [
   { name: "hero", path: "", settle: 5000 },
+  { name: "components", path: "components", settle: 2500 },
+  { name: "gallery", path: "station", settle: 2500 },
   { name: "satellite", path: "lab?preset=ai1_150kw&view=satellite", settle: 5000 },
   { name: "station", path: "lab?preset=station_100mw&view=satellite", settle: 5000 },
   { name: "globe", path: "lab?preset=constellation_sync&view=globe", settle: 6000 },
-  { name: "optimiser", path: "lab?view=pareto", settle: 3000 },
+  { name: "optimiser", path: "optimiser", settle: 4000 },
 ];
 
 // Demo video: shots with an optional caption. Durations in seconds.
@@ -31,6 +33,16 @@ export const VIDEO = {
       ],
     },
     {
+      path: "components",
+      seconds: 3.5,
+      caption: "Every part of an AI satellite, with its sources",
+    },
+    {
+      path: "station",
+      seconds: 3.5,
+      caption: "Announced projects rebuilt part by part, and your own designs",
+    },
+    {
       path: "lab?preset=ai1_150kw&view=satellite",
       seconds: 6,
       caption: "Compose a satellite block by block, at real scale",
@@ -48,9 +60,9 @@ export const VIDEO = {
       caption: "200 small satellites: the laser links (red) are the bottleneck",
     },
     {
-      path: "lab?view=pareto",
+      path: "optimiser",
       seconds: 5,
-      caption: "NSGA-II searches 19 design variables for the Pareto front",
+      caption: "Every combination of today's parts: the best design for each case",
     },
     {
       path: "",
