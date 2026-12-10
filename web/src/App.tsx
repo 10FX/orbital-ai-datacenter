@@ -12,7 +12,8 @@ type View = "globe" | "satellite";
 function hasWebGL(): boolean {
   try {
     const c = document.createElement("canvas");
-    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+    // three.js only ships a WebGL 2 renderer.
+    return !!c.getContext("webgl2");
   } catch {
     return false;
   }
