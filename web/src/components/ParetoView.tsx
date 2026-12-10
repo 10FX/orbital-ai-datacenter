@@ -135,7 +135,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
           <h2>The best designs, found by search.</h2>
           <p className="muted">
             {data.algorithm.name} explored {m.evaluations.toLocaleString("en-US")} architectures (satellite or assembled station, GPU, cell size,
-            wings, radiators, lasers, launcher, altitude, orbit, node count, layout, DiLoCo or synchronous). Each dot is a design no other design
+            wings, radiators, lasers, launcher, altitude, radiation shielding, orbit, node count, layout, DiLoCo or synchronous). Each dot is a design no other design
             beats on cost, training time and margin to the physical walls at once. Budget ≤ ${fmt(data.budget_busd, 0)} B, deployment ≤{" "}
             {data.deploy_years} years, current technology.
           </p>
@@ -205,33 +205,37 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
           {mode === "heritage" ? (
             <ul>
               <li>
-                Every winning design is a handful of <b>assembled stations close to the ISS mass limit</b> (6–9 MW each), each holding a full copy
-                of the model and synced with DiLoCo. The deadline only sets how many: about 2 for six months, 5 for two months, 10 for one month.
+                Every winning design is a handful of <b>assembled stations close to the ISS mass limit</b> (5–8 MW each), each holding a full copy
+                of the model and synced with DiLoCo. The deadline only sets how many: about 3 for six months, 6 for two months, 12 for one month.
               </li>
               <li>
                 <b>No satellite design makes the front.</b> The 10T model needs ~556 GPUs (~1 MW) per copy; a satellite that big needs more wing
                 area than the ISS, and splitting the model across small satellites needs ~100× the laser bandwidth available.
               </li>
               <li>
-                Cost per MW hardly changes along the front (~$0.6 B per MW over 20 years, ~2.3× a ground datacenter). The architecture decides
+                <b>Radiation pulls every design down to 400–450 km</b>: trapped protons crash a GPU or its host every few days and each crash rolls
+                the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW station, under 10 % at 420 km).
+              </li>
+              <li>
+                Cost per MW hardly changes along the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter). The architecture decides
                 what is feasible and how fast, not the unit cost.
               </li>
             </ul>
           ) : (
             <ul>
               <li>
-                If stations may grow past the ISS, <b>one single station wins</b> up to ~70 MW: one copy of the model means no DiLoCo loss. Its
-                walls are then assembly experience (up to 8× the ISS mass for a one-month run) and debris, then rigidity at ~800 m span.
+                If stations may grow past the ISS, <b>one single station wins</b> up to ~40 MW: one copy of the model means no DiLoCo loss. Above
+                that, radiation restarts in one huge synchronous group cost more than DiLoCo: a one-month run uses 4 stations of 22 MW.
               </li>
               <li>
-                A swarm of ~1 MW satellites, each holding a copy, costs ~30 % more because DiLoCo degrades with dozens of replicas. Without that
-                penalty it would win by ~6 %: how DiLoCo scales is the assumption that decides.
+                A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an
+                uncorrectable HBM error crashes the job is the other deciding assumption: if not, one station wins up to ~80 MW at ~500 km.
               </li>
             </ul>
           )}
           <p className="muted">
-            Model edges: the search stops at 800 km and 350 K radiators because radiation dose and derating are not modelled yet, and in-orbit
-            assembly has no cost beyond 12 % of extra structure.
+            Model edges: radiation uses static AP8/AE8 belts and error rates measured on a Google TPU, without cosmic rays or solar flares;
+            radiators stop at 363 K where the GPU junction reaches 105 °C; in-orbit assembly has no cost beyond 12 % of extra structure.
           </p>
         </div>
         </div>

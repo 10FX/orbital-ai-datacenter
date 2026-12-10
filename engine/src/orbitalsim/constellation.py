@@ -77,11 +77,12 @@ def design_space(tech: str = "current") -> list[Var]:
         Var("solar", "choice", ("si_rollout", "iii_v_rollout")),
         Var("solar_wings", "int", lo=2, hi=12),
         Var("radiator", "choice", t["radiators"]),
-        Var("radiator_temp_k", "real", lo=300, hi=350),  # keeps the GPU junction >= 13 K below its maximum
+        Var("radiator_temp_k", "real", lo=300, hi=365),  # the junction limit (radiator + 15 K <= 105 C) binds at 363 K
         Var("isl", "choice", t["isl"]),
         Var("isl_count", "int", lo=1, hi=16),
         Var("launcher", "choice", t["launchers"]),
-        Var("altitude_km", "real", lo=450, hi=800),  # inner proton belt, debris peak and decay time not modelled above
+        Var("altitude_km", "real", lo=400, hi=1500),  # radiation tables cover 400-2000 km: drag closes the bottom, the inner belt the top
+        Var("shielding_kg_per_gpu", "real", lo=0, hi=20),  # aluminium around the racks: ~7 mm per kg
         Var("orbit", "choice", ("sso_dawn_dusk", "inclined")),
         Var("nodes", "int", lo=1, hi=1000, log=True),
         Var("layout", "choice", ("walker", "cluster")),
@@ -97,7 +98,7 @@ def encode(sc: dict, space: list[Var]) -> list[float]:
     nodes = max(1, f["planes"] * f["per_plane"])
     values = {
         **{k: s[k] for k in ("gpu", "gpu_count", "solar", "solar_wings", "radiator", "radiator_temp_k", "isl", "isl_count")},
-        **{k: s[k] for k in ("launcher", "altitude_km", "orbit")},
+        **{k: s[k] for k in ("launcher", "altitude_km", "orbit", "shielding_kg_per_gpu")},
         "node_type": sc["node"]["type"],
         "cells": sc["node"]["cells"],
         "nodes": nodes,
@@ -147,6 +148,7 @@ def decode(u, space: list[Var], base: dict) -> dict:
         s[k] = v[k]
     s["radiator_temp_k"] = round(v["radiator_temp_k"], 1)
     s["altitude_km"] = round(v["altitude_km"])
+    s["shielding_kg_per_gpu"] = round(v["shielding_kg_per_gpu"], 2)
     s["inclination_deg"] = 53.0 if v["orbit"] == "inclined" else s.get("inclination_deg", 98.0)
     s["thruster_count"] = max(2, math.ceil(s["gpu_count"] / 200))  # one Hall thruster per ~360 kW, min 2
     station = v["node_type"] == "station"
@@ -232,6 +234,11 @@ def summarise(sc: dict, a: dict) -> dict:
         "launches": f["launches"],
         "launch_years": f["launch_years"],
         "kg_per_kw": s["kpi"]["kg_per_kw"],
+        "altitude_km": sc["satellite"]["altitude_km"],
+        "shield_mm": s["radiation"]["shield_mm"],
+        "dose_rad_per_yr": s["radiation"]["dose_rad_per_yr"],
+        "radiation_goodput": r["radiation"]["goodput"],
+        "interrupts_per_day": r["radiation"]["interrupts_per_day"],
         "usd_per_mw_20y": r["cost_usd"]["per_mw_20y"],
         # Share of the fleet's lifetime cost spent on one training run.
         "run_cost_busd": r["cost_usd"]["total"] / 1e9 * w["train_days"] / lifetime_days if w["train_days"] else None,

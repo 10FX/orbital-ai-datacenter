@@ -11,6 +11,7 @@ from typing import Any
 
 from .catalog import Catalog, find
 from .orbit import debris_flux, neighbour_distance_km
+from .radiation import restart_waste
 from .satellite import evaluate_satellite
 
 INF = float("inf")
@@ -132,6 +133,16 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
             "Untrackable impacts.",
             soft=True,
         ),
+        _lim(
+            "tid_lifetime",
+            "Total ionising dose over lifetime (x2 margin)",
+            "radiation",
+            sat["radiation"]["design_krad"],
+            sat["radiation"]["tid_tolerance_krad"],
+            "krad",
+            False,
+            "Trapped-belt dose behind the shield, x2 design margin, vs. where COTS HBM starts to fail.",
+        ),
     ]
 
 
@@ -204,7 +215,13 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         note = "inference"
     provided = node["isl_gbps"]
     bw_factor = min(1.0, provided / required) if required > 0 else 1.0
-    efficiency = wl["mfu"] * eff_factor * bw_factor if feasible else 0.0
+    # Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
+    if wl["kind"] == "training":
+        domain = node["gpus"] if nodes == 1 or (fits and sc["strategy"] == "diloco") else fleet["gpus"]
+    else:
+        domain = min(min_gpus, node["gpus"])
+    rw = restart_waste(domain, sat["radiation"], cat, wl["kind"])
+    efficiency = wl["mfu"] * eff_factor * bw_factor * rw["goodput"] if feasible else 0.0
     train_days = tokens_per_s = None
     if wl["kind"] == "training":
         flops = 6 * wl["params_t"] * 1e12 * wl["active_fraction"] * wl["tokens_t"] * 1e12
@@ -254,6 +271,19 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 soft=True,
             ),
         ]
+    if wl["kind"] == "training":
+        limits.append(
+            _lim(
+                "radiation_restarts",
+                "Radiation restarts (marginal compute)",
+                "radiation",
+                rw["marginal"],
+                1.0,
+                "",
+                True,
+                "Crashes from protons roll back the whole synchronous group; above 1, more GPUs give less compute.",
+            )
+        )
     if (nodes > 1 or (wl["kind"] == "training" and not fits)) and required > 0:
         limits.append(
             _lim("isl_bandwidth", "Laser link bandwidth per node", "network", required / 1000, provided / 1000, "Tbit/s", True, note)
@@ -330,6 +360,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             feasible=feasible,
             note=note,
         ),
+        "radiation": dict(domain_gpus=domain, **rw),
         "cost_usd": dict(capex=capex, total=total, per_mw_20y=per_mw_20y, vs_ground=per_mw_20y / cat["economics"]["ground_usd_per_mw_20y"]),
         "limits": limits,
         "first": limits[0] if limits else None,

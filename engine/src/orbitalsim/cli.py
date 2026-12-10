@@ -47,6 +47,13 @@ def print_report(sc: dict, res: dict) -> None:
         print(f"Workload:  {w['name']}: {_fmt(w['train_days'], ' days', 0)} (efficiency {w['efficiency']:.3f})")
     else:
         print(f"Workload:  {w['name']}: {_fmt(w['tokens_per_s'], ' tokens/s', 0)}")
+    r, rr = s["radiation"], res["radiation"]
+    print(
+        f"Radiation: {_fmt(r['dose_rad_per_yr'], ' rad/yr', 0)} behind {_fmt(r['shield_mm'], ' mm Al')} "
+        f"({_fmt(r['saa_share'] * 100, ' % in the SAA', 0)}), {_fmt(r['design_krad'], ' krad', 2)} over life x2 "
+        f"vs {r['tid_tolerance_krad']} krad; {_fmt(rr['interrupts_per_day'], ' crashes/day', 1)} in a "
+        f"{rr['domain_gpus']:,}-GPU group, goodput {rr['goodput']:.1%}"
+    )
     print(
         f"Cost:      {_fmt(res['cost_usd']['total'] / 1e9, ' B USD', 2)}, "
         f"{_fmt(res['cost_usd']['vs_ground'], '× ground', 2)} per MW over 20 years"

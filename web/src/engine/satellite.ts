@@ -3,6 +3,7 @@
 import type { Catalog, SatelliteDesign } from "./types";
 import { airDensity, debrisFlux, orbitInfo, type OrbitInfo } from "./orbit";
 import { find } from "./catalog";
+import { radiationEffects, solarDegradation, type RadiationEffects } from "./radiation";
 
 export interface Breakdown {
   compute: number; shielding: number; solar: number; radiators: number; thermal_loop: number;
@@ -11,6 +12,7 @@ export interface Breakdown {
 
 export interface SatelliteResult {
   orbit: OrbitInfo;
+  radiation: RadiationEffects & { solar_degradation_per_year: number };
   power: {
     compute_kw: number; isl_kw: number; housekeeping_kw: number; load_kw: number;
     array_eol_kw: number; array_bol_kw: number; pmad_loss_kw: number;
@@ -47,6 +49,8 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   const ph = cat.physics;
 
   const orbit = orbitInfo(d.altitude_km, d.orbit, d.inclination_deg, d.beta_worst_deg, cat);
+  const radiation = radiationEffects(d, gpu, orbit.inclination_deg, cat);
+  const degradation = solarDegradation(solar.degradation_per_year, d.altitude_km, orbit.inclination_deg, cat);
 
   // ---- Power -----------------------------------------------------------
   const compute_kw = d.gpu_count * gpu.power_kw;
@@ -64,7 +68,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   // Solar array: supply the load in sunlight and recharge what the eclipse used.
   const recharge_kw = sun_h > 0 ? eclipse_energy_kwh / (sun_h * bat.round_trip) : 0;
   const array_eol_kw = (load_kw + recharge_kw) / cat.power.pmad_efficiency;
-  const array_bol_kw = array_eol_kw / (1 - solar.degradation_per_year) ** d.lifetime_years;
+  const array_bol_kw = array_eol_kw / (1 - degradation) ** d.lifetime_years;
   const pmad_loss_kw = array_eol_kw * (1 - cat.power.pmad_efficiency);
   const solar_area = (array_bol_kw * 1000) / (ph.solar_constant_w_m2 * solar.efficiency * solar.packing);
 
@@ -166,6 +170,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
 
   return {
     orbit,
+    radiation: { ...radiation, solar_degradation_per_year: degradation },
     power: { compute_kw, isl_kw, housekeeping_kw, load_kw, array_eol_kw, array_bol_kw, pmad_loss_kw },
     thermal: { heat_kw, flux_w_m2, radiator_area_m2: radiator_area, junction_k, junction_max_k: gpu.t_junction_max_k },
     battery: { energy_kwh: battery_kwh },

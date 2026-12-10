@@ -88,12 +88,12 @@ Growing Reference satellite, 100 kW until each limit binds:
 
 ```
 $ uv run orbitalsim optimise
-[heritage] 360,000 evaluations, 214 designs kept
-  Train in ≤ 30 days        Assembled stations + DiLoCo   10 × 8.5 MW    30.0 days    13.4 B USD  margin 0.91 (station_mass)
-  Train in ≤ 60 days        Assembled stations + DiLoCo    5 × 8.0 MW    59.7 days     6.3 B USD  margin 0.91 (isl_bandwidth)
-  Train in ≤ 100 days       Assembled stations + DiLoCo    3 × 7.7 MW   100.0 days     3.7 B USD  margin 0.83 (station_mass)
-[beyond_heritage] 360,000 evaluations, 290 designs kept
-  Train in ≤ 60 days        Single assembled station       1 × 35.8 MW    60.0 days     5.6 B USD  margin 3.80 (station_mass)
+[heritage] 360,000 evaluations, 257 designs kept
+  Train in ≤ 30 days        Assembled stations + DiLoCo   12 × 7.9 MW    30.0 days    15.9 B USD  margin 0.93 (station_mass)
+  Train in ≤ 60 days        Assembled stations + DiLoCo    6 × 7.5 MW    60.0 days     7.5 B USD  margin 0.88 (station_mass)
+  Train in ≤ 100 days       Assembled stations + DiLoCo    4 × 6.5 MW   100.0 days     4.3 B USD  margin 0.94 (isl_bandwidth)
+[beyond_heritage] 360,000 evaluations, 276 designs kept
+  Train in ≤ 60 days        Single assembled station       1 × 42.8 MW    60.0 days     7.6 B USD  margin 5.49 (station_mass)
 ```
 
 ### What the optimiser says
@@ -101,25 +101,36 @@ $ uv run orbitalsim optimise
 ![Pareto front of the constellation optimiser](docs/img/optimiser.png)
 
 - **Small-satellite constellations never make the front** for training: the 10T model does not fit in one satellite, and synchronous training across satellites needs ~100× the laser bandwidth available.
-- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (6–9 MW each), as many as the deadline needs. This is the hybrid architecture of the research, found from scratch.
-- **Beyond heritage**, one single station wins up to ~70 MW: one replica means no DiLoCo loss. A swarm of ~1 MW satellites, each holding a replica, costs ~30 % more because it needs dozens of DiLoCo replicas; without the replica penalty it would win by ~6 %. How DiLoCo scales with replicas is the assumption that decides between the two.
-- Cost per MW barely moves across the front (~$0.6 B per MW over 20 years, ~2.3× a ground datacenter): **architecture decides feasibility and training time, not unit cost**.
-- The search ends at the edges of what the model knows: it climbs to the highest allowed altitude (800 km, eclipse-free in dawn-dusk) and the hottest allowed radiators (350 K), because radiation dose and derating are not modelled yet.
+- **Within heritage** (no station heavier than the ISS, no array bigger than the ISS's), the winners are always a few assembled stations close to the ISS-mass limit (5–8 MW each), as many as the deadline needs. This is the hybrid architecture of the research, found from scratch.
+- **Beyond heritage**, one single station wins up to ~40 MW: one replica means no DiLoCo loss. Above that, radiation restarts make several stations cheaper (4 × 22 MW for a one-month run).
+- **Radiation pulls everything down to 400–450 km.** Trapped protons crash a GPU or its host every few days; each crash rolls the whole synchronous group back to its last checkpoint. At 800 km a 6 MW station loses half its time this way, at 420 km under 10 %. The optimiser also adds 2–7 kg of aluminium per GPU (15–50 mm) and runs the radiators at 363 K, the hottest the GPU junction allows.
+- Cost per MW barely moves across the front (~$0.7 B per MW over 20 years, ~2.5× a ground datacenter; radiation adds ~6–15 %): **architecture decides feasibility and training time, not unit cost**.
+- The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations go back to 500 km with thin shields, and one station wins up to ~80 MW beyond heritage.
+
+### Radiation
+
+![Dose and restarts vs. altitude](docs/img/radiation.png)
+
+| Orbit (dawn-dusk SSO, 10 mm Al) | 400 km | 500 km | 650 km | 800 km | 1,000 km | 1,400 km |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dose, rad(Si)/year | 26 | 64 | 180 | 410 | 940 | 3,800 |
+| Largest useful synchronous station (2.5 kg/GPU) | ~100 MW | ~47 MW | ~22 MW (600 km) | ~12 MW (700 km) | — | — |
+
+Trapped protons (AP8) and electrons (AE8) are averaged over the orbit and turned into dose behind aluminium (SHIELDOSE-like). The check against Google's Suncatcher paper: 180 vs. 150 rad/year at 650 km. More than 90 % of the dose below 1,000 km comes from the South Atlantic Anomaly; above, the orbit enters the inner Van Allen belt. Dose limits a commercial GPU's life (HBM misbehaves from ~2 krad), and single-event effects measured by Google on a TPU (one silent corruption per ~17 rad, one uncorrectable HBM error per ~44 rad) set how often training restarts. Details in [docs/MODEL.md](docs/MODEL.md#11-radiation).
 
 ## Limits of the model
 
-This is a first-order engineering model, not a mission design tool. Circular orbits, single-law wing stiffness, order-of-magnitude costs, a coarse debris table and no radiation-induced error model yet. Every estimate is flagged in the catalogue and in the UI. See [docs/MODEL.md](docs/MODEL.md#known-simplifications).
+This is a first-order engineering model, not a mission design tool. Circular orbits, single-law wing stiffness, order-of-magnitude costs, a coarse debris table, static AP8/AE8 radiation belts without cosmic rays or solar flares, and radiation error rates measured on a Google TPU applied to NVIDIA GPUs. Every estimate is flagged in the catalogue and in the UI. See [docs/MODEL.md](docs/MODEL.md#known-simplifications).
 
 ## Roadmap
 
 - SGP4 / skyfield propagation with J2 drift and real ground-station visibility.
-- Radiation model (SEU / silent data corruption vs. shielding and altitude).
 - CesiumJS view fed by the CZML export.
 - Editable component blocks in the 3D view.
 
 ## Sources
 
-Main references (full list with links in [`data/catalog.json`](data/catalog.json)): Turyshev, *arXiv 2604.27197*; Google Project Suncatcher, *arXiv 2511.19468*; NVIDIA Vera Rubin NVL72 space platform; Supermicro GB200 NVL72 datasheet; NASA advanced solar array wing; Tesat SCOT80; Busek BHT-6000; EnerSys ABSL; BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics; ESA Space Environment Report 2026; DiLoCo, *arXiv 2311.08105*; Scaling laws for DiLoCo, *arXiv 2503.09799*.
+Main references (full list with links in [`data/catalog.json`](data/catalog.json)): Turyshev, *arXiv 2604.27197*; Google Project Suncatcher, *arXiv 2511.19468*; NVIDIA Vera Rubin NVL72 space platform; Supermicro GB200 NVL72 datasheet; NASA advanced solar array wing; Tesat SCOT80; Busek BHT-6000; EnerSys ABSL; BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics; ESA Space Environment Report 2026; DiLoCo, *arXiv 2311.08105*; Scaling laws for DiLoCo, *arXiv 2503.09799*; NASA AP8/AE8 trapped-particle models via IRBEM; NIST PSTAR/ESTAR; Meta, *The Llama 3 herd of models*, arXiv 2407.21783; Young (1974) on optimal checkpointing.
 
 Earth textures: three.js examples (MIT), from NASA Visible Earth (public domain).
 
@@ -137,8 +148,8 @@ Démo en ligne : [orbital-ai-datacenter.vercel.app](https://orbital-ai-datacente
 
 Ce simulateur permet de composer un satellite à partir de blocs (GPU, panneaux solaires, radiateurs, batterie, liens laser, propulsion, structure), d'en faire une station assemblée en orbite ou une constellation, et de voir aussitôt les budgets (puissance, chaleur, masse, volume rangé, surface déployée, FLOPS, débit, coût) et les limites physiques classées de la plus proche à la plus lointaine, en 3D et à l'échelle réelle, satellite seul ou constellation autour du globe.
 
-Principaux résultats du modèle : ~40 kg/kW ; un satellite seul bute d'abord sur la rigidité des ailes solaires vers 200 kW, pas sur le lanceur ; une station assemblée sort de l'expérience ISS vers 9 MW et devient trop souple vers 100 MW ; une constellation de petits satellites ne peut pas entraîner un modèle de 10T paramètres faute de débit laser ; l'architecture hybride (quelques nœuds de 4 à 8 MW + DiLoCo) entraîne un MoE de 10T en environ deux mois.
+Principaux résultats du modèle : ~40 kg/kW ; un satellite seul bute d'abord sur la rigidité des ailes solaires vers 200 kW, pas sur le lanceur ; une station assemblée sort de l'expérience ISS vers 9 MW et devient trop souple vers 100 MW ; une constellation de petits satellites ne peut pas entraîner un modèle de 10T paramètres faute de débit laser ; l'architecture hybride (quelques nœuds de 4 à 8 MW + DiLoCo) entraîne un MoE de 10T en deux à trois mois. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) sont modélisées : dose cumulée selon l'altitude, l'inclinaison et le blindage, erreurs et plantages des GPU, usure des panneaux, temps perdu en redémarrages.
 
-L'onglet « Optimiser » montre le front de Pareto calculé par un algorithme génétique multi-objectif (NSGA-II, pymoo) sur 18 variables de conception : coût, temps d'entraînement et marge aux limites physiques. Sans dépasser l'héritage ISS, la meilleure solution est toujours quelques stations assemblées de 6 à 9 MW synchronisées par DiLoCo (par exemple 5 × 8 MW : 60 jours et ~6,3 milliards de dollars). Si l'on accepte d'aller au-delà de l'ISS, une seule grande station l'emporte. Chaque point du front s'ouvre dans le simulateur 3D.
+L'onglet « Optimiser » montre le front de Pareto calculé par un algorithme génétique multi-objectif (NSGA-II, pymoo) sur 19 variables de conception : coût, temps d'entraînement et marge aux limites physiques. Sans dépasser l'héritage ISS, la meilleure solution est toujours quelques stations assemblées de 5 à 8 MW synchronisées par DiLoCo (par exemple 6 × 7,5 MW : 60 jours et ~7,5 milliards de dollars), vers 400-450 km d'altitude : plus haut, les protons piégés font planter les GPU trop souvent. Si l'on accepte d'aller au-delà de l'ISS, une seule grande station l'emporte jusqu'à ~40 MW. Chaque point du front s'ouvre dans le simulateur 3D.
 
 Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`.

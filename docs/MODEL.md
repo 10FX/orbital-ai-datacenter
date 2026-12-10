@@ -68,11 +68,33 @@ For a satellite the engine grows the GPU count; for a station, the number of cel
 
 `orbitalsim optimise` (module `constellation.py`, needs the `optim` extra) searches whole architectures with pymoo's NSGA-II.
 
-- **Variables (18)**: satellite or station, GPU model, GPUs per satellite/cell (8–2,000, log), cells per station (2–3,000, log), solar technology, number of wings (2–12), radiator type and temperature (300–350 K, keeps the junction ≥ 13 K below its maximum), laser terminal and count, launcher, altitude (450–800 km), dawn-dusk SSO or 53° inclined, number of nodes (1–1,000, log), Walker or formation cluster, planes, cluster spacing, DiLoCo or synchronous. Each lives in [0, 1] and is decoded to a full scenario; everything else comes from the base preset (workload, budget, deployment time, lifetime).
+- **Variables (19)**: satellite or station, GPU model, GPUs per satellite/cell (8–2,000, log), cells per station (2–3,000, log), solar technology, number of wings (2–12), radiator type and temperature (300–365 K; the junction limit binds at 363 K), laser terminal and count, launcher, altitude (400–1,500 km), shielding (0–20 kg of aluminium per GPU), dawn-dusk SSO or 53° inclined, number of nodes (1–1,000, log), Walker or formation cluster, planes, cluster spacing, DiLoCo or synchronous. Each lives in [0, 1] and is decoded to a full scenario; everything else comes from the base preset (workload, budget, deployment time, lifetime).
 - **Objectives**: total cost (hardware + launch + 5 years of operations), training time, and margin = the worst ratio among the scaling walls. Compute is not a fourth objective: for a given architecture it is the inverse of the training time.
 - **Constraints**: every hard limit ≤ 1, workload feasible. In *heritage* mode the soft limits (ISS mass, ISS array area, debris) are constraints too; in *beyond heritage* they only count in the margin.
 - **Search**: population 200, 300 generations, 3 seeds, initial population seeded with one design per architecture family (small-satellite constellation, ~1 MW satellites, one huge satellite, hybrid stations, one huge station, synchronous stations) plus random designs. Then, for each target training time (30, 60, 100, 180 days), a single-objective GA minimises cost under *days ≤ target* (ε-constraint), started from the front. The best costs agree within ~5 % across seeds (most within 1 %).
 - **Technology**: `--tech current` (default) excludes the catalogue's target items (lightweight radiators, short-range DWDM links, 150 t Starship); `--tech near_term` adds them.
+
+## 11. Radiation
+
+Module `radiation.py` / `radiation.ts`, tables in `catalog.json → radiation.environment`, generated once by [`engine/tools/radiation_tables.py`](../engine/tools/radiation_tables.py).
+
+**Environment.** Trapped protons (AP8, solar minimum: the worst case for protons) and electrons (AE8, solar maximum) from NASA's models, through the IRBEM library, averaged over 2,592 points of a circular orbit (the Earth turns under the orbit, so every longitude is visited). Dose in silicon at the centre of an aluminium sphere: each particle loses energy across the shell (Bethe proton ranges, Katz-Penfold electron ranges), then deposits its stopping power. Grid: 400–2,000 km, inclinations 30/53/75/98°, 0.2–50 mm. Galactic cosmic rays and solar flares are not included.
+
+| Dose behind 10 mm Al, 98° (rad(Si)/year) | 400 km | 500 km | 650 km | 800 km | 1,000 km | 1,400 km |
+| --- | --- | --- | --- | --- | --- | --- |
+| Protons + electrons | ~26 | ~64 | ~180 | ~410 | ~940 | ~3,800 |
+
+Check: Google's Suncatcher paper quotes ~150 rad/year at 650 km dawn-dusk behind 10 mm; the tables give ~180. Below ~1,000 km, more than 90 % of the proton dose is received crossing the **South Atlantic Anomaly**, where the inner **Van Allen belt** dips to a few hundred kilometres; from ~1,000 km the orbit is inside the belt over a growing share of its path, and the dose keeps growing ~4× every 400 km.
+
+**Shielding.** The shield mass per GPU wraps each rack, taken as a cube of the stowed compute volume: 1 kg per GPU is ~7 mm of aluminium on a 72-GPU Rubin rack, plus ~3 mm from the rack, cold plates and satellite skin. High-energy protons go through: from 10 to 30 mm the dose only falls ~40 %. A lower orbit helps far more.
+
+**Total dose.** Lifetime dose × 2 (ECSS radiation design margin) must stay under 2 krad(Si), where the HBM of a commercial AI accelerator started to misbehave under Google's proton beam (no hard failure up to 15 krad). Limit `tid_lifetime`.
+
+**Single-event effects.** In low orbit, upsets come from the same trapped protons, so rates follow the proton dose behind the shield. Per GPU, from Suncatcher's tests (TPU v6e, no public data for NVIDIA parts): one silent data corruption every ~17 rad, one uncorrectable HBM error every ~44 rad, one chip crash every ~5 krad; the host CPU and RAM crash every ~212 rad, one host per two GPUs (NVL72). At 650 km behind 10 mm that is ~10 corruptions and ~4.5 crashes per GPU per year.
+
+**Restarts.** A crash stops the whole synchronous group (the fleet in synchronous training, one node with DiLoCo, one model replica in inference), which rolls back to its last checkpoint. With Young's optimal checkpoint period, the lost share is *√(2 C λ) + λ R + λ_SDC t_step*, with *λ* the group's crash rate, *C* = 30 s to write a checkpoint, *R* = 5 min to restart and *t_step* = 10 s to replay a step after a detected corruption. *C* and *R* are set so that Meta's ground failure rate for Llama 3 (one interruption every ~3 h on 16k GPUs) gives its reported ~90 % effective training time. Useful compute is multiplied by *1 − waste*. Waste grows faster than the group, so useful compute peaks: limit `radiation_restarts` = *d(useful compute)/dN* ≤ 1. For one synchronous station of 100 kW cells with 2.5 kg/GPU, the peak is at ~12 MW at 700 km, ~22 MW at 600 km, ~47 MW at 500 km and ~100 MW at 420 km. Uncorrectable HBM errors count as crashes (`uecc_restart_fraction` = 1): the dominant term.
+
+**Solar cells.** The catalogue's degradation per year holds at 600 km SSO and scales with the square root of the dose behind a 0.2 mm cover glass (damage saturates): 2.5 %/year for silicon at 600 km, ~5 %/year at 1,000 km, ~13 %/year at 1,400 km.
 
 ## Known simplifications
 
@@ -80,5 +102,5 @@ For a satellite the engine grows the GPU count; for a station, the number of cel
 - Single-law stiffness; real wings depend on boom design and tension.
 - Costs are order-of-magnitude (GPU list prices, 1,000 USD/kg bus, 3 %/year operations).
 - Debris flux is a coarse table to recalibrate with ESA MASTER.
-- Radiation is only a shielding mass per GPU; no SEU / SDC model yet, so the optimiser's altitude range stops at 800 km.
+- Radiation: AP8/AE8 are static 1970s-era models (AP9/AE9 give somewhat different numbers); no cosmic rays, no solar flares, no latch-up; single-event rates come from one Google TPU test and are applied to NVIDIA parts; sphere shielding geometry.
 - No cost for in-orbit assembly beyond the 12 % structure overhead.
