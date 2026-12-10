@@ -44,7 +44,8 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
   const s = result.sat;
   const lay = useMemo(() => satLayout(s, scenario.satellite), [s, scenario.satellite]);
   const cellGrid = useMemo(() => (station ? stationGrid(s, scenario.satellite, result.node.cells) : null), [station, s, scenario.satellite, result.node.cells]);
-  const size = cellGrid ? Math.max(cellGrid.spanY, cellGrid.spanZ) * 0.5 : lay.radius;
+  // Framing distance is 2.3 x size: 0.65 x the largest side keeps the whole sheet in a 45° view.
+  const size = cellGrid ? Math.max(cellGrid.spanY, cellGrid.spanZ) * 0.65 : lay.radius;
   const gpu = catalog.gpus.find((g) => g.id === scenario.satellite.gpu);
   const host = catalog.hosts.find((h) => h.id === s.parts.host);
   const packedL = gpu && host ? (gpu.stowed_l + host.l_per_gpu) * gpu.gpus_per_rack : 0;
