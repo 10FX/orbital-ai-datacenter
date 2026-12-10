@@ -55,7 +55,7 @@ function AutoNum(p: { label: string; value: number | null | undefined; auto: num
   );
 }
 
-function Slider(p: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; hint?: string }) {
+export function Slider(p: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; hint?: string }) {
   const v = Math.min(p.max, Math.max(p.min, p.value));
   const pct = ((v - p.min) / (p.max - p.min)) * 100;
   return (
@@ -91,7 +91,7 @@ function Slider(p: { label: string; value: number; min: number; max: number; ste
   );
 }
 
-function Select(p: { label: string; value: string; options: { id: string; name: string }[]; onChange: (v: string) => void }) {
+export function Select(p: { label: string; value: string; options: { id: string; name: string }[]; onChange: (v: string) => void }) {
   return (
     <div className="field">
       <label className="field-label">{p.label}</label>
@@ -111,7 +111,7 @@ function Select(p: { label: string; value: string; options: { id: string; name: 
   );
 }
 
-function Group({ title, summary, open, onToggle, children }: { title: string; summary: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+export function Group({ title, summary, open, onToggle, children }: { title: string; summary: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <div className={`group ${open ? "open" : ""}`}>
       <button className="group-head" onClick={onToggle} aria-expanded={open}>

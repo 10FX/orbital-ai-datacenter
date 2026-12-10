@@ -10,6 +10,7 @@ import SatelliteView from "../components/SatelliteView";
 import ParetoView from "../components/ParetoView";
 import AppHeader, { type Tab } from "../app/AppHeader";
 import StationGallery from "../pages/StationGallery";
+import OrbitPage from "../orbit/OrbitPage";
 import { isSavedId, saveDesign } from "../app/designs";
 import { tr } from "../i18n/tr";
 import "../pages/station.css";
@@ -65,6 +66,8 @@ export default function Lab() {
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
   const writeUrl = useRef<() => void>(() => {});
   writeUrl.current = () => {
+    // The Orbit tab keeps its own groups in the URL.
+    if (view === "globe" && !embed) return;
     const enc = btoa(encodeURIComponent(JSON.stringify(scenario)));
     const q = new URLSearchParams(window.location.search);
     q.delete("preset");
@@ -167,6 +170,8 @@ export default function Lab() {
             }}
           />
         </main>
+      ) : view === "globe" && !embed ? (
+        <OrbitPage seed={scenario} webgl={webgl} focus={focus} />
       ) : view === "pareto" ? (
         <main className="lab-pareto">
           <ParetoView
