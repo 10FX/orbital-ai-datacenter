@@ -2,8 +2,9 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { motion, useScroll, useTransform } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
-import { fmt } from "../format";
+import { busd, fmt } from "../format";
 import Logo from "../ui/Logo";
+import { LangSwitch, rich, t } from "../i18n";
 import "./landing.css";
 
 const GlobeView = lazy(() => import("../components/GlobeView"));
@@ -88,17 +89,18 @@ function Nav() {
   return (
     <header className={`nav ${solid ? "solid" : ""}`}>
       <div className="nav-in">
-        <a href="/" aria-label="Orbital, home">
+        <a href="/" aria-label={t.nav.home}>
           <Logo />
         </a>
         <nav className="nav-links">
-          <a href="#findings">Findings</a>
-          <a href="#method">Method</a>
-          <a href="/lab?view=pareto">Optimiser</a>
-          <a href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
+          <a href="#findings">{t.nav.findings}</a>
+          <a href="#method">{t.nav.method}</a>
+          <a href="/lab?view=pareto">{t.nav.optimiser}</a>
+          <a href={GITHUB} target="_blank" rel="noreferrer">{t.common.github}</a>
         </nav>
+        <LangSwitch />
         <a className="btn btn-primary btn-sm" href="/lab">
-          Open simulator
+          {t.common.openSimulator}
         </a>
       </div>
     </header>
@@ -130,42 +132,41 @@ function Hero({ f }: { f: ReturnType<typeof useFigures> }) {
       <div className="hero-shade" />
       <div className="wrap hero-in">
         <motion.div className="eyebrow-pill" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease, delay: 0.1 }}>
-          <span className="live" /> Open-source simulator · today's hardware
+          <span className="live" /> {t.hero.pill}
         </motion.div>
         <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.2 }}>
-          The AI data center,
+          {t.hero.title1}
           <br />
-          <span className="dim">in orbit.</span>
+          <span className="dim">{t.hero.title2}</span>
         </motion.h1>
         <motion.p className="lede" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.35 }}>
-          On the ground, AI is running out of power. In orbit, the sun never sets. This simulator works out how to build the most efficient AI compute in space,
-          from real hardware and first-order physics, and where physics says stop.
+          {t.hero.lede}
         </motion.p>
         <motion.div className="cta-row" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.5 }}>
           <a className="btn btn-primary" href="/lab">
-            Open the simulator <span className="arrow">→</span>
+            {t.common.openTheSimulator} <span className="arrow">→</span>
           </a>
           <a className="btn btn-ghost" href="#findings">
-            Read the findings
+            {t.hero.readFindings}
           </a>
         </motion.div>
       </div>
       <motion.div className="hero-strip wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 0.8 }}>
         <div>
           <b className="num">{fmt(f.kgPerKw, 0)} kg</b>
-          <span>launched per kW of compute</span>
+          <span>{t.hero.strip[0]}</span>
         </div>
         <div>
           <b className="num">{fmt(f.satWallKw, 0)} kW</b>
-          <span>the biggest practical satellite</span>
+          <span>{t.hero.strip[1]}</span>
         </div>
         <div>
           <b className="num">~{near(f.stationWalls[2].mw, 10)} MW</b>
-          <span>the biggest station physics allows</span>
+          <span>{t.hero.strip[2]}</span>
         </div>
         <div>
-          <b className="num">{fmt(f.hy.days, 0)} days</b>
-          <span>to train a 10T model in orbit</span>
+          <b className="num">{fmt(f.hy.days, 0)} {t.hero.days}</b>
+          <span>{t.hero.strip[3]}</span>
         </div>
       </motion.div>
     </section>
@@ -177,25 +178,21 @@ function Problem() {
     <section className="section">
       <div className="wrap">
         <Reveal>
-          <div className="kicker">The question</div>
+          <div className="kicker">{t.problem.kicker}</div>
         </Reveal>
         <Reveal delay={0.05}>
           <p className="statement">
-            Frontier AI now needs <em>gigawatts</em>. On Earth that means new power plants, new grids and years of permits.{" "}
-            <span className="dim">
-              In a dawn-dusk orbit, a solar panel sees the sun almost all the time, and the cold of space takes the heat away. So why not put the data center up there?
-            </span>
+            {t.problem.lead1}
+            <em>{t.problem.leadEm}</em>
+            {t.problem.lead2}
+            <span className="dim">{t.problem.leadDim}</span>
           </p>
         </Reveal>
         <div className="cards3">
-          {[
-            ["Every kilogram flies on a rocket.", "Mass per kilowatt decides the launch bill, so every block is weighed: chips, wings, radiators, batteries, structure."],
-            ["Heat can only leave as light.", "With no air, radiators must glow it away. Their area grows with power, and so does their mass."],
-            ["Big things get floppy.", "Huge wings and radiators vibrate, get hit by debris and must be assembled in orbit. That is where the walls are."],
-          ].map(([t, d], i) => (
-            <Reveal key={t} delay={0.08 * i} className="card">
+          {t.problem.cards.map(([title, d], i) => (
+            <Reveal key={title} delay={0.08 * i} className="card">
               <div className="card-n num">0{i + 1}</div>
-              <h3>{t}</h3>
+              <h3>{title}</h3>
               <p>{d}</p>
             </Reveal>
           ))}
@@ -238,46 +235,43 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
     <section className="section" id="findings">
       <div className="wrap">
         <Reveal>
-          <div className="kicker">What the model finds</div>
+          <div className="kicker">{t.findings.kicker}</div>
           <h2 className="h2">
-            Four answers,
+            {t.findings.title1}
             <br />
-            <span className="dim">computed, not guessed.</span>
+            <span className="dim">{t.findings.title2}</span>
           </h2>
         </Reveal>
 
         <Finding
           n="01"
-          kicker="One satellite"
+          kicker={t.findings.f1Kicker}
           title={
             <>
-              A satellite tops out near <span className="hl num">{fmt(f.satWallKw, 0)} kW</span>.
+              {t.findings.f1Title}<span className="hl num">{fmt(f.satWallKw, 0)} kW</span>.
             </>
           }
-          media={<Img src="/img/satellite.webp" alt="3D model of a 100 kW AI satellite with two solar wings" caption="Reference satellite, 100 kW, drawn at real scale." />}
+          media={<Img src="/img/satellite.webp" alt={t.findings.f1Alt} caption={t.findings.f1Caption} />}
         >
-          <p>
-            The rocket is not the limit. The solar wings are: past that size they get so long and flexible that the satellite cannot point them. A good design
-            launches about <b>{fmt(f.kgPerKw, 0)} kg per kilowatt</b> of compute, and {fmt(f.wingShare * 100, 0)} % of that is wings and radiators.
-          </p>
+          <p>{rich(t.findings.f1Body(fmt(f.kgPerKw, 0), fmt(f.wingShare * 100, 0)))}</p>
         </Finding>
 
         <Finding
           n="02"
-          kicker="A swarm of small satellites"
+          kicker={t.findings.f2Kicker}
           flip
-          title={<>Small satellites can’t train a frontier model together.</>}
+          title={<>{t.findings.f2Title}</>}
           media={
             <div className="viz">
-              <div className="viz-title">Laser bandwidth per satellite, synchronous training of a 10T model</div>
+              <div className="viz-title">{t.findings.f2VizTitle}</div>
               <div className="viz-bars">
                 <div className="viz-row">
-                  <span>Needed</span>
+                  <span>{t.findings.needed}</span>
                   <motion.div className="viz-bar need" initial={{ width: 0 }} whileInView={{ width: "100%" }} viewport={{ once: true }} transition={{ duration: 1.4, ease }} />
                   <b className="num">{fmt(f.needTbps, 0)} Tbit/s</b>
                 </div>
                 <div className="viz-row">
-                  <span>Available</span>
+                  <span>{t.findings.available}</span>
                   <motion.div
                     className="viz-bar have"
                     initial={{ width: 0 }}
@@ -288,31 +282,30 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
                   <b className="num">{fmt(f.haveTbps, 1)} Tbit/s</b>
                 </div>
               </div>
-              <div className="viz-big num">{fmt(ratio, 0)}× short</div>
+              <div className="viz-big num">{fmt(ratio, 0)}{t.findings.short}</div>
             </div>
           }
         >
-          <p>
-            A 10-trillion-parameter model does not fit in one satellite, so {f.csNodes} satellites must swap gradients at every step. That needs{" "}
-            <b>{fmt(f.needTbps, 0)} Tbit/s</b> per satellite. Today’s laser terminals carry {fmt(f.haveTbps, 1)}.
-          </p>
+          <p>{rich(t.findings.f2Body(String(f.csNodes), fmt(f.needTbps, 0), fmt(f.haveTbps, 1)))}</p>
         </Finding>
 
         <Finding
           n="03"
-          kicker="An assembled station"
+          kicker={t.findings.f3Kicker}
           title={
             <>
-              Stations scale to <span className="hl num">~{near(f.stationWalls[2].mw, 10)} MW</span>, then physics says stop.
+              {t.findings.f3Title1}
+              <span className="hl num">~{near(f.stationWalls[2].mw, 10)} MW</span>
+              {t.findings.f3Title2}
             </>
           }
           media={
             <div className="viz">
-              <div className="viz-title">Where a station assembled from 100 kW cells hits each wall</div>
+              <div className="viz-title">{t.findings.f3VizTitle}</div>
               <div className="ladder">
                 {f.stationWalls.map((w, i) => (
                   <div className="ladder-row" key={w.label}>
-                    <span>{w.label}</span>
+                    <span>{t.findings.walls[i]}</span>
                     <div className="ladder-track">
                       <motion.div
                         className="ladder-bar"
@@ -326,14 +319,11 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
                   </div>
                 ))}
               </div>
-              <img className="viz-img" src="/img/station.webp" alt="3D model of a 100 MW station made of docked cells" loading="lazy" />
+              <img className="viz-img" src="/img/station.webp" alt={t.findings.f3Alt} loading="lazy" />
             </div>
           }
         >
-          <p>
-            Docking autonomous cells into a flat sheet goes much further. Past <b>{fmt(f.stationWalls[0].mw, 1)} MW</b> it outweighs the ISS, the most we have ever
-            assembled. Debris strikes grow too frequent near {fmt(f.stationWalls[1].mw, 0)} MW, and a sheet {near(f.stationSpan, 100)} m wide can no longer hold its shape.
-          </p>
+          <p>{rich(t.findings.f3Body(fmt(f.stationWalls[0].mw, 1), fmt(f.stationWalls[1].mw, 0), near(f.stationSpan, 100)))}</p>
         </Finding>
       </div>
     </section>
@@ -346,47 +336,46 @@ function Answer({ f }: { f: ReturnType<typeof useFigures> }) {
       <div className="wrap">
         <Reveal>
           <div className="kicker">
-            <span className="num">04</span> · The answer
+            <span className="num">04</span> · {t.answer.kicker}
           </div>
           <h2 className="h2">
-            {f.hy.nodes} stations of {fmt(f.hy.nodeMw, 0)} MW,
+            {t.answer.title1(f.hy.nodes, fmt(f.hy.nodeMw, 0))}
             <br />
-            <span className="dim">trained with DiLoCo.</span>
+            <span className="dim">{t.answer.title2}</span>
           </h2>
-          <p className="lede narrow">
-            Each station holds a full copy of the model and flies about 100 km from the next. They only sync now and then, so ordinary lasers are enough. Every one
-            stays close to what the ISS has already proven.
-          </p>
+          <p className="lede narrow">{t.answer.lede}</p>
         </Reveal>
         <Reveal delay={0.1}>
           <div className="answer-card">
-            <img src="/img/hybrid.webp" alt="Six AI stations in orbit around the Earth" loading="lazy" />
+            <img src="/img/hybrid.webp" alt={t.answer.alt} loading="lazy" />
             <div className="answer-stats">
               <div>
-                <b className="num">{fmt(f.hy.days, 0)} days</b>
-                <span>to train a 10T-parameter model</span>
+                <b className="num">{fmt(f.hy.days, 0)} {t.hero.days}</b>
+                <span>{t.answer.stats[0]}</span>
               </div>
               <div>
                 <b className="num">{fmt(f.hy.fleetMw, 0)} MW</b>
-                <span>{fmt(f.hy.gpus / 1000, 0)}k GPUs in orbit</span>
+                <span>
+                  {fmt(f.hy.gpus / 1000, 0)}k {t.answer.stats[1]}
+                </span>
               </div>
               <div>
-                <b className="num">${fmt(f.hy.costB, 1)} B</b>
-                <span>over the fleet’s life</span>
+                <b className="num">{busd(f.hy.costB)}</b>
+                <span>{t.answer.stats[2]}</span>
               </div>
               <div>
                 <b className="num">{fmt(f.hy.vsGround, 1)}×</b>
-                <span>the cost per MW of a ground data center</span>
+                <span>{t.answer.stats[3]}</span>
               </div>
             </div>
           </div>
         </Reveal>
         <Reveal delay={0.15} className="cta-row center">
           <a className="btn btn-primary" href="/lab?preset=hybrid_diloco">
-            Explore this design <span className="arrow">→</span>
+            {t.answer.explore} <span className="arrow">→</span>
           </a>
           <a className="btn btn-ghost" href="/lab?view=pareto">
-            See all optimal designs
+            {t.answer.allDesigns}
           </a>
         </Reveal>
       </div>
@@ -395,27 +384,22 @@ function Answer({ f }: { f: ReturnType<typeof useFigures> }) {
 }
 
 function Method({ f }: { f: ReturnType<typeof useFigures> }) {
-  const items = [
-    ["Real hardware", `${f.parts} catalogued components, from GPUs and solar cells to laser terminals and launchers. Every figure carries its source.`],
-    ["First-order physics", "Power, heat, structure, orbit, debris, links and launch, each checked against a hard limit or against what has flown."],
-    ["Twin engines", "A Python engine and a TypeScript one run the same model and must agree to one part in a million, checked on every commit."],
-    ["Multi-objective search", "An NSGA-II optimiser explores thousands of architectures and keeps only those no other design beats on cost, time and margin."],
-  ];
+  const items = t.method.items(f.parts);
   return (
     <section className="section" id="method">
       <div className="wrap">
         <Reveal>
-          <div className="kicker">Method</div>
+          <div className="kicker">{t.method.kicker}</div>
           <h2 className="h2">
-            Built to be checked.
+            {t.method.title1}
             <br />
-            <span className="dim">Every number, open.</span>
+            <span className="dim">{t.method.title2}</span>
           </h2>
         </Reveal>
         <div className="grid4">
-          {items.map(([t, d], i) => (
-            <Reveal key={t} delay={0.06 * i} className="mcell">
-              <h3>{t}</h3>
+          {items.map(([title, d], i) => (
+            <Reveal key={title} delay={0.06 * i} className="mcell">
+              <h3>{title}</h3>
               <p>{d}</p>
             </Reveal>
           ))}
@@ -431,16 +415,16 @@ function Closing() {
       <div className="wrap">
         <Reveal>
           <h2 className="h1-like">
-            Design your own
+            {t.closing.title1}
             <br />
-            <span className="dim">orbital data center.</span>
+            <span className="dim">{t.closing.title2}</span>
           </h2>
           <div className="cta-row center">
             <a className="btn btn-primary" href="/lab">
-              Open the simulator <span className="arrow">→</span>
+              {t.common.openTheSimulator} <span className="arrow">→</span>
             </a>
             <a className="btn btn-ghost" href={GITHUB} target="_blank" rel="noreferrer">
-              View the source
+              {t.closing.source}
             </a>
           </div>
         </Reveal>
@@ -452,7 +436,7 @@ function Closing() {
 export default function Landing() {
   const f = useFigures();
   useEffect(() => {
-    document.title = "Orbital · AI data centers in space";
+    document.title = t.meta.landingTitle;
   }, []);
   return (
     <div className="site">
@@ -466,9 +450,9 @@ export default function Landing() {
       <footer className="foot">
         <div className="wrap foot-in">
           <Logo size={18} />
-          <span>Open source, MIT licence. A first-order model: estimates, not engineering sign-off.</span>
+          <span>{t.footer}</span>
           <a href={GITHUB} target="_blank" rel="noreferrer">
-            GitHub
+            {t.common.github}
           </a>
         </div>
       </footer>

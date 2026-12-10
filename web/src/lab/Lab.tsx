@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
@@ -10,6 +10,7 @@ import SatelliteView from "../components/SatelliteView";
 import ParetoView from "../components/ParetoView";
 import Logo from "../ui/Logo";
 import Seg from "../ui/Seg";
+import { LangSwitch, t } from "../i18n";
 import "./lab.css";
 
 type View = "satellite" | "globe" | "pareto";
@@ -55,21 +56,25 @@ export default function Lab() {
   const [focus, setFocus] = useState(false);
 
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
+  const writeUrl = useRef<() => void>(() => {});
+  writeUrl.current = () => {
+    const enc = btoa(encodeURIComponent(JSON.stringify(scenario)));
+    const q = new URLSearchParams(window.location.search);
+    q.delete("preset");
+    if (view === "satellite") q.delete("view");
+    else q.set("view", view);
+    const qs = q.toString();
+    history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}#s=${enc}`);
+  };
   useEffect(() => {
-    const t = setTimeout(() => {
-      const enc = btoa(encodeURIComponent(JSON.stringify(scenario)));
-      const q = new URLSearchParams(window.location.search);
-      q.delete("preset");
-      if (view === "satellite") q.delete("view");
-      else q.set("view", view);
-      const qs = q.toString();
-      history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}#s=${enc}`);
-    }, 300);
-    return () => clearTimeout(t);
+    const id = setTimeout(() => writeUrl.current(), 300);
+    return () => clearTimeout(id);
   }, [scenario, view]);
+  // Flush on unmount: switching language remounts the page from the URL.
+  useEffect(() => () => writeUrl.current(), []);
 
   useEffect(() => {
-    document.title = "Simulator · Orbital";
+    document.title = t.meta.labTitle;
   }, []);
 
   const result = useMemo(() => evaluateScenario(scenario, catalog), [scenario]);
@@ -80,8 +85,8 @@ export default function Lab() {
   const stage = !webgl ? (
     <div className="nogl">
       <div>
-        <b>3D view unavailable</b>
-        This browser has WebGL turned off, so the 3D views cannot be drawn. Every number in the panels still works.
+        <b>{t.lab.noglTitle}</b>
+        {t.lab.noglBody}
       </div>
     </div>
   ) : view === "globe" ? (
@@ -95,27 +100,28 @@ export default function Lab() {
   return (
     <div className={`lab ${view === "pareto" ? "is-pareto" : ""} ${focus ? "is-focus" : ""}`}>
       <header className="lab-top">
-        <a href="/" className="lab-home" aria-label="Back to the story">
+        <a href="/" className="lab-home" aria-label={t.lab.back}>
           <Logo />
         </a>
         <Seg<View>
           value={view}
           onChange={setView}
           options={[
-            { id: "satellite", label: station ? "Station" : "Satellite" },
-            { id: "globe", label: "Orbit" },
-            { id: "pareto", label: "Optimiser" },
+            { id: "satellite", label: station ? t.lab.tabStation : t.lab.tabSatellite },
+            { id: "globe", label: t.lab.tabOrbit },
+            { id: "pareto", label: t.lab.tabOptimiser },
           ]}
         />
         <div className="lab-top-right">
+          <LangSwitch />
           {view !== "pareto" ? (
-            <button className="icon-btn" onClick={() => setFocus((f) => !f)} title={focus ? "Show panels" : "Hide panels"} aria-label="Toggle panels">
+            <button className="icon-btn focus-btn" onClick={() => setFocus((f) => !f)} title={focus ? t.lab.showPanels : t.lab.hidePanels} aria-label={focus ? t.lab.showPanels : t.lab.hidePanels}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
                 {focus ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}
               </svg>
             </button>
           ) : null}
-          <a className="icon-btn" href="https://github.com/10FX/orbital-ai-datacenter" target="_blank" rel="noreferrer" aria-label="Source on GitHub">
+          <a className="icon-btn" href="https://github.com/10FX/orbital-ai-datacenter" target="_blank" rel="noreferrer" aria-label={t.common.sourceOnGithub}>
             <GitHubIcon />
           </a>
         </div>

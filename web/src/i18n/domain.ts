@@ -1,0 +1,218 @@
+// Translations for text that comes from the engine, the catalogue and the presets.
+// The engines (Python and TypeScript) stay in English so they keep matching each other;
+// the site translates their output here, by id. Anything without a French entry falls
+// back to the English text.
+import { catalog } from "../engine/catalog";
+import type { ScenarioResult } from "../engine/scenario";
+import type { Limit, Scenario } from "../engine/types";
+import { fmt } from "../format";
+import { getLang } from "./index";
+
+const isFr = () => getLang() === "fr";
+
+const ITEM_FR: Record<string, string> = {
+  rubin: "NVIDIA Rubin (Vera Rubin NVL72, version spatiale)",
+  si_rollout: "Cellules silicium sur ailes déroulables (type ROSA)",
+  iii_v_rollout: "Cellules multijonction III-V sur ailes déroulables",
+  honeycomb_2s: "Panneaux nid d'abeille double face, boucle liquide pompée",
+  lightweight_2s: "Radiateur déployable allégé (objectif)",
+  single_sided: "Panneaux simple face (sur la structure)",
+  li_ion_space: "Pack Li-ion spatial (cellules EnerSys ABSL 72 Ah)",
+  scot80: "Tesat SCOT80 (10 Gbit/s)",
+  lct_100g: "Terminal optique classe 100 Gbit/s",
+  dwdm_short: "Liaison optique DWDM courte portée (vol en formation)",
+  hall_bht6000: "Propulseur à effet Hall 5-6 kW (classe Busek BHT-6000), argon",
+  falcon9: "Falcon 9 (réutilisable)",
+  starship_v3: "Starship V3 (100 t)",
+  starship_v3_150: "Starship V3 (objectif 150 t)",
+  future_200: "Scénario milieu des années 2030 (200 USD/kg)",
+  frontier_10t_moe: "Entraîner un MoE de 10T paramètres (5 % actifs)",
+  frontier_100t_moe: "Entraîner un MoE de 100T paramètres (5 % actifs)",
+  inference_10t_moe: "Servir un MoE de 10T paramètres (FP4)",
+};
+
+/** Catalogue item name in the page language. */
+export function itemName(item: { id: string; name: string }): string {
+  return (isFr() && ITEM_FR[item.id]) || item.name;
+}
+export const items = <T extends { id: string; name: string }>(list: T[]) => list.map((x) => ({ id: x.id, name: itemName(x) }));
+const nameOf = (list: { id: string; name: string }[], id: string) => {
+  const it = list.find((x) => x.id === id);
+  return it ? itemName(it) : id;
+};
+
+const PRESET_FR: Record<string, [string, string]> = {
+  ref_100kw: [
+    "Satellite de référence, 100 kW",
+    "Base de la recherche : 55 GPU Rubin, ailes silicium déroulables, radiateurs double face à 350 K, orbite héliosynchrone aube-crépuscule. Attendu : ~40 kg/kW et un Falcon 9 limité par la masse, pas par le volume.",
+  ],
+  ai1_150kw: ["Satellite classe AI1, 150 kW", "Proche de l'AI1 de SpaceX (~110 m² de radiateurs, ~75 GPU), lancé par Starship."],
+  biggest_starship: [
+    "Le plus gros satellite pour un Starship",
+    "Remplit un Starship de 100 t avec ~2,3 MW de calcul. La masse passe, mais il faut ~14 000 m² d'ailes : 4 à 5 fois l'ISS, et des ailes trop souples même coupées en 12. Ce sont les structures déployables, pas le lanceur, qui sont le vrai mur.",
+  ],
+  constellation_sync: [
+    "Constellation de 200 petits satellites, entraînement synchrone",
+    "Option B de la recherche : 200 × 150 kW. Le modèle 10T ne tient pas dans un satellite, donc l'entraînement demande ~40 Tbit/s par satellite : les liaisons laser sont le mur.",
+  ],
+  suncatcher_cluster: [
+    "Essaim serré en formation (type Suncatcher)",
+    "81 satellites à quelques centaines de mètres les uns des autres, reliés par des liaisons optiques courte portée de 1,6 Tbit/s. L'entraînement synchrone devient possible, au prix du vol en formation.",
+  ],
+  station_100mw: [
+    "Station assemblée, 100 MW",
+    "1 000 cellules autonomes de 100 kW amarrées en une plaque d'environ 800 m. La rigidité, les débris et l'expérience d'assemblage bloquent tous vers ce point.",
+  ],
+  hybrid_diloco: [
+    "Hybride : 6 stations de 6 MW + DiLoCo",
+    "Architecture recommandée : des nœuds assemblés moyens, chacun avec une copie complète du modèle, à 100 km les uns des autres et reliés par des lasers ordinaires, avec un entraînement à faible communication (DiLoCo).",
+  ],
+};
+
+export function presetName(p: { id?: string; name?: string }): string {
+  return (isFr() && p.id && PRESET_FR[p.id]?.[0]) || p.name || "";
+}
+export function presetDescription(p: { id?: string; description?: string }): string | undefined {
+  return (isFr() && p.id && PRESET_FR[p.id]?.[1]) || p.description;
+}
+
+export const COMPONENT_LABELS_FR: Record<string, string> = {
+  compute: "Calcul (baies de GPU)",
+  shielding: "Blindage contre les radiations",
+  solar: "Ailes solaires",
+  radiators: "Radiateurs",
+  thermal_loop: "Boucle thermique",
+  battery: "Batterie",
+  isl: "Terminaux laser",
+  propulsion: "Propulseurs + réservoirs",
+  propellant: "Ergol",
+  structure: "Structure, SCAO, câblage",
+};
+
+const LIMIT_FR: Record<string, string> = {
+  solar_wing_stiffness: "Rigidité des ailes solaires",
+  radiator_stiffness: "Rigidité des ailes de radiateurs",
+  deployed_area: "Surface déployée vs. existant",
+  junction_temp: "Température de jonction des GPU",
+  propellant: "Fraction d'ergol",
+  debris_sat: "Impacts de débris (1–10 cm) sur la durée de vie",
+  station_span: "Taille de la station (rigidité, attitude)",
+  station_mass: "Expérience d'assemblage (masse de l'ISS)",
+  station_debris: "Impacts de débris par an sur la station",
+  isl_bandwidth: "Débit laser par nœud",
+  isl_range: "Portée laser jusqu'au voisin",
+  cluster_spacing: "Espacement de la formation vs. taille du nœud",
+  launch_cadence: "Cadence de lancement",
+  budget: "Budget",
+};
+
+/** Limit or growth-wall label in the page language. */
+export function limitLabel(l: { id: string; label: string }, sc?: Scenario): string {
+  if (!isFr()) return l.label;
+  if (l.id === "launch_mass" && sc) return `Masse au lancement (${nameOf(catalog.launchers, sc.satellite.launcher)})`;
+  if (l.id === "launch_volume" && sc) return `Volume de coiffe (${nameOf(catalog.launchers, sc.satellite.launcher)})`;
+  if (l.id === "model_fit" && sc) return `Le modèle tient dans un nœud (${nameOf(catalog.workloads, sc.workload)})`;
+  return LIMIT_FR[l.id] ?? l.label;
+}
+
+const UNIT_FR: Record<string, string> = { hits: "impacts", "hits/yr": "impacts/an", years: "ans", "B USD": "Md USD" };
+export const unit = (u: string) => (isFr() && UNIT_FR[u]) || u;
+
+const NOTE_FR: Record<string, string> = {
+  "Single node: training stays inside the node.": "Un seul nœud : l'entraînement reste dans le nœud.",
+  "The model does not fit in this node and there is no other node to share it with.": "Le modèle ne tient pas dans ce nœud et aucun autre nœud ne peut le partager.",
+  "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node).": "Chaque nœud porte une copie complète ; DiLoCo synchronise rarement (0,1–0,5 Tbit/s par nœud).",
+  "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step.":
+    "Entraînement data-parallel synchrone entre nœuds : chaque GPU échange ses gradients à chaque pas.",
+  "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.":
+    "Le modèle ne tient pas dans un nœud : il faut le répartir entre nœuds, ce qui demande un débit de data center entre eux.",
+  "Each node serves complete model replicas.": "Chaque nœud sert des copies complètes du modèle.",
+  "The model weights do not fit in one node.": "Les poids du modèle ne tiennent pas dans un nœud.",
+};
+export const workloadNote = (n: string) => (isFr() && NOTE_FR[n]) || n;
+
+/** The physics behind each limit, in the page language. */
+export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
+  if (!isFr()) return l.detail;
+  const s = r.sat;
+  const isl = catalog.isl_terminals.find((x) => x.id === sc.satellite.isl);
+  const islName = isl ? itemName(isl) : "";
+  const launcher = catalog.launchers.find((x) => x.id === sc.satellite.launcher);
+  const gpu = catalog.gpus.find((x) => x.id === sc.satellite.gpu);
+  const wl = catalog.workloads.find((x) => x.id === sc.workload);
+  switch (l.id) {
+    case "launch_mass":
+      return "Masse du satellite face à ce que le lanceur met en orbite basse. À ~40 kg/kW, c'est souvent le premier mur.";
+    case "launch_volume":
+      return "Volume replié (avec ~50 % de remplissage) face au volume utile de la coiffe.";
+    case "solar_wing_stiffness":
+      return `Premier mode de flexion de chaque aile de ${fmt(s.geometry.wing_length_m, 0)} m (varie en 1/L²) face au minimum que le contrôle d'attitude tolère. Ajoutez des ailes pour le repousser.`;
+    case "radiator_stiffness":
+      return "Même loi en 1/L² pour les radiateurs déployables.";
+    case "deployed_area":
+      return "La plus grande surface jamais déployée en orbite est celle de l'ISS (~3 000 m² de panneaux). Au-delà, rien n'a été conçu ni n'a volé.";
+    case "junction_temp":
+      return "Température des radiateurs + écart de la plaque froide et de la boucle. Des radiateurs plus chauds sont plus petits (T⁴), mais les puces cuisent.";
+    case "propellant":
+      return `Compensation de la traînée sur la durée de vie (${fmt(s.propulsion.dv_total_m_s, 0)} m/s). Les orbites basses consomment vite.`;
+    case "debris_sat":
+      return "Impacts attendus d'objets trop petits pour être suivis et évités, sur toute la surface déployée.";
+    case "station_span":
+      return "Une plaque de cellules amarrées. Les modes baissent en 1/L² : sous ~0,001 Hz vers 800 m, les chocs d'amarrage et les claquements thermiques font vibrer toute la structure.";
+    case "station_mass":
+      return "Masse assemblée en orbite comparée à l'ISS (~420 t en 42 vols sur 13 ans). Au-delà de 1×, c'est un territoire nouveau.";
+    case "station_debris":
+      return "Impacts de débris de 1 à 10 cm non suivis par an sur toute la plaque ; chacun demande une inspection ou un échange de cellule.";
+    case "isl_bandwidth":
+      return `${workloadNote(r.workload.note)} Fourni par ${sc.satellite.isl_count * (r.node.cells ?? 1)} × ${islName}.`;
+    case "isl_range":
+      return `Le nœud le plus proche est à ${fmt(r.fleet.neighbour_km, r.fleet.neighbour_km < 10 ? 2 : 0)} km ; ${islName} porte à ~${isl?.range_km} km.`;
+    case "cluster_spacing":
+      return `Des nœuds en formation doivent rester à ~${catalog.limits.min_cluster_spacing_spans} envergures les uns des autres (envergure ${fmt(r.node.span_m, 0)} m).`;
+    case "model_fit":
+      return wl && gpu
+        ? `${wl.params_t}T paramètres × ${wl.bytes_per_param} octets demandent ${r.workload.min_gpus_per_replica} GPU de ${gpu.hbm_gb} Go de HBM.`
+        : l.detail;
+    case "launch_cadence":
+      return `${Number.isFinite(r.fleet.launches) ? fmt(r.fleet.launches, 0) : "∞"} lancements à ${launcher?.launches_per_year}/an pour ${launcher ? itemName(launcher) : ""}.`;
+    case "budget":
+      return "Matériel + lancement + opérations sur la durée de vie du satellite.";
+    default:
+      return l.detail;
+  }
+}
+
+const ARCH_FR: Record<string, string> = {
+  "Assembled stations + DiLoCo": "Stations assemblées + DiLoCo",
+  "Single assembled station": "Une seule station assemblée",
+  "Assembled stations, sync": "Stations assemblées, synchrone",
+  "Big satellites + DiLoCo": "Grands satellites + DiLoCo",
+  "Single satellite": "Un seul satellite",
+  "Constellation, sync": "Constellation, synchrone",
+  "Satellite swarm, sync": "Essaim de satellites, synchrone",
+};
+export const archetype = (a: string) => (isFr() && ARCH_FR[a]) || a;
+
+const PARETO_LIMIT: Record<string, [string, string]> = {
+  station_mass: ["station mass vs. ISS", "masse de la station vs. ISS"],
+  station_span: ["station span", "taille de la station"],
+  station_debris: ["station debris hits", "impacts de débris sur la station"],
+  solar_wing_stiffness: ["solar wing stiffness", "rigidité des ailes solaires"],
+  radiator_stiffness: ["radiator stiffness", "rigidité des radiateurs"],
+  deployed_area: ["deployed area vs. ISS arrays", "surface déployée vs. panneaux de l'ISS"],
+  debris_sat: ["debris hits per cell", "impacts de débris par cellule"],
+  isl_bandwidth: ["laser link bandwidth", "débit des liaisons laser"],
+  launch_mass: ["launcher mass", "masse au lancement"],
+  launch_volume: ["fairing volume", "volume de coiffe"],
+  cluster_spacing: ["formation spacing", "espacement de la formation"],
+};
+export const paretoLimit = (id: string | null) => (id ? (PARETO_LIMIT[id]?.[isFr() ? 1 : 0] ?? id) : "");
+
+/** Optimiser pick labels such as "Train in ≤ 30 days". */
+export function highlightLabel(label: string): string {
+  if (!isFr()) return label;
+  const m = label.match(/^Train in ≤ (\d+) days$/);
+  if (m) return `Entraîner en ≤ ${m[1]} jours`;
+  if (label === "Cheapest training run (amortised)") return "Entraînement le moins cher (amorti)";
+  return label;
+}
