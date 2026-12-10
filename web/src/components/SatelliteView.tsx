@@ -10,6 +10,8 @@ import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import { COMPONENT_LABELS, fmt, mass } from "../format";
+import { getLang, t } from "../i18n";
+import { COMPONENT_LABELS_FR, itemName } from "../i18n/domain";
 import Effects from "./Effects";
 import { isMobile, makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "./earth";
 import { mliTexture, rackTexture, radiatorTexture, solarRoughness, solarTexture } from "./textures";
@@ -246,7 +248,7 @@ function ScaleRefs({ y, x = 0 }: { y: number; x?: number }) {
   return (
     <group>
       <Line points={rect(73, 109)} color="#ffb547" lineWidth={1.2} dashed dashSize={2} gapSize={1} transparent opacity={0.8} />
-      <TextLabel text="ISS footprint (109 m × 73 m)" position={[x, y + 0.5, -58]} color="#ffb547" />
+      <TextLabel text={t.views.issFootprint} position={[x, y + 0.5, -58]} color="#ffb547" />
     </group>
   );
 }
@@ -299,7 +301,7 @@ function SatelliteModel({ scenario, result, highlight, setHover, onHover }: { sc
   for (let i = 0; i < g.racks; i++) {
     const cx = (i % cols) - (cols - 1) / 2;
     const cz = Math.floor(i / cols) - (rows - 1) / 2;
-    racks.push(<Part key={`r${i}`} k="compute" position={[cx * (rw + gap), -0.2, cz * (rd + gap)]} size={[rw, rh, rd]} repeat={[1, 1]} {...common} extra={`rack ${i + 1}/${g.racks}`} />);
+    racks.push(<Part key={`r${i}`} k="compute" position={[cx * (rw + gap), -0.2, cz * (rd + gap)]} size={[rw, rh, rd]} repeat={[1, 1]} {...common} extra={t.views.rack(i + 1, g.racks)} />);
   }
 
   // Bus: aluminium frame with gold MLI on the three far walls; the near walls are cut away to show the racks.
@@ -315,9 +317,9 @@ function SatelliteModel({ scenario, result, highlight, setHover, onHover }: { sc
   const bus = (
     <group>
       {edges.map(([i, j], n) => <Strut key={`e${n}`} a={corners[i]} b={corners[j]} r={0.07} />)}
-      <Part k="structure" position={[-hx, 0, 0]} size={[wall, busY, busZ]} repeat={[busZ, busY]} {...common} extra={`bus ${fmt(busX, 1)} × ${fmt(busY, 1)} × ${fmt(busZ, 1)} m, MLI blanket`} />
-      <Part k="structure" position={[0, 0, -hz]} size={[busX, busY, wall]} repeat={[busX, busY]} {...common} extra={`bus ${fmt(busX, 1)} × ${fmt(busY, 1)} × ${fmt(busZ, 1)} m, MLI blanket`} />
-      <Part k="structure" position={[0, -hy, 0]} size={[busX, wall, busZ]} repeat={[busX, busZ]} {...common} extra={`bus ${fmt(busX, 1)} × ${fmt(busY, 1)} × ${fmt(busZ, 1)} m, MLI blanket`} />
+      <Part k="structure" position={[-hx, 0, 0]} size={[wall, busY, busZ]} repeat={[busZ, busY]} {...common} extra={t.views.bus(`${fmt(busX, 1)} × ${fmt(busY, 1)} × ${fmt(busZ, 1)}`)} />
+      <Part k="structure" position={[0, 0, -hz]} size={[busX, busY, wall]} repeat={[busX, busY]} {...common} extra={t.views.bus(`${fmt(busX, 1)} × ${fmt(busY, 1)} × ${fmt(busZ, 1)}`)} />
+      <Part k="structure" position={[0, -hy, 0]} size={[busX, wall, busZ]} repeat={[busX, busZ]} {...common} extra={t.views.bus(`${fmt(busX, 1)} × ${fmt(busY, 1)} × ${fmt(busZ, 1)}`)} />
     </group>
   );
 
@@ -335,7 +337,7 @@ function SatelliteModel({ scenario, result, highlight, setHover, onHover }: { sc
     const zTip = side * (hz + 1.5 + wingL);
     const z0 = (zRoot + zTip) / 2;
     solarParts.push(
-      <Part key={`w${k}`} k="solar" position={[0, y, z0]} size={[0.03, wingW, wingL]} repeat={[wingL, wingW]} {...common} extra={`wing ${k + 1}/${wings}: ${fmt(wingL, 1)} × ${fmt(wingW, 1)} m, first mode ${fmt(g.wing_mode_hz, 3)} Hz`} />,
+      <Part key={`w${k}`} k="solar" position={[0, y, z0]} size={[0.03, wingW, wingL]} repeat={[wingL, wingW]} {...common} extra={t.views.wing(k + 1, wings, `${fmt(wingL, 1)} × ${fmt(wingW, 1)}`, fmt(g.wing_mode_hz, 3))} />,
       <Strut key={`bl${k}`} a={[0.08, y - wingW / 2 - 0.08, zRoot]} b={[0.08, y - wingW / 2 - 0.08, zTip]} r={0.09} />,
       <Strut key={`bu${k}`} a={[0.08, y + wingW / 2 + 0.08, zRoot]} b={[0.08, y + wingW / 2 + 0.08, zTip]} r={0.09} />,
       <Strut key={`tip${k}`} a={[0.08, y - wingW / 2 - 0.1, zTip]} b={[0.08, y + wingW / 2 + 0.1, zTip]} r={0.1} color="#8b929e" />,
@@ -355,9 +357,9 @@ function SatelliteModel({ scenario, result, highlight, setHover, onHover }: { sc
     const x = (idx - (perSide - 1) / 2) * (radW + 0.6);
     const y0 = side * (hy + 0.5);
     radParts.push(
-      <Part key={`rad${k}`} k="radiators" position={[x, side * (hy + 0.5 + radL / 2), 0]} size={[radW, radL, 0.05]} repeat={[radW, radL]} {...common} extra={`panel ${k + 1}/${wings}: ${fmt(radL, 1)} × ${fmt(radW, 1)} m at ${s.thermal.junction_k - catalog.thermal_loop.chip_to_radiator_dt_k} K`} />,
+      <Part key={`rad${k}`} k="radiators" position={[x, side * (hy + 0.5 + radL / 2), 0]} size={[radW, radL, 0.05]} repeat={[radW, radL]} {...common} extra={t.views.panel(k + 1, wings, `${fmt(radL, 1)} × ${fmt(radW, 1)}`, fmt(s.thermal.junction_k - catalog.thermal_loop.chip_to_radiator_dt_k, 0))} />,
       <Strut key={`radarm${k}`} a={[x, side * hy, 0]} b={[x, y0, 0]} r={0.1} color="#8b929e" />,
-      <Part key={`loop${k}`} k="thermal_loop" position={[x, y0, 0]} size={[1, 1, 1]} rotation={[0, 0, Math.PI / 2]} geometry={<cylinderGeometry args={[0.09, 0.09, radW, 12]} />} {...common} extra="pumped coolant manifold" />,
+      <Part key={`loop${k}`} k="thermal_loop" position={[x, y0, 0]} size={[1, 1, 1]} rotation={[0, 0, Math.PI / 2]} geometry={<cylinderGeometry args={[0.09, 0.09, radW, 12]} />} {...common} extra={t.views.manifold} />,
     );
   }
 
@@ -377,14 +379,14 @@ function SatelliteModel({ scenario, result, highlight, setHover, onHover }: { sc
       {solarParts}
       {radParts}
       <Part k="battery" position={[-hx - batSide / 2 - 0.05, -busY / 4, 0]} size={[batSide, batSide, batSide]} {...common} extra={`${fmt(s.battery.energy_kwh, 0)} kWh`} />
-      <Part k="propellant" position={[-hx - tankR - 0.05, busY / 4, 0]} size={[1, 1, 1]} geometry={<sphereGeometry args={[tankR, 32, 20]} />} {...common} extra={`${mass(s.mass_kg.propellant)} argon`} />
+      <Part k="propellant" position={[-hx - tankR - 0.05, busY / 4, 0]} size={[1, 1, 1]} geometry={<sphereGeometry args={[tankR, 32, 20]} />} {...common} extra={`${mass(s.mass_kg.propellant)} ${t.views.argon}`} />
       {Array.from({ length: islN }, (_, i) => {
         const a = (i / islN) * Math.PI * 2;
         const px = Math.cos(a) * (hx - islR), pz = Math.sin(a) * (hz - islR);
         return (
           <group key={`isl${i}`} position={[px, hy + islDims[1] / 2, pz]}>
             <Part k="isl" position={[0, 0, 0]} size={islDims} geometry={<cylinderGeometry args={[islR, islR * 1.1, islDims[1], 20]} />} {...common}
-              extra={`${islN} × ${islTerm.name}, ${fmt(s.perf.isl_gbps, 0)} Gbit/s total`} />
+              extra={t.views.islTotal(islN, itemName(islTerm), fmt(s.perf.isl_gbps, 0))} />
             <mesh position={[0, islDims[1] / 2 + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
               <circleGeometry args={[islR * 0.6, 20]} />
               <meshBasicMaterial color={[3, 0.6, 1.4]} toneMapped={false} />
@@ -396,7 +398,7 @@ function SatelliteModel({ scenario, result, highlight, setHover, onHover }: { sc
         const z = ((i + 0.5) / thrN - 0.5) * busZ * 0.8;
         return (
           <group key={`thr${i}`} position={[hx + 0.25, -hy + 0.35, z]} rotation={[0, 0, -Math.PI / 2]}>
-            <Part k="propulsion" position={[0, 0, 0]} size={[1, 1, 1]} geometry={<cylinderGeometry args={[0.14, 0.24, 0.45, 24, 1, true]} />} {...common} extra={`${thrN} Hall thrusters`} />
+            <Part k="propulsion" position={[0, 0, 0]} size={[1, 1, 1]} geometry={<cylinderGeometry args={[0.14, 0.24, 0.45, 24, 1, true]} />} {...common} extra={t.views.hall(thrN)} />
             <mesh position={[0, 0.5, 0]}>
               <coneGeometry args={[0.2, 0.6, 20, 1, true]} />
               <meshBasicMaterial color={[0.6, 0.5, 2.2]} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
@@ -543,7 +545,8 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
       </Canvas>
       {hover && !station ? (
         <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
-          <b>{COMPONENT_LABELS[hover.key]}</b> · {mass(s.mass_kg[hover.key as keyof typeof s.mass_kg] as number)} · {fmt(s.volume_l[hover.key as keyof typeof s.volume_l] as number, 0)} L stowed
+          <b>{(getLang() === "fr" ? COMPONENT_LABELS_FR : COMPONENT_LABELS)[hover.key]}</b> · {mass(s.mass_kg[hover.key as keyof typeof s.mass_kg] as number)} ·{" "}
+          {fmt(s.volume_l[hover.key as keyof typeof s.volume_l] as number, 0)} {t.views.stowedL}
           {hover.extra ? <div className="muted">{hover.extra}</div> : null}
         </div>
       ) : null}
@@ -551,19 +554,20 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         <>
       <div className="overlay tr">
         <label className="check">
-          <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> Scale grid ({station ? "10 m / 100 m" : "1 m / 10 m"})
+          <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
         </label>
       </div>
       <div className="overlay">
         {station ? (
           <>
-            <b>{fmt(result.node.cells, 0)} cells</b> docked in a sheet of {fmt(result.node.span_m, 0)} m × {fmt(result.node.span_m, 0)} m ({fmt(result.node.area_m2 / 1e6, 3)} km²), {fmt(result.node.mass_kg / 1000, 0)} t.
-            <div className="muted">Dashed outline: ISS footprint. Earth drawn at its true size from {fmt(scenario.satellite.altitude_km, 0)} km.</div>
+            {t.views.stationCaption(fmt(result.node.cells, 0), fmt(result.node.span_m, 0), fmt(result.node.area_m2 / 1e6, 3), fmt(result.node.mass_kg / 1000, 0))}
+            <div className="muted">{t.views.stationNote(fmt(scenario.satellite.altitude_km, 0))}</div>
           </>
         ) : (
           <>
-            <b>Real scale.</b> Wings {fmt(s.geometry.wing_length_m, 1)} m × {fmt(s.geometry.wing_width_m, 1)} m ({s.geometry.rad_panels}), radiators {fmt(s.geometry.rad_length_m, 1)} m × {fmt(s.geometry.rad_width_m, 1)} m, {s.geometry.racks} rack{s.geometry.racks > 1 ? "s" : ""}.
-            <div className="muted">Astronaut = 1.8 m. Bus walls cut away to show the racks. Sun from +X, Earth below at its true size from {fmt(scenario.satellite.altitude_km, 0)} km. Hover a block for its mass and volume.</div>
+            <b>{t.views.realScale}</b>
+            {t.views.satCaption(fmt(s.geometry.wing_length_m, 1), fmt(s.geometry.wing_width_m, 1), s.geometry.rad_panels, fmt(s.geometry.rad_length_m, 1), fmt(s.geometry.rad_width_m, 1), s.geometry.racks)}
+            <div className="muted">{t.views.satNote(fmt(scenario.satellite.altitude_km, 0))}</div>
           </>
         )}
       </div>

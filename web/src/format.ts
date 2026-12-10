@@ -1,20 +1,30 @@
+// Number formatting follows the page language (set by the i18n provider).
+let locale: "en" | "fr" = "en";
+export const setNumberLocale = (l: "en" | "fr") => {
+  locale = l;
+};
+export const getNumberLocale = () => locale;
+
 export const fmt = (x: number | null | undefined, digits = 1): string => {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  return x.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  return x.toLocaleString(locale === "fr" ? "fr-FR" : "en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 };
+const fixed = (x: number, digits: number) => x.toLocaleString(locale === "fr" ? "fr-FR" : "en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 
-/** 1234567 -> "1.23 M" */
+/** 1234567 -> "1.23 M" (French: "1,23 M", billions as "Md") */
 export const si = (x: number | null | undefined, digits = 2): string => {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
   const a = Math.abs(x);
-  if (a >= 1e12) return `${(x / 1e12).toFixed(digits)} T`;
-  if (a >= 1e9) return `${(x / 1e9).toFixed(digits)} B`;
-  if (a >= 1e6) return `${(x / 1e6).toFixed(digits)} M`;
-  if (a >= 1e3) return `${(x / 1e3).toFixed(digits)} k`;
-  return x.toFixed(digits);
+  if (a >= 1e12) return `${fixed(x / 1e12, digits)} T`;
+  if (a >= 1e9) return `${fixed(x / 1e9, digits)} ${locale === "fr" ? "Md" : "B"}`;
+  if (a >= 1e6) return `${fixed(x / 1e6, digits)} M`;
+  if (a >= 1e3) return `${fixed(x / 1e3, digits)} k`;
+  return fixed(x, digits);
 };
 
-export const usd = (x: number) => `$${si(x)}`;
+/** Billions of dollars: "$5.7 B" / "5,7 Md$". */
+export const busd = (b: number, digits = 1) => (locale === "fr" ? `${fmt(b, digits)} Md$` : `$${fmt(b, digits)} B`);
+export const usd = (x: number) => (locale === "fr" ? `${si(x)}$` : `$${si(x)}`);
 export const power = (kw: number) => (kw >= 1000 ? `${fmt(kw / 1000, 2)} MW` : `${fmt(kw, 0)} kW`);
 export const mass = (kg: number) => (kg >= 100000 ? `${fmt(kg / 1000, 0)} t` : kg >= 1000 ? `${fmt(kg / 1000, 2)} t` : `${fmt(kg, 0)} kg`);
 
