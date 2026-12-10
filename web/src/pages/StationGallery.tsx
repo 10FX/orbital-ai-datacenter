@@ -214,6 +214,45 @@ export default function StationGallery({ onOpen }: Props) {
 
   const openProject = (p: Project) => p.design && onOpen({ scenario: structuredClone(p.design), name: p.name });
 
+  const mineSection = (
+        <section className="comp-sec">
+            <h2 className="comp-sec-title">
+              {tr("Your designs", "Vos designs")}
+              <span className="n">{mine.length}</span>
+            </h2>
+            <div className="ccards">
+              <motion.button
+                className="ccard st-new"
+                onClick={() => onOpen({ scenario: structuredClone(presets[0]), name: tr("My satellite", "Mon satellite") })}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <span className="st-plus" aria-hidden>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+                <span className="ccard-name">{tr("New design", "Nouveau design")}</span>
+                <span className="st-summary">{tr("Starts from the 100 kW reference satellite.", "Part du satellite de référence de 100 kW.")}</span>
+              </motion.button>
+              {mine.map((d, i) => (
+                <div key={d.id} className="st-mine">
+                  <motion.button layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(d.scenario), name: d.name, savedId: d.id })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                    <div className="ccard-top">
+                      <div>
+                        <div className="ccard-cat">{new Date(d.updated).toLocaleDateString(isFr() ? "fr-FR" : "en-GB")}</div>
+                        <div className="ccard-name">{d.name}</div>
+                      </div>
+                    </div>
+                    <Figures sc={d.scenario} r={mineResults[i]} />
+                  </motion.button>
+                  <button className="icon-btn st-del" onClick={() => removeDesign(d.id)} aria-label={tr(`Delete ${d.name}`, `Supprimer ${d.name}`)} title={tr("Delete", "Supprimer")}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+  );
+
   return (
     <div className="page st-page">
       <main className="page-in">
@@ -227,42 +266,7 @@ export default function StationGallery({ onOpen }: Props) {
           </p>
         </div>
 
-        <section className="comp-sec">
-          <h2 className="comp-sec-title">
-            {tr("Your designs", "Vos designs")}
-            <span className="n">{mine.length}</span>
-          </h2>
-          <div className="ccards">
-            <motion.button
-              className="ccard st-new"
-              onClick={() => onOpen({ scenario: structuredClone(presets[0]), name: tr("My satellite", "Mon satellite") })}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <span className="st-plus" aria-hidden>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-              </span>
-              <span className="ccard-name">{tr("New design", "Nouveau design")}</span>
-              <span className="st-summary">{tr("Starts from the 100 kW reference satellite.", "Part du satellite de référence de 100 kW.")}</span>
-            </motion.button>
-            {mine.map((d, i) => (
-              <div key={d.id} className="st-mine">
-                <motion.button layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(d.scenario), name: d.name, savedId: d.id })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                  <div className="ccard-top">
-                    <div>
-                      <div className="ccard-cat">{new Date(d.updated).toLocaleDateString(isFr() ? "fr-FR" : "en-GB")}</div>
-                      <div className="ccard-name">{d.name}</div>
-                    </div>
-                  </div>
-                  <Figures sc={d.scenario} r={mineResults[i]} />
-                </motion.button>
-                <button className="icon-btn st-del" onClick={() => removeDesign(d.id)} aria-label={tr(`Delete ${d.name}`, `Supprimer ${d.name}`)} title={tr("Delete", "Supprimer")}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
+        {mine.length ? mineSection : null}
 
         <section className="comp-sec">
           <h2 className="comp-sec-title">
@@ -296,6 +300,7 @@ export default function StationGallery({ onOpen }: Props) {
             ))}
           </div>
         </section>
+        {mine.length ? null : mineSection}
       </main>
       <ProjectSheet p={sheet} r={sheet ? (projResults.get(sheet.id) ?? null) : null} onClose={() => setSheet(null)} onOpen={(p) => { setSheet(null); openProject(p); }} />
     </div>

@@ -85,7 +85,7 @@ function answerFigures(d: ParetoData) {
   const sc = designScenario(d, m.designs[pick.index]);
   const r = evaluateScenario(sc, catalog);
   return {
-    href: `/lab#s=${btoa(encodeURIComponent(JSON.stringify(sc)))}`,
+    href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(sc)))}`,
     nodes: r.fleet.nodes,
     nodeMw: r.node.power_kw / 1000,
     fleetMw: r.fleet.power_mw,
@@ -130,6 +130,8 @@ function Nav() {
           <a href="#findings">{t.nav.findings}</a>
           <a href="#method">{t.nav.method}</a>
           <a href="/components">{tr("Components", "Composants")}</a>
+          <a href="/station">Station</a>
+          <a href="/orbit">{tr("Orbit", "Orbite")}</a>
           <a href="/optimiser">{t.nav.optimiser}</a>
           <a href={GITHUB} target="_blank" rel="noreferrer">{t.common.github}</a>
         </nav>

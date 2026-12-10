@@ -92,6 +92,19 @@ For a satellite the engine grows the GPU count; for a station, the number of cel
 - **Search**: population 200, 300 generations, 3 seeds, initial population seeded with one design per architecture family (small-satellite constellation, ~1 MW satellites, one huge satellite, hybrid stations, one huge station, synchronous stations) plus random designs. Then, for each target training time (30, 60, 100, 180 days), a single-objective GA minimises cost under *days ≤ target* (ε-constraint), started from the front. The best costs agree within ~5 % across seeds (most within 1 %).
 - **Technology**: `--tech current` (default) excludes the catalogue's target items (lightweight radiators, short-range DWDM links, 150 t Starship); `--tech near_term` adds them.
 
+### Grid optimiser (Optimiser tab)
+
+`web/src/optimiser/grid.ts` runs in the browser in ~0.3 s. For each case it tries every accelerator (optionally only chips on sale), solar array, radiator type, launcher (projected 2030s prices optional) and laser terminal (long range for constellations and stations, short-range DWDM for formations), and a size: 10 to 2,400 kW per satellite, or 50 to 250 kW per station cell. Every design is sized to the same fleet compute power (3 to 300 MW), so the cases compare like for like.
+
+- **Cases**: Walker constellation with DiLoCo, Walker constellation synchronous, tight formation (spacing set to just over 3 spans), one assembled station, 2 to 16 stations with DiLoCo.
+- **Pass**: every hard limit ≤ 1 except the budget (soft limits too with "within flight heritage") and a finite training time.
+- **Ratios**: training days; cost per run = total fleet cost × run length / fleet lifetime; W of compute per k$ of hardware and launch; fleet kg per kW. Near-ties (0.5 %) go to the cheaper run.
+- **Known projects** are flown as a fleet of the same power (Walker + DiLoCo, or their formation in synchronous mode), with the model chosen.
+
+## 10b. Several groups in orbit (Orbit tab)
+
+`web/src/orbit/constellation.ts` puts several scenarios in orbit at once. Each group keeps its own engine result (inside-group neighbour distance and bandwidth). Between two groups, the closest pair of nodes (at most 160 per group) is sampled 96 times over two orbital periods; the share of samples within the shorter of the two laser ranges is the contact time. Groups in contact at least 25 % of the time are joined (union-find) and train as extra DiLoCo replicas: their rates add, each rescaled by the replica penalty for the larger total, *f(M)/f(Mᵢ)*. This layer sits on top of the twin engines and is TypeScript only.
+
 ## 11. Radiation
 
 Module `radiation.py` / `radiation.ts`, tables in `catalog.json → radiation.environment`, generated once by [`engine/tools/radiation_tables.py`](../engine/tools/radiation_tables.py).
