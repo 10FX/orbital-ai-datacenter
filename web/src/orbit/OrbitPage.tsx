@@ -184,9 +184,20 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   clock.current.maxAge = maxYears * YEAR_S;
   clock.current.onEnd = () => setPlaying(false);
   useEffect(() => {
-    const id = setInterval(() => setAge(clock.current.age), 200);
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      const c = clock.current;
+      // Without WebGL there is no globe to run the clock: advance the mission age here.
+      if (!webgl && c.playing) {
+        c.age = Math.min(c.maxAge, c.age + Math.min((now - last) / 1000, 0.5) * c.speed);
+        if (c.age >= c.maxAge) { c.playing = false; c.onEnd?.(); }
+      }
+      last = now;
+      setAge(c.age);
+    }, 200);
     return () => clearInterval(id);
-  }, []);
+  }, [webgl]);
   const setSpeed = (v: number) => { clock.current.speed = v; setSpeedState(v); };
   const play = (on: boolean) => {
     if (on && clock.current.age >= clock.current.maxAge) clock.current.age = 0;
