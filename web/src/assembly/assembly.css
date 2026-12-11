@@ -117,3 +117,7 @@
 .as-results .sys-list { margin: 0; }
 .as-3d.fill { border-radius: 0; box-shadow: none; }
 .bld-top .seg { margin: 10px 0 2px; }
+
+/* Why the design is assembled in orbit, above the verdict. */
+.asm-note { font-size: 12.5px; line-height: 1.5; color: var(--text-2); padding: 10px 12px; margin: 0 20px 14px; border-radius: 10px; background: rgba(51, 140, 237, 0.08); border: 1px solid rgba(51, 140, 237, 0.22); }
+.asm-note b { color: var(--text); font-weight: 500; }

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { getLang, onLangChange } from "./i18n";
 import "./styles.css";
 
-// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /mission (test in orbit) and /validation. /assembly opens the Station builder in assembly mode.
+// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /mission (test in orbit) and /validation. /assembly opens the Station builder on a design big enough to be assembled.
 // Old links keep working: "/" with ?view=/?preset=/#s= and "/lab" open the simulator.
 const legacy = /[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=");
 if (location.pathname === "/" && legacy) {
@@ -17,7 +17,7 @@ if (location.pathname.startsWith("/lab")) {
   const qs = q.toString();
   history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${location.hash}`);
 }
-// The Assemble page now lives in the Station builder (assembly mode).
+// The Assemble page now lives in the Station builder: past one launch, a design is assembled.
 if (location.pathname.startsWith("/assembly")) {
   const q = new URLSearchParams(location.search);
   q.set("mode", "assembly");

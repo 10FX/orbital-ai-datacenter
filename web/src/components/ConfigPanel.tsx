@@ -186,7 +186,7 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top }: Pro
       <div className="groups">
         <Group title={t.config.compute} summary={`${s.gpu_count} × ${short(gpu.name).split(" ").slice(-1)[0]}`} open={open === "compute"} onToggle={() => toggle("compute")}>
           <Select label={t.config.gpu} value={s.gpu} options={items(catalog.gpus)} onChange={(v) => sat("gpu", v)} />
-          <Slider label={t.config.gpusPerSat} value={s.gpu_count} min={1} max={2000} onChange={(v) => sat("gpu_count", Math.max(1, Math.round(v)))}
+          <Slider label={t.config.gpusPerSat} value={s.gpu_count} min={1} max={20000} onChange={(v) => sat("gpu_count", Math.max(1, Math.round(v)))}
             hint={t.config.gpuHint(power(s.gpu_count * gpu.power_kw), fmt(gpu.power_kw, 1), fmt(gpu.mass_kg, 0))} />
           <Select
             label={tr("Host (CPUs, switches)", "Hôte (CPU, switchs)")}

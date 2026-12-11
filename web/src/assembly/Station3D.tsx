@@ -320,7 +320,36 @@ function Lines({ r, comX, width }: { r: AssemblyResult; comX: number; width: num
 
 interface Hover { extra: string; scope: string | null; x: number; y: number }
 
-export default function Station3D({ a, r, hover, onHover, height = 560, fill = false }: { a: Assembly; r: AssemblyResult; hover: string | null; onHover: (uid: string | null) => void; height?: number; fill?: boolean }) {
+/** One truss with its lines and modules, in the truss frame (core at the origin). */
+function TrussBody({ a, r }: { a: Assembly; r: AssemblyResult }) {
+  const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
+  const comX = r.com.x;
+  return (
+    <>
+      {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
+      <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`} position={[0, comX - r.length_m / 2, 0]}>
+        <Truss length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
+      </Hov>
+      <Lines r={r} comX={comX} width={truss.width_m} />
+      {r.modules.map((m, i) => (
+        <ModuleModel key={m.uid} def={a.modules[i]} m={m} a={a} yC={comX - m.x_m} width={truss.width_m} />
+      ))}
+    </>
+  );
+}
+
+const coreYOf = (r: AssemblyResult) => {
+  const core = r.modules.find((m) => m.kind === "core");
+  return core ? r.com.x - core.x_m : 0;
+};
+
+export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, height = 560, fill = false, caption }: {
+  a: Assembly; r: AssemblyResult; hover: string | null; onHover: (uid: string | null) => void; height?: number; fill?: boolean;
+  /** Further parallel trusses (same frame, side by side along the wings' axis) and their spacing. */
+  more?: { a: Assembly; r: AssemblyResult }[]; pitch?: number;
+  /** Replaces the default caption (fill mode). */
+  caption?: React.ReactNode;
+}) {
   const kit = useKit(hover);
   const [tip, setTip] = useState<Hover | null>(null);
   const [reset, setReset] = useState(0);
@@ -328,20 +357,25 @@ export default function Station3D({ a, r, hover, onHover, height = 560, fill = f
   const mobile = useMemo(isMobile, []);
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
   const comX = r.com.x;
-  const reach = Math.max(10, ...r.modules.map((m) => m.wing_len_m + 2 * m.body_radius_m + truss.width_m));
+  const items = [{ a, r }, ...more];
+  const n = items.length;
+  const zOf = (i: number) => (i - (n - 1) / 2) * pitch;
+  const reach = Math.max(10, ...r.modules.map((m) => m.wing_len_m + 2 * m.body_radius_m + truss.width_m)) + ((n - 1) * pitch) / 2;
   const size = Math.max(r.length_m / 2, reach);
   const D = earthDistance(size);
-  const core = r.modules.find((m) => m.kind === "core");
-  const coreY = core ? comX - core.x_m : 0;
+  void comX;
   // Gravity gradient: the truss hangs towards the Earth (-Y). Inertial: it lies along the track (Z).
   const inertial = (a.attitude ?? "tea") === "tea";
-  const target: V3 = inertial ? [0, 0, coreY] : [0, coreY, 0];
+  // Every truss is placed with its core at the origin, so the cores line up on the cross truss;
+  // the camera aims at the middle of the trusses.
+  const midY = items.reduce((s, it) => s + (it.r.modules.find((m) => m.kind === "core")?.x_m ?? it.r.com.x) - it.r.length_m / 2, 0) / n;
+  const target: V3 = inertial ? [0, 0, midY] : [0, midY, 0];
   const period = useMemo(() => orbitInfo(a.altitude_km, a.orbit, a.inclination_deg, a.beta_worst_deg, catalog).period_min, [a.altitude_km, a.orbit, a.inclination_deg, a.beta_worst_deg]);
   const api = useMemo<HoverApi>(() => ({
     enter: (_k, extra, e, scope) => { setTip({ extra, scope, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }); onHover(scope); },
     leave: () => { setTip(null); onHover(null); },
   }), [onHover]);
-  const tipModule = tip?.scope ? r.modules.find((m) => m.uid === tip.scope) : null;
+  const tipModule = tip?.scope ? items.flatMap((x) => x.r.modules).find((m) => m.uid === tip.scope) : null;
   return (
     <div className={`as-3d ${fill ? "fill" : ""}`} style={{ height: fill ? "100%" : height }}>
       <Canvas camera={{ fov: 40, position: [200, 80, 300] }} dpr={mobile ? [1, 1.5] : [1, 2]} gl={{ antialias: false, powerPreference: "high-performance" }} style={{ background: "#000" }}>
@@ -354,19 +388,23 @@ export default function Station3D({ a, r, hover, onHover, height = 560, fill = f
         <KitProvider value={kit}>
           <HoverProvider value={api}>
             <group rotation={inertial ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
-            {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
-            <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`} position={[0, comX - r.length_m / 2, 0]}>
-              <Truss length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
-            </Hov>
-            <Lines r={r} comX={comX} width={truss.width_m} />
-            {r.modules.map((m, i) => (
-              <ModuleModel key={m.uid} def={a.modules[i]} m={m} a={a} yC={comX - m.x_m} width={truss.width_m} />
+            {items.map((it, i) => (
+              <group key={i} position={[0, -coreYOf(it.r), zOf(i)]}>
+                <TrussBody a={it.a} r={it.r} />
+              </group>
             ))}
+            {n > 1 ? (
+              <Hov k="truss" extra={tr(`Cross truss joining ${n} parallel trusses at their cores · ${fmt((n - 1) * pitch, 0)} m`, `Poutre transversale reliant ${n} poutres parallèles à leurs cœurs · ${fmt((n - 1) * pitch, 0)} m`)} position={[0, 0, 0]}>
+                <group rotation={[Math.PI / 2, 0, 0]}>
+                  <Truss length={(n - 1) * pitch} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
+                </group>
+              </Hov>
+            ) : null}
             </group>
           </HoverProvider>
         </KitProvider>
         <OrbitControls makeDefault enableDamping autoRotate={spin} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
-        <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.25, 0.67]} distance={Math.max(60, reach * 3.2, r.length_m * 0.5)} target={target} />
+        <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.25, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} />
         <Effects bloom={0.8} threshold={0.9} />
       </Canvas>
       {tip ? (
@@ -380,11 +418,13 @@ export default function Station3D({ a, r, hover, onHover, height = 560, fill = f
             <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
           </div>
           <div className="overlay">
+            {caption ?? <>
             <b>{tr("Real size.", "Taille réelle.")}</b>{" "}
             {inertial
               ? tr("The truss lies along the track; sun from the right, Earth below.", "La poutre est dans le sens de la marche ; soleil à droite, Terre en dessous.")
               : tr("The truss hangs towards the Earth (gravity gradient); sun from the right.", "La poutre pend vers la Terre (gradient de gravité) ; soleil à droite.")}
             <div className="muted">{tr("Power and radiator segments are bolted on the truss, their wings on masts; compute, core and laser modules dock beside it. Editing keeps your view.", "Les segments d'énergie et de radiateurs sont boulonnés sur la poutre, leurs ailes sur des mâts ; les modules de calcul, cœur et laser s'amarrent à côté. Modifier garde votre vue.")}</div>
+            </>}
           </div>
         </>
       ) : (
