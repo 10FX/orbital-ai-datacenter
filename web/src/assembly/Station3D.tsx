@@ -430,7 +430,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
       ) : (
         <div className="as-3d-bar">
           <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
-          <span>{tr("Real size. Sun from the right, Earth below. Drag to turn, scroll to zoom: editing the station keeps your view.", "Taille réelle. Soleil à droite, Terre en dessous. Glissez pour tourner, molette pour zoomer : modifier la station garde votre vue.")}</span>
+          <span>{tr("Real size. Sun from the right, Earth below. Drag to turn, scroll to zoom: editing the satellite keeps your view.", "Taille réelle. Soleil à droite, Terre en dessous. Glissez pour tourner, molette pour zoomer : modifier la station garde votre vue.")}</span>
         </div>
       )}
     </div>

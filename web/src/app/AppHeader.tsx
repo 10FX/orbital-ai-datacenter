@@ -15,7 +15,7 @@ export const TAB_PATH: Record<Tab, string> = {
 export function tabLabel(tab: Tab): string {
   switch (tab) {
     case "components": return tr("Components", "Composants");
-    case "station": return tr("Station", "Station");
+    case "station": return tr("Satellites", "Satellites");
     case "orbit": return tr("Orbit", "Orbite");
     case "optimiser": return tr("Optimiser", "Optimiseur");
   }

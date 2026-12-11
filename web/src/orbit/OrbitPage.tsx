@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
 import ConstellationGlobe from "./ConstellationGlobe";
+import { LaunchBadge, launchKind, type LaunchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
 import "./orbit.css";
 
@@ -40,15 +41,15 @@ const days = (d: number | null) => (d === null ? "—" : d > 3650 ? tr(`${fmt(d 
 /** The catalogue a group can be picked from: your designs, known projects, reference architectures. */
 function sources(current: Scenario) {
   return [
-    { id: "current", name: presetName(current) || tr("Design open in Station", "Design ouvert dans Station"), scenario: current, kind: tr("Open now", "Ouvert") },
+    { id: "current", name: presetName(current) || tr("Design open in Satellites", "Design ouvert dans Satellites"), scenario: current, kind: tr("Open now", "Ouvert") },
     ...listDesigns().map((d) => ({ id: `mine:${d.id}`, name: d.name, scenario: d.scenario, kind: tr("Your designs", "Vos designs") })),
     ...projects.filter((p) => p.design).map((p) => ({ id: `proj:${p.id}`, name: p.name, scenario: p.design as Scenario, kind: tr("Known projects", "Projets connus") })),
     ...presets.map((p) => ({ id: `pre:${p.id}`, name: presetName(p), scenario: p, kind: tr("Reference", "Référence") })),
   ];
 }
 
-function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok }: {
-  g: OrbitGroup; onChange: (g: OrbitGroup) => void; onRemove: () => void; open: boolean; onToggle: () => void; nodes: number; ok: boolean;
+function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok, kind }: {
+  g: OrbitGroup; onChange: (g: OrbitGroup) => void; onRemove: () => void; open: boolean; onToggle: () => void; nodes: number; ok: boolean; kind?: LaunchKind;
 }) {
   const sc = g.scenario;
   const s = sc.satellite;
@@ -62,6 +63,7 @@ function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok }: {
           <label className="field-label">{tr("Name", "Nom")}</label>
           <input className="og-name" value={g.name} onChange={(e) => onChange({ ...g, name: e.target.value })} />
         </div>
+        {kind ? <div className="field"><LaunchBadge k={kind} /></div> : null}
         <Select label={t.config.orbit} value={s.orbit} options={[{ id: "sso_dawn_dusk", name: t.config.sso }, { id: "inclined", name: t.config.inclined }]} onChange={(v) => sat("orbit", v as SatelliteDesign["orbit"])} />
         <Slider label={t.config.altitude} unit="km" value={s.altitude_km} min={350} max={1500} step={10} onChange={(v) => sat("altitude_km", v)} />
         {s.orbit === "inclined" ? <Slider label={t.config.inclination} unit="°" value={s.inclination_deg} min={0} max={120} onChange={(v) => sat("inclination_deg", v)} /> : null}
@@ -153,6 +155,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                   key={g.key}
                   g={g}
                   nodes={comb.results[i]?.fleet.nodes ?? 0}
+                  kind={comb.results[i] ? launchKind(comb.results[i], g.scenario) : undefined}
                   ok={ok(i)}
                   open={open === g.key}
                   onToggle={() => setOpen((o) => (o === g.key ? null : g.key))}

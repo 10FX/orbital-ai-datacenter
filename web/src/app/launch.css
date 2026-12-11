@@ -1,0 +1,4 @@
+.lb { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 1; padding: 6px 9px; border-radius: 999px; white-space: nowrap; width: fit-content; }
+.lb svg { flex: none; }
+.lb-one { color: #8fd4b4; background: rgba(0, 168, 136, 0.12); border: 1px solid rgba(0, 168, 136, 0.3); }
+.lb-asm { color: #9cc7f5; background: rgba(51, 140, 237, 0.12); border: 1px solid rgba(51, 140, 237, 0.32); }

@@ -16,8 +16,8 @@ const CASE_TEXT: Record<CaseId, [string, string, string, string]> = {
   walker_diloco: ["Constellation + DiLoCo", "Constellation + DiLoCo", "Separate satellites, each holding a full model copy, syncing rarely over ordinary lasers.", "Des satellites séparés, chacun avec une copie complète du modèle, qui se synchronisent rarement par lasers ordinaires."],
   walker_sync: ["Constellation, synchronous", "Constellation synchrone", "Separate satellites splitting one model and exchanging gradients every step over long-range lasers.", "Des satellites séparés qui se partagent un modèle et échangent leurs gradients à chaque pas par lasers longue portée."],
   formation: ["Tight formation", "Formation serrée", "Satellites a few hundred metres apart, linked by short-range optics at datacenter bandwidth.", "Des satellites à quelques centaines de mètres, reliés par des optiques courte portée au débit d'un datacenter."],
-  station: ["One assembled station", "Une station assemblée", "Cells docked into one structure: the whole fleet power in a single node.", "Des cellules amarrées en une seule structure : toute la puissance dans un seul nœud."],
-  stations_diloco: ["Stations + DiLoCo", "Stations + DiLoCo", "2 to 16 assembled stations, each with a model copy, linked by lasers with low-communication training.", "2 à 16 stations assemblées, chacune avec une copie du modèle, reliées par lasers avec un entraînement à faible communication."],
+  station: ["One assembled satellite", "Un satellite assemblé", "Modules docked into one structure in orbit: the whole fleet power in a single satellite.", "Des modules amarrés en une seule structure en orbite : toute la puissance dans un seul satellite."],
+  stations_diloco: ["Assembled satellites + DiLoCo", "Satellites assemblés + DiLoCo", "2 to 16 assembled satellites, each with a model copy, linked by lasers with low-communication training.", "2 à 16 satellites assemblés, chacun avec une copie du modèle, reliés par lasers avec un entraînement à faible communication."],
 };
 
 const METRIC_TEXT: Record<Metric, [string, string]> = {
@@ -46,7 +46,7 @@ const UNIT: Record<Metric, [string, string]> = { days: ["to train", "d'entraîne
 function techLine(c: Candidate): string {
   const station = c.scenario.node.type === "station";
   const node = station
-    ? tr(`${power(c.node_kw)} stations × ${fmt(c.nodes, 0)}`, `stations de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`)
+    ? tr(`${power(c.node_kw)} assembled satellites × ${fmt(c.nodes, 0)}`, `satellites assemblés de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`)
     : tr(`${power(c.node_kw)} satellites × ${fmt(c.nodes, 0)}`, `satellites de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`);
   return [short(name(catalog.gpus, c.tech.gpu)), node, short(name(catalog.launchers, c.tech.launcher)), short(name(catalog.isl_terminals, c.tech.isl))].join(" · ");
 }
