@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
 import { makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "../earth";
+import { useGraphics } from "../graphics";
 
 
 // Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
@@ -58,7 +59,8 @@ export const earthDistance = (size: number) => Math.max(30000, size * 400);
 
 /** The Earth below, at the angular size it has from the orbit's altitude, turning at orbital rate. */
 export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; altitudeKm: number; periodMin: number }) {
-  const tex = useEarthTextures();
+  const { gfx } = useGraphics();
+  const tex = useEarthTextures(gfx.earthHd);
   const D = earthDistance(size);
   const Re = catalog.physics.earth_radius_km;
   const radius = (D * Re) / (Re + altitudeKm);
@@ -79,7 +81,7 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
     <group position={center}>
       <group ref={spin} rotation={[0.35, 0, Math.PI / 2]}>
         <mesh material={earthMat} scale={radius}>
-          <sphereGeometry args={[1, 160, 120]} />
+          <sphereGeometry args={[1, gfx.earthSeg[0], gfx.earthSeg[1]]} />
         </mesh>
       </group>
       <mesh material={atmoMat} scale={radius * 1.07}>
@@ -177,14 +179,45 @@ export function Astronaut({ position }: { position: [number, number, number] }) 
   );
 }
 
-export function Lights() {
+/**
+ * Sun, earthshine and reflections. On high and ultra the sun casts shadows: its shadow camera
+ * is fitted to the model (`size` = half its largest extent, `target` = its centre).
+ */
+export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; target?: [number, number, number] }) {
+  const { gfx } = useGraphics();
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const [tx, ty, tz] = target;
+  const r = Math.max(2, size * 1.25);
+  useEffect(() => {
+    const l = sun.current;
+    if (!l) return;
+    l.target.position.set(tx, ty, tz);
+    l.target.updateMatrixWorld();
+    const c = l.shadow.camera;
+    c.left = -r; c.right = r; c.top = r; c.bottom = -r;
+    c.near = 0.1; c.far = r * 6;
+    c.updateProjectionMatrix();
+    l.shadow.bias = -0.0004;
+    l.shadow.normalBias = Math.max(0.01, (2 * r) / Math.max(1, gfx.shadows) * 1.5);
+    l.shadow.mapSize.set(gfx.shadows || 512, gfx.shadows || 512);
+    // A new map size needs a new render target.
+    l.shadow.map?.dispose();
+    l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
+    l.shadow.needsUpdate = true;
+  }, [tx, ty, tz, r, gfx.shadows]);
   return (
     <>
-      <directionalLight position={SUN_DIR.clone().multiplyScalar(100)} intensity={3.2} color="#fff6e8" />
+      <directionalLight
+        ref={sun}
+        position={[tx + SUN_DIR.x * r * 3, ty + SUN_DIR.y * r * 3, tz + SUN_DIR.z * r * 3]}
+        intensity={3.2}
+        color="#fff6e8"
+        castShadow={gfx.shadows > 0}
+      />
       {/* Earthshine from below (blue) and a faint fill so shadowed faces are not pure black. */}
       <hemisphereLight args={["#0b0e18", "#3d6fb0", 0.55]} />
       <ambientLight intensity={0.08} />
-      <Environment resolution={64} frames={1}>
+      <Environment key={gfx.env} resolution={gfx.env} frames={1}>
         <Lightformer form="rect" intensity={4} color="#fff3e0" position={[10, 1, 0]} scale={[4, 4, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.4} color="#4f86d9" position={[0, -10, 0]} scale={[30, 30, 1]} target={[0, 0, 0]} />
         <Lightformer form="ring" intensity={0.4} color="#ffffff" position={[-6, 6, 6]} scale={3} target={[0, 0, 0]} />

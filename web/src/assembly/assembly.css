@@ -121,3 +121,4 @@
 /* Why the design is assembled in orbit, above the verdict. */
 .asm-note { font-size: 12.5px; line-height: 1.5; color: var(--text-2); padding: 10px 12px; margin: 0 20px 14px; border-radius: 10px; background: rgba(51, 140, 237, 0.08); border: 1px solid rgba(51, 140, 237, 0.22); }
 .asm-note b { color: var(--text); font-weight: 500; }
+.as-3d-hud { background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); padding: 4px 6px 4px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }

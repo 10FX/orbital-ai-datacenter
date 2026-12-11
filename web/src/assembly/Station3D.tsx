@@ -12,6 +12,8 @@ import { evaluateSatellite } from "../engine/satellite";
 import { fmt, mass, power } from "../format";
 import { isFr, tr } from "../i18n/tr";
 import Effects from "../components/Effects";
+import GraphicsHud from "../components/GraphicsHud";
+import { useGraphics } from "../components/graphics";
 import { isMobile } from "../components/earth";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
 import { KitProvider, KitScope, useKit, useMat } from "../components/hardware/kit";
@@ -27,9 +29,12 @@ const ADAPTER = 0.8;
 /** Truss members as one instanced mesh: four longerons, a square batten every bay, one diagonal per face per bay. */
 function Truss({ length, width, bay, odMm, look }: { length: number; width: number; bay: number; odMm: number; look: "carbon" | "aluminium" }) {
   const m = useMat("truss", look);
+  const fit = useMat("truss", "aluminium");
   const geo = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 8), []);
-  const mats = useMemo(() => {
+  const nodeGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
+  const { mats, nodes } = useMemo(() => {
     const out: THREE.Matrix4[] = [];
+    const nodes: THREE.Matrix4[] = [];
     const h = width / 2;
     const n = Math.max(1, Math.round(length / bay));
     const step = length / n;
@@ -42,6 +47,9 @@ function Truss({ length, width, bay, odMm, look }: { length: number; width: numb
     const rL = odMm / 2000, rB = rL * 0.6;
     const y = (i: number) => length / 2 - i * step;
     for (const [x, z] of corner) rod(new THREE.Vector3(x, length / 2, z), new THREE.Vector3(x, -length / 2, z), rL);
+    // Node fittings where longerons, battens and diagonals meet (machined aluminium blocks).
+    const k = rL * 3.2;
+    for (let i = 0; i <= n; i++) for (const [x, z] of corner) nodes.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y(i), z), new THREE.Quaternion(), new THREE.Vector3(k, k, k)));
     for (let i = 0; i <= n; i++)
       for (let c = 0; c < 4; c++) {
         const [x0, z0] = corner[c], [x1, z1] = corner[(c + 1) % 4];
@@ -51,15 +59,20 @@ function Truss({ length, width, bay, odMm, look }: { length: number; width: numb
           rod(new THREE.Vector3(flip ? x0 : x1, y(i), flip ? z0 : z1), new THREE.Vector3(flip ? x1 : x0, y(i + 1), flip ? z1 : z0), rB);
         }
       }
-    return out;
+    return { mats: out, nodes };
   }, [length, width, bay, odMm]);
-  const ref = (mesh: THREE.InstancedMesh | null) => {
+  const fill = (list: THREE.Matrix4[]) => (mesh: THREE.InstancedMesh | null) => {
     if (!mesh) return;
-    mats.forEach((x, i) => mesh.setMatrixAt(i, x));
+    list.forEach((x, i) => mesh.setMatrixAt(i, x));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   };
-  return <instancedMesh key={mats.length} ref={ref} args={[geo, m, mats.length]} />;
+  return (
+    <>
+      <instancedMesh key={mats.length} ref={fill(mats)} args={[geo, m, mats.length]} />
+      <instancedMesh key={`n${nodes.length}`} ref={fill(nodes)} args={[nodeGeo, fit, nodes.length]} />
+    </>
+  );
 }
 
 /** Module body: a cylinder along the truss with a quarter cut away (towards +Z) to show what is inside. */
@@ -75,7 +88,21 @@ function Shell({ r, len }: { r: number; len: number }) {
           <Ring r={r} />
         </group>
       ))}
+      {/* Dished end bulkheads, as on pressurised modules. */}
+      {[-1, 1].map((s) => (
+        <group key={`b${s}`} position={[0, (s * len) / 2, 0]} scale={[1, s * 0.28, 1]}>
+          <Bulkhead r={r} />
+        </group>
+      ))}
     </group>
+  );
+}
+function Bulkhead({ r }: { r: number }) {
+  const m = useMat("shell", "aluminium");
+  return (
+    <mesh material={m}>
+      <sphereGeometry args={[r, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+    </mesh>
   );
 }
 function Ring({ r }: { r: number }) {
@@ -355,6 +382,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
   const [reset, setReset] = useState(0);
   const [spin, setSpin] = useState(true);
   const mobile = useMemo(isMobile, []);
+  const { gfx } = useGraphics();
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
   const comX = r.com.x;
   const items = [{ a, r }, ...more];
@@ -378,9 +406,9 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
   const tipModule = tip?.scope ? items.flatMap((x) => x.r.modules).find((m) => m.uid === tip.scope) : null;
   return (
     <div className={`as-3d ${fill ? "fill" : ""}`} style={{ height: fill ? "100%" : height }}>
-      <Canvas camera={{ fov: 40, position: [200, 80, 300] }} dpr={mobile ? [1, 1.5] : [1, 2]} gl={{ antialias: false, powerPreference: "high-performance" }} style={{ background: "#000" }}>
-        <Lights />
-        <Stars radius={D * 2.5} depth={D * 0.5} count={mobile ? 2000 : 4000} factor={D * 0.09} saturation={0.2} fade />
+      <Canvas camera={{ fov: 40, position: [200, 80, 300] }} shadows gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
+        <Lights size={size} target={target} />
+        <Stars key={gfx.stars} radius={D * 2.5} depth={D * 0.5} count={Math.round((mobile ? 2000 : 4000) * gfx.stars)} factor={D * 0.09} saturation={0.2} fade />
         <SunDisc size={size} />
         <Suspense fallback={null}>
           <EarthBelow size={size} altitudeKm={a.altitude_km} periodMin={period} />
@@ -416,6 +444,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
         <>
           <div className="overlay tr">
             <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
+            <GraphicsHud />
           </div>
           <div className="overlay">
             {caption ?? <>
@@ -430,6 +459,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
       ) : (
         <div className="as-3d-bar">
           <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
+          <div className="as-3d-hud"><GraphicsHud /></div>
           <span>{tr("Real size. Sun from the right, Earth below. Drag to turn, scroll to zoom: editing the satellite keeps your view.", "Taille réelle. Soleil à droite, Terre en dessous. Glissez pour tourner, molette pour zoomer : modifier la station garde votre vue.")}</span>
         </div>
       )}

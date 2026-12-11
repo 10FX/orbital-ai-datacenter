@@ -9,6 +9,7 @@ import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
 import ConstellationGlobe from "./ConstellationGlobe";
+import GraphicsHud from "../components/GraphicsHud";
 import { LaunchBadge, launchKind, type LaunchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
 import { explainGradients, explainTraining } from "../explain/explain";
@@ -143,6 +144,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
             <label>{t.views.time} ×{speed}</label>
             <input type="range" min={0} max={600} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
           </div>
+          <GraphicsHud />
         </div>
       </div>
       <AnimatePresence initial={false}>

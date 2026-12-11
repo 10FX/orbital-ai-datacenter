@@ -30,7 +30,8 @@ function rand(seed: number) {
 /** Solar blanket: 8 x 8 cells of 12.5 cm, dark blue with silver busbars and a thin gap. */
 export const solarTexture = () =>
   make("solar", 512, (g, s) => {
-    g.fillStyle = "#c9ced8";
+    // Gaps between cells: the blanket's grey-silver interconnects, not bright white.
+    g.fillStyle = "#6f7784";
     g.fillRect(0, 0, s, s);
     const n = 8;
     const p = s / n;
@@ -44,9 +45,9 @@ export const solarTexture = () =>
         grd.addColorStop(1, `rgb(${10 * k},${20 * k},${55 * k})`);
         g.fillStyle = grd;
         g.fillRect(x, y, w, w);
-        g.fillStyle = "rgba(190,200,220,0.55)";
+        g.fillStyle = "rgba(190,200,220,0.4)";
         for (let b = 1; b < 4; b++) g.fillRect(x + (b * w) / 4 - 0.5, y, 1, w);
-        g.fillStyle = "rgba(190,200,220,0.25)";
+        g.fillStyle = "rgba(190,200,220,0.16)";
         for (let b = 1; b < 12; b++) g.fillRect(x, y + (b * w) / 12, w, 0.5);
       }
   });

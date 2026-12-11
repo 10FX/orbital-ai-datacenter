@@ -8,28 +8,37 @@ import * as THREE from "three";
 
 const BASE = import.meta.env.BASE_URL;
 
-export function useEarthTextures() {
-  const tex = useLoader(THREE.TextureLoader, [
-    `${BASE}textures/earth_atmos_2048.jpg`,
-    `${BASE}textures/earth_lights_2048.png`,
-    `${BASE}textures/earth_clouds_1024.jpg`,
-    `${BASE}textures/earth_specular_2048.jpg`,
-    `${BASE}textures/earth_normal_2048.jpg`,
-  ]);
+const SD = [
+  `${BASE}textures/earth_atmos_2048.jpg`,
+  `${BASE}textures/earth_lights_2048.png`,
+  `${BASE}textures/earth_clouds_1024.jpg`,
+  `${BASE}textures/earth_specular_2048.jpg`,
+  `${BASE}textures/earth_normal_2048.jpg`,
+];
+// 4096 px set: day, night, and one map packing relief (R), roughness (G, low on the oceans) and clouds (B).
+const HD = [`${BASE}textures/earth_day_4096.jpg`, `${BASE}textures/earth_night_4096.jpg`, `${BASE}textures/earth_bump_roughness_clouds_4096.jpg`];
+
+/** Earth textures: the 2048 px set, or the 4096 px set on high and ultra graphics. */
+export function useEarthTextures(hd = false) {
+  const tex = useLoader(THREE.TextureLoader, hd ? HD : SD);
   const [day, night] = tex;
   day.colorSpace = THREE.SRGBColorSpace;
   night.colorSpace = THREE.SRGBColorSpace;
-  for (const t of tex) t.anisotropy = 4;
+  for (const t of tex) t.anisotropy = hd ? 8 : 4;
   return tex;
 }
 
 const surfaceVertex = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   varying vec2 vUv;
   varying vec3 vN, vT, vB;
   varying vec3 vWorldPos;
+  varying vec3 vObj;
   void main() {
     vUv = uv;
     vec3 n = normalize(position);
+    vObj = n;
     // Tangent frame of a UV sphere: east and north.
     vec3 t = normalize(vec3(n.z, 0.0, -n.x) + 1e-5);
     mat3 m = mat3(modelMatrix);
@@ -39,9 +48,11 @@ const surfaceVertex = /* glsl */ `
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorldPos = wp.xyz;
     gl_Position = projectionMatrix * viewMatrix * wp;
+    #include <logdepthbuf_vertex>
   }`;
 
 const surfaceFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform sampler2D dayMap, nightMap, cloudMap, specMap, normalMap;
   uniform vec3 sunDir;
   uniform float cloudShift;
@@ -50,27 +61,68 @@ const surfaceFragment = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vN, vT, vB;
   varying vec3 vWorldPos;
+  varying vec3 vObj;
+
+  #ifdef HD
+  // Fine detail below the texture's ~10 km pixels, faded out where it would alias (far views).
+  float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float vnoise(vec3 x) {
+    vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float fbm(vec3 p) { float a = 0.5, t = 0.0; for (int i = 0; i < 4; i++) { t += a * vnoise(p); p *= 2.03; a *= 0.5; } return t; }
+  // Packed map: relief in R, roughness in G (smooth = ocean), clouds in B.
+  float cloudAt(vec2 uv) { return texture2D(cloudMap, uv).b; }
+  float detailFade() { return 1.0 - smoothstep(0.25, 1.0, length(fwidth(vObj)) * 900.0); }
+  float oceanAt(vec2 uv) { return smoothstep(0.35, 0.12, texture2D(specMap, uv).g); }
+  vec2 slope(vec2 uv) {
+    vec2 px = vec2(1.0 / 4096.0, 1.0 / 2048.0);
+    float hx = texture2D(normalMap, uv + vec2(px.x, 0.0)).r - texture2D(normalMap, uv - vec2(px.x, 0.0)).r;
+    float hy = texture2D(normalMap, uv + vec2(0.0, px.y)).r - texture2D(normalMap, uv - vec2(0.0, px.y)).r;
+    return vec2(hx, hy) * 2.2;
+  }
+  #else
+  float cloudAt(vec2 uv) { return texture2D(cloudMap, uv).r; }
+  float oceanAt(vec2 uv) { return texture2D(specMap, uv).r; }
+  vec2 slope(vec2 uv) { return texture2D(normalMap, uv).xy * 2.0 - 1.0; }
+  #endif
 
   void main() {
-    vec3 mapN = texture2D(normalMap, vUv).xyz * 2.0 - 1.0;
+    #include <logdepthbuf_fragment>
+    vec2 mapN = slope(vUv);
     vec3 Ng = normalize(vN);
+    #ifdef HD
+    vec3 N = normalize(Ng - (mapN.x * normalize(vT) + mapN.y * normalize(vB)));
+    #else
     vec3 N = normalize(Ng + 0.55 * (mapN.x * normalize(vT) + mapN.y * normalize(vB)));
+    #endif
     vec3 V = normalize(cameraPosition - vWorldPos);
 
     float dg = dot(Ng, sunDir);
     float dn = dot(N, sunDir);
-    float clouds = texture2D(cloudMap, vUv + vec2(cloudShift, 0.0)).r;
+    float clouds = cloudAt(vUv + vec2(cloudShift, 0.0));
+    vec3 albedo = texture2D(dayMap, vUv).rgb;
+    #ifdef HD
+    float fade = detailFade();
+    if (fade > 0.0) {
+      float d1 = fbm(vObj * 900.0);
+      float d2 = fbm(vObj * 520.0 + 7.3);
+      albedo *= mix(1.0, 0.82 + 0.36 * d1, fade);
+      // Break up cloud edges into smaller cells.
+      clouds = clamp(clouds + (d2 - 0.5) * 0.9 * clouds * (1.0 - clouds) * 4.0 * fade, 0.0, 1.0);
+    }
+    #endif
     clouds = smoothstep(0.08, 0.9, clouds);
 
-    vec3 albedo = texture2D(dayMap, vUv).rgb;
     float light = clamp(dn, 0.0, 1.0);
     vec3 day = albedo * (0.02 + 1.15 * light);
     // Clouds: bright on the day side, with a soft shadow under them.
-    day *= 1.0 - 0.35 * texture2D(cloudMap, vUv + vec2(cloudShift + 0.002, 0.001)).r * light;
+    day *= 1.0 - 0.35 * cloudAt(vUv + vec2(cloudShift + 0.002, 0.001)) * light;
     day = mix(day, vec3(1.0) * (0.03 + 1.05 * clamp(dg, 0.0, 1.0)), clouds * 0.9);
 
     // Sun glint on the oceans.
-    float ocean = texture2D(specMap, vUv).r;
+    float ocean = oceanAt(vUv);
     vec3 H = normalize(sunDir + V);
     float spec = pow(max(dot(Ng, H), 0.0), 220.0) * ocean * (1.0 - clouds) * step(0.0, dg);
     day += vec3(1.0, 0.9, 0.72) * spec * 0.28 + vec3(0.6, 0.75, 1.0) * pow(max(dot(Ng, H), 0.0), 12.0) * ocean * 0.05 * (1.0 - clouds);
@@ -96,8 +148,11 @@ const surfaceFragment = /* glsl */ `
   }`;
 
 export function makeEarthMaterial(tex: THREE.Texture[], sunDir: THREE.Vector3) {
-  const [day, night, clouds, spec, normal] = tex;
+  const hd = tex.length === 3;
+  // The HD set packs relief, roughness and clouds in one map, bound to all three slots.
+  const [day, night, clouds, spec, normal] = hd ? [tex[0], tex[1], tex[2], tex[2], tex[2]] : tex;
   return new THREE.ShaderMaterial({
+    defines: hd ? { HD: "" } : {},
     uniforms: {
       dayMap: { value: day },
       nightMap: { value: night },
@@ -118,14 +173,18 @@ export function makeEarthMaterial(tex: THREE.Texture[], sunDir: THREE.Vector3) {
 // Earth's centre gives the altitude it grazes; density falls off exponentially
 // with that altitude and the colour depends on how sunlit that point is.
 const atmoVertex = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   varying vec3 vWorldPos;
   void main() {
     vec4 wp = modelMatrix * vec4(position, 1.0);
     vWorldPos = wp.xyz;
     gl_Position = projectionMatrix * viewMatrix * wp;
+    #include <logdepthbuf_vertex>
   }`;
 
 const atmoFragment = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform vec3 sunDir;
   uniform vec3 center;
   uniform float radius;
@@ -133,6 +192,7 @@ const atmoFragment = /* glsl */ `
   uniform float strength;
   varying vec3 vWorldPos;
   void main() {
+    #include <logdepthbuf_fragment>
     vec3 D = normalize(vWorldPos - cameraPosition);
     vec3 oc = center - cameraPosition;
     float tc = dot(oc, D);

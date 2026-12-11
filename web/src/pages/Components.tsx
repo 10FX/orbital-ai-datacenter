@@ -1,5 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { catalog } from "../engine/catalog";
+import { customVersion, removeCustom, subscribeCustom } from "../engine/custom";
+import CustomEditor, { type Editing } from "./CustomEditor";
 import AppHeader from "../app/AppHeader";
 import { itemName } from "../i18n/domain";
 import { noteOf } from "../i18n/notes";
@@ -22,7 +25,7 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
     <motion.button layout className="ccard" onClick={onOpen} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
       <div className="ccard-top">
         <div className="ccard-name">{itemName(item)}</div>
-        <MaturityTag e={item.evidence} />
+        {item.custom ? <span className="mtag s-custom"><i aria-hidden />{tr("Custom", "Sur mesure")}</span> : <MaturityTag e={item.evidence} />}
       </div>
       <div className="ccard-head num">
         <Approx on={ax.has(cat.headline.key)} />
@@ -44,7 +47,9 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
   );
 }
 
-function Sheet({ open, onClose }: { open: Open; onClose: () => void }) {
+function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => setSure(false), [open]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -72,7 +77,17 @@ function Sheet({ open, onClose }: { open: Open; onClose: () => void }) {
             <div className="sheet-head num">
               {open.cat.headline.show(open.item)} <span>{open.cat.headline.label()}</span>
             </div>
-            <MaturityBlock e={open.item.evidence} />
+            {open.item.custom ? (
+              <div className="sheet-custom">
+                <span className="mtag s-custom"><i aria-hidden />{tr("Custom part", "Pièce sur mesure")}</span>
+                <div className="sheet-custom-btns">
+                  <button className="btn btn-ghost btn-sm" onClick={onEdit}>{tr("Edit", "Modifier")}</button>
+                  <button className="btn btn-ghost btn-sm danger" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? tr("Confirm delete", "Confirmer la suppression") : tr("Delete", "Supprimer")}</button>
+                </div>
+              </div>
+            ) : (
+              <MaturityBlock e={open.item.evidence} />
+            )}
             <dl className="sheet-list">
               {open.cat.fields.map((fd) => (
                 <div key={fd.key}>
@@ -110,6 +125,9 @@ export default function Components() {
     return GROUPS.some((x) => x.id === g) ? (g as Group) : "all";
   });
   const [open, setOpen] = useState<Open>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  // Custom parts live in the catalogue lists: re-read them after each save or delete.
+  const version = useSyncExternalStore(subscribeCustom, customVersion, customVersion);
   useEffect(() => {
     document.title = tr("Components · Orbital", "Composants · Orbital");
   }, []);
@@ -125,12 +143,12 @@ export default function Components() {
     const c: Record<string, number> = {};
     for (const cat of CATEGORIES) c[cat.group] = (c[cat.group] ?? 0) + cat.items().length;
     return c;
-  }, []);
+  }, [version]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const readiness = useMemo(() => {
     const parts = [...CATEGORIES.flatMap((c) => c.items()), ...SYSTEMS().map((x) => x.data)].map((it) => it.evidence).filter((e): e is Evidence => !!e);
     return STATUS_ORDER.map((st) => ({ st, n: parts.filter((e) => e.status === st).length })).filter((x) => x.n > 0);
-  }, []);
+  }, [version]);
   const cats = CATEGORIES.filter((c) => group === "all" || c.group === group);
   const systems = SYSTEMS().filter((s) => group === "all" || s.group === group);
 
@@ -182,6 +200,11 @@ export default function Components() {
                 {cat.items().map((it) => (
                   <Card key={it.id} cat={cat} item={it} onOpen={() => setOpen({ cat, item: it })} />
                 ))}
+                <motion.button layout key="__add" className="ccard ccard-add" onClick={() => setEditing({ cat, item: null })} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+                  <span className="ccard-add-plus" aria-hidden>+</span>
+                  <span className="ccard-add-t">{tr("Custom part", "Pièce sur mesure")}</span>
+                  <span className="ccard-add-s">{tr(`Starts from ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`, `Part de ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`)}</span>
+                </motion.button>
               </AnimatePresence>
             </div>
           </section>
@@ -212,7 +235,13 @@ export default function Components() {
           </section>
         ) : null}
       </main>
-      <Sheet open={open} onClose={() => setOpen(null)} />
+      <Sheet
+        open={open}
+        onClose={() => setOpen(null)}
+        onEdit={() => { if (open) { setEditing({ cat: open.cat, item: open.item }); setOpen(null); } }}
+        onDelete={() => { if (open) { removeCustom(catalog, open.cat.list, open.item.id); setOpen(null); } }}
+      />
+      <CustomEditor editing={editing} onClose={() => setEditing(null)} onSaved={(cat, item) => { setEditing(null); setOpen({ cat, item }); }} />
     </div>
   );
 }

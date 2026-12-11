@@ -8,6 +8,7 @@ import { catalog } from "../engine/catalog";
 import { slotPosition, type OrbitalSlot } from "../engine/orbit";
 import { Atmosphere, Earth, Fleet, Intro, OrbitLines, Sun, fleetLinkPairs } from "../components/GlobeView";
 import Effects from "../components/Effects";
+import { useGraphics } from "../components/graphics";
 import { isMobile } from "../components/earth";
 import type { ScenarioResult } from "../engine/scenario";
 import { groupSlots, pairRangeKm, thin, type OrbitGroup } from "./constellation";
@@ -61,12 +62,13 @@ function CrossLinks({ groups, slots, timeRef }: { groups: OrbitGroup[]; slots: O
 
 export default function ConstellationGlobe({ groups, results, speed }: { groups: OrbitGroup[]; results: ScenarioResult[]; speed: number }) {
   const mobile = useMemo(isMobile, []);
+  const { gfx } = useGraphics();
   const timeRef = useRef(0);
   const slots = useMemo(() => groups.map((g) => groupSlots(g).slice(0, MAX_PER_GROUP)), [groups]);
   const linkPairs = useMemo(() => groups.map((g, i) => fleetLinkPairs(g.scenario, slots[i].length, results[i]?.fleet.neighbour_km ?? 0)), [groups, slots, results]);
   return (
-    <Canvas camera={{ fov: 40, position: CAM_FROM.toArray(), near: 0.01, far: 300 }} dpr={mobile ? [1, 1.5] : [1, 2]} gl={{ antialias: false, powerPreference: "high-performance" }} style={{ background: "#000" }}>
-      <Stars radius={90} depth={40} count={mobile ? 3000 : 7000} factor={3.2} saturation={0.2} fade speed={0.3} />
+    <Canvas camera={{ fov: 40, position: CAM_FROM.toArray(), near: 0.01, far: 300 }} gl={{ antialias: false, powerPreference: "high-performance" }} style={{ background: "#000" }}>
+      <Stars key={gfx.stars} radius={90} depth={40} count={Math.round((mobile ? 3000 : 7000) * gfx.stars)} factor={3.2} saturation={0.2} fade speed={0.3} />
       <Sun />
       <Suspense fallback={null}>
         <Earth timeRef={timeRef} />
