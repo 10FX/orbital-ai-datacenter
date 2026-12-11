@@ -7,6 +7,7 @@ import { find, presets } from "../engine/catalog";
 import { airDensity, debrisFlux, orbitInfo } from "../engine/orbit";
 import { evaluateSatellite, partsOf } from "../engine/satellite";
 import type { Catalog, OrbitKind, SatelliteDesign } from "../engine/types";
+import type { Recipe } from "./recipe";
 import { rackBay, rackHeight } from "../components/hardware/dims";
 
 export type ModuleKind = "core" | "compute" | "power" | "radiator" | "comms" | "cell";
@@ -50,6 +51,8 @@ export interface Assembly {
   /** "berth": a robotic arm brings each module in at ~1 cm/s (ISS modules). "dock": it flies in at 0.1 m/s. */
   joining?: "berth" | "dock";
   modules: StationModule[];
+  /** The few numbers the modules were built from (absent once edited module by module). */
+  recipe?: Recipe;
 }
 
 export interface ModuleResult {

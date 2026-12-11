@@ -1,0 +1,91 @@
+// A station from a few numbers, like the satellite builder: how many compute modules, how many
+// GPUs in each, and a layout. Power and radiator modules (count, size, wing pairs), the core's
+// gyroscopes and the order along the truss follow automatically, so the defaults always close.
+import type { Catalog } from "../engine/types";
+import { evaluateAssembly, type Assembly, type AssemblyResult, type StationModule } from "./model";
+
+export type Layout = "interleaved" | "grouped" | "cells";
+
+export interface Recipe {
+  layout: Layout;
+  /** Compute modules (interleaved, grouped) or self-contained cells (cells). */
+  count: number;
+  /** GPUs in each compute module. */
+  gpus: number;
+  /** Self-contained cell: id of a preset satellite. */
+  cell: string;
+}
+
+export const DEFAULT_RECIPE: Recipe = { layout: "interleaved", count: 4, gpus: 400, cell: "ref_100kw" };
+
+let uidN = 0;
+const uid = () => `r${++uidN}`;
+
+/** Modules in order along the truss; power and radiators get first-guess sizes. */
+function layoutModules(r: Recipe, kwPerCompute: number): StationModule[] {
+  const n = Math.max(1, Math.round(r.count));
+  const P = (): StationModule => ({ uid: uid(), kind: "power", side: 1, solar_kw: kwPerCompute * 1.25, wing_pairs: 4 });
+  const R = (): StationModule => ({ uid: uid(), kind: "radiator", side: 1, radiator_m2: kwPerCompute * 1.2, wing_pairs: 2 });
+  const C = (): StationModule => ({ uid: uid(), kind: "compute", side: -1, gpus: Math.max(1, Math.round(r.gpus)) });
+  const K = (): StationModule => ({ uid: uid(), kind: "core", side: -1, thrusters: 4 });
+  const M = (): StationModule => ({ uid: uid(), kind: "comms", side: 1, isl_count: 8 });
+  const left = Math.ceil(n / 2), right = n - left;
+  if (r.layout === "cells") {
+    // Cells alternate sides so their radiators, which open along the truss, clear each other.
+    const cell = (i: number): StationModule => ({ uid: uid(), kind: "cell", cell: r.cell, side: i % 2 ? -1 : 1 });
+    return [...Array.from({ length: left }, (_, i) => cell(i)), K(), M(), ...Array.from({ length: right }, (_, i) => cell(i + 1))];
+  }
+  if (r.layout === "grouped") {
+    return [...Array.from({ length: n }, P), ...Array.from({ length: left }, C), K(), M(), ...Array.from({ length: right }, C), ...Array.from({ length: n }, R)];
+  }
+  // Interleaved: each compute module berths across from a radiator segment, next to a power segment.
+  const unitL = () => [P(), R(), C()], unitR = () => [R(), C(), P()];
+  return [...Array.from({ length: left }, unitL).flat(), K(), M(), ...Array.from({ length: right }, unitR).flat()];
+}
+
+/**
+ * Sizes the power and radiator modules so supply covers demand and the radiators reject the heat
+ * (3 % margin), gives the core enough thrusters for drag, and each wing enough pairs to stay above the stiffness floor.
+ */
+export function sizeStation(base: Omit<Assembly, "modules">, modules: StationModule[], cat: Catalog): Assembly {
+  let a: Assembly = { ...base, modules };
+  const nP = modules.filter((m) => m.kind === "power").length;
+  const nR = modules.filter((m) => m.kind === "radiator").length;
+  if (!nP && !nR && !modules.some((m) => m.kind === "core")) return a;
+  const floor = cat.limits.min_first_mode_hz;
+  for (let i = 0; i < 6; i++) {
+    const r = evaluateAssembly(a, cat);
+    const byUid = new Map(r.modules.map((m) => [m.uid, m]));
+    const check = (id: string) => r.checks.find((c) => c.id === id)?.ratio ?? 1;
+    const pScale = check("power_balance") * 1.03, hScale = check("heat_balance") * 1.03;
+    a = {
+      ...a,
+      modules: a.modules.map((m) => {
+        const res = byUid.get(m.uid);
+        // Enough Hall thrusters on the core(s) to beat drag, with 10 % margin.
+        if (m.kind === "core") return { ...m, thrusters: Math.max(2, Math.ceil((m.thrusters ?? 4) * check("reboost") * 1.1)) };
+        if (!res || (m.kind !== "power" && m.kind !== "radiator")) return m;
+        const pairs = res.wing_mode_hz ? Math.max(1, Math.ceil((m.wing_pairs ?? 1) * (floor / res.wing_mode_hz) * 1.02 - 1e-9)) : m.wing_pairs;
+        const keep = Math.max(pairs ?? 1, 1);
+        if (m.kind === "power") return { ...m, solar_kw: round(m.solar_kw! * pScale, 10), wing_pairs: keep };
+        return { ...m, radiator_m2: round(m.radiator_m2! * hScale, 10), wing_pairs: keep };
+      }),
+    };
+  }
+  return a;
+}
+
+const round = (v: number, step: number) => Math.max(step, Math.ceil(v / step) * step);
+
+/** The whole station from a recipe. */
+export function buildStation(base: Omit<Assembly, "modules">, r: Recipe, cat: Catalog): Assembly {
+  const gpu = cat.gpus.find((g) => g.id === base.gpu) ?? cat.gpus[0];
+  const kw = Math.max(1, r.gpus) * gpu.power_kw * 1.25;
+  return { ...sizeStation(base, layoutModules(r, kw), cat), recipe: r };
+}
+
+/** What the recipe came to, for the panel's summary lines. */
+export function recipeSummary(res: AssemblyResult) {
+  const count = (k: string) => res.modules.filter((m) => m.kind === k).length;
+  return { power: count("power"), radiator: count("radiator"), compute: count("compute"), cell: count("cell") };
+}
