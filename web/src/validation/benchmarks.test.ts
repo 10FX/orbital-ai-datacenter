@@ -27,6 +27,11 @@ describe("validation bench", () => {
       starcloud1_mass: "pessimistic",
       suncatcher_tpus: "match",
       ai1_radiator: "pessimistic",
+      llama3_gpu_hours: "optimistic",
+      dsv3_gpu_hours: "optimistic",
+      dp_sync_bandwidth: "calibrated",
+      diloco_bandwidth: "match",
+      laser_rate: "pessimistic",
     });
   });
 });

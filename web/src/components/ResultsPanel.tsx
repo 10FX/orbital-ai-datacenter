@@ -7,6 +7,8 @@ import Seg from "../ui/Seg";
 import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR, limitDetail, limitLabel, unit as tunit, workloadNote, itemName } from "../i18n/domain";
 import { catalog } from "../engine/catalog";
+import { explainLimit } from "../explain/explain";
+import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 
 const compLabel = (k: string) => (getLang() === "fr" ? COMPONENT_LABELS_FR[k] : COMPONENT_LABELS[k]);
 
@@ -21,16 +23,27 @@ interface Props {
 const BREAKDOWN = ["compute", "host", "shielding", "solar", "radiators", "thermal_loop", "battery", "pmad", "isl", "downlink", "adcs", "avionics", "propulsion", "propellant", "structure"] as const;
 type Tab = "mass" | "limits" | "growth" | "fleet";
 
-function LimitRow({ l, r, sc }: { l: Limit; r: ScenarioResult; sc: Scenario }) {
+function LimitRow({ l, r, sc, onOpen }: { l: Limit; r: ScenarioResult; sc: Scenario; onOpen: (d: SheetData) => void }) {
   const pct = Math.min(1.25, l.ratio) / 1.25;
   const digits = Math.abs(l.limit) < 1 ? 3 : Math.abs(l.limit) < 100 ? 1 : 0;
+  const ex = explainLimit(l.id, sc, r);
+  const open = () =>
+    ex && onOpen({ title: limitLabel(l, sc), ex: { ...ex, why: ex.why[0] ? ex.why : [limitDetail(l, r, sc), limitDetail(l, r, sc)] }, head: { value: `${fmt(l.value, digits)}`, limit: `${fmt(l.limit, digits)} ${tunit(l.unit)}`, ratio: l.ratio } });
   return (
-    <div className="limit" title={limitDetail(l, r, sc)}>
+    <div
+      className={`limit${ex ? " clickable" : ""}`}
+      title={ex ? undefined : limitDetail(l, r, sc)}
+      role={ex ? "button" : undefined}
+      tabIndex={ex ? 0 : undefined}
+      onClick={open}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open())}
+    >
       <div className="limit-top">
         <span className="limit-name">
           {limitLabel(l, sc)}
           {l.soft ? <span className="tag">{t.results.heritage}</span> : null}
           {l.approx ? <span className="tag">{t.results.approx}</span> : null}
+          {ex ? <span className="limit-more">{t.results.details}</span> : null}
         </span>
         <span className="limit-val num">
           {fmt(l.value, digits)} / {fmt(l.limit, digits)} {tunit(l.unit)}
@@ -55,6 +68,7 @@ function Stat({ v, l }: { v: string; l: string }) {
 
 export default function ResultsPanel({ scenario, result: r, walls, highlight, onHighlight }: Props) {
   const [tab, setTab] = useState<Tab>("mass");
+  const [sheet, setSheet] = useState<SheetData | null>(null);
   const s = r.sat;
   const station = r.node.type === "station";
   const first = r.first;
@@ -163,7 +177,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
             <div className="tab">
               <div className="tab-intro">{t.results.limitsIntro}</div>
               {r.limits.map((l) => (
-                <LimitRow key={l.id} l={l} r={r} sc={scenario} />
+                <LimitRow key={l.id} l={l} r={r} sc={scenario} onOpen={setSheet} />
               ))}
             </div>
           ) : tab === "growth" ? (
@@ -231,6 +245,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         </a>
         {t.results.foot2}
       </p>
+      <LimitSheet data={sheet} onClose={() => setSheet(null)} />
     </div>
   );
 }

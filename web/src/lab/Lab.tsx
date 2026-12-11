@@ -18,8 +18,9 @@ import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
 import { AssemblyResults } from "../assembly/AssemblyPanels";
-import { assemblyReason, stationFromScenario } from "../assembly/fromScenario";
+import { assemblyReason, MAX_WINGS, stationFromScenario } from "../assembly/fromScenario";
 import { fmt } from "../format";
+import { flatten, LaunchBadge } from "../app/launch";
 
 const Station3D = lazy(() => import("../assembly/Station3D"));
 
@@ -41,7 +42,7 @@ function hasWebGL(): boolean {
 function bigStation(): Scenario {
   const sc = structuredClone(presets.find((p) => p.id === "ref_100kw") ?? presets[0]);
   sc.satellite.gpu_count = 1600;
-  sc.name = tr("Station 4.5 MW", "Station 4,5 MW");
+  sc.name = tr("Satellite 4.5 MW", "Satellite 4,5 MW");
   return sc;
 }
 
@@ -64,7 +65,7 @@ export default function Lab() {
   const params = new URLSearchParams(window.location.search);
   const embed = params.get("embed") === "1";
   const [scenario, setScenario] = useState<Scenario>(
-    () => fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0])),
+    () => flatten(fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0]))),
   );
   const [view, setView] = useState<View>(() => {
     const v = params.get("view");
@@ -107,7 +108,7 @@ export default function Lab() {
   useEffect(() => () => writeUrl.current(), []);
 
   useEffect(() => {
-    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : "Station";
+    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : "Satellites";
     document.title = `${name} · Orbital`;
   }, [view]);
 
@@ -116,14 +117,14 @@ export default function Lab() {
   const walls = useMemo(() => scalingWalls(deferred, catalog), [deferred]);
   // One builder: once a satellite no longer fits one Starship (mass, volume) or one pair of wings
   // and radiators (stiffness), the same design is assembled in orbit from modules on trusses.
-  const reason = view === "satellite" ? assemblyReason(result) : null;
+  const reason = view === "satellite" ? assemblyReason(result, scenario.satellite.solar_wings) : null;
   const deferredResult = useMemo(() => evaluateScenario(deferred, catalog), [deferred]);
-  const built = useMemo(() => (assemblyReason(deferredResult) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
+  const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
   const assembling = view === "satellite" && !!reason && !!built;
   const why = reason
     ? reason.id === "launch_mass" || reason.id === "launch_volume"
       ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
-      : tr(`Too big for one pair of wings and radiators (${fmt(reason.ratio, 1)}× too soft): it is assembled in orbit.`, `Trop grand pour une seule paire d'ailes et de radiateurs (${fmt(reason.ratio, 1)}× trop souple) : il est assemblé en orbite.`)
+      : tr(`Too big for its wings, even with ${MAX_WINGS} of them (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× too soft): it is assembled in orbit.`, `Trop grand pour ses ailes, même avec ${MAX_WINGS} ailes (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× trop souples) : il est assemblé en orbite.`)
     : null;
   const how = built
     ? tr(
@@ -157,6 +158,7 @@ export default function Lab() {
           {saved ? tr("Saved", "Enregistré") : isSavedId(scenario.id) ? tr("Save", "Enregistrer") : tr("Save to my designs", "Ajouter à mes designs")}
         </button>
       </div>
+      <LaunchBadge k={assembling ? { assembled: true, launches: built.merged.launch.launches } : { assembled: false, launches: 1 }} />
       <a className="btn btn-primary btn-sm bld-test" href={`/mission#s=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}>
         {tr("Test in orbit", "Tester en orbite")}
         <span className="arrow" aria-hidden>→</span>
@@ -220,7 +222,7 @@ export default function Lab() {
         <main className="lab-pareto">
           <StationGallery
             onOpen={(d) => {
-              setScenario({ ...d.scenario, name: d.name, id: d.savedId ?? d.scenario.id });
+              setScenario(flatten({ ...d.scenario, name: d.name, id: d.savedId ?? d.scenario.id }));
               setBuilding(true);
               setSaved(false);
               window.scrollTo({ top: 0 });
@@ -233,7 +235,7 @@ export default function Lab() {
         <main className="lab-pareto">
           <OptimiserPage
             onLoad={(sc) => {
-              setScenario(sc);
+              setScenario(flatten(sc));
               setView("satellite");
               setBuilding(true);
               window.scrollTo({ top: 0 });
@@ -273,7 +275,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={built.merged} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
+                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>

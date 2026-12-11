@@ -32,12 +32,19 @@ const ITEM_FR: Record<string, string> = {
   smallsat_avionics: "Avionique de petit satellite",
   ka_band: "Liaison descendante bande Ka (~2 Gbit/s)",
   optical_ground: "Liaison optique vers le sol (~100 Gbit/s, dépend de la météo)",
-  deepseek_v4_pro: "DeepSeek-V4-Pro",
-  kimi_k3: "Kimi K3",
-  qwen38_2t4: "Qwen3.8-2.4T-A95B",
-  glm_53: "GLM-5.3",
+  kimi_k31_pro: "Kimi K3.1 Pro",
+  amazon_ergo: "Amazon Ergo",
+  tencent_hy4: "Tencent Hy4",
+  ling_32_flash: "Ling 3.2 Flash",
+  deepseek_v41_flash: "DeepSeek V4.1 Flash",
+  inkling_2_small: "Inkling 2 Small",
   mistral_large_4: "Mistral Large 4",
-  frontier_closed_2026: "Frontière fermée, classe GPT-6",
+  qwen4_35b_a3b: "Qwen4 35B-A3B",
+  k2_horizon_375b: "K2 Horizon 375B-A23B",
+  beam_1: "Beam 1.0",
+  nemotron_35_super: "Nemotron 3.5 Super VL",
+  frontier_closed_2026: "Classe GPT-6 (OpenAI, estimé)",
+  fable_5_class: "Classe Claude Fable 5 (Anthropic, estimé)",
   next_frontier_1e28: "Prochaine frontière (calcul ×10, projection 2028)",
   si_rollout: "Cellules silicium sur ailes déroulables (type ROSA)",
   iii_v_rollout: "Cellules multijonction III-V sur ailes déroulables",
@@ -85,20 +92,26 @@ const PRESET_FR: Record<string, [string, string]> = {
     "81 satellites à quelques centaines de mètres les uns des autres, reliés par des liaisons optiques courte portée de 1,6 Tbit/s. L'entraînement synchrone devient possible, au prix du vol en formation.",
   ],
   station_100mw: [
-    "Station assemblée, 100 MW",
-    "1 000 cellules autonomes de 100 kW amarrées en une plaque d'environ 760 m. Dix fois la masse de l'ISS ; rigidité, débris et dose de radiation bloquent tous vers ce point.",
+    "Satellite assemblé, 100 MW",
+    "1 000 modules autonomes de 100 kW amarrés en une plaque d'environ 760 m. Dix fois la masse de l'ISS ; rigidité, débris et dose de radiation bloquent tous vers ce point.",
   ],
   hybrid_diloco: [
-    "Hybride : 6 stations de 6 MW + DiLoCo",
-    "Architecture recommandée : 6 stations assemblées de ~6 MW, chacune avec une copie complète du modèle, à 100 km les unes des autres et reliées par des lasers ordinaires, avec un entraînement à faible communication (DiLoCo). Environ 220 jours pour un modèle classe GPT-6.",
+    "Hybride : 6 satellites assemblés de 6 MW + DiLoCo",
+    "Architecture recommandée : 6 satellites assemblés de ~6 MW, chacune avec une copie complète du modèle, à 100 km les unes des autres et reliées par des lasers ordinaires, avec un entraînement à faible communication (DiLoCo). Environ 220 jours pour un modèle classe GPT-6.",
   ],
 };
 
+// Everything is a satellite: one launch, or assembled in orbit over several. The engines still
+// call the assembled kind a "station" internally; the site never does.
+const PRESET_EN: Record<string, [string, string]> = {
+  station_100mw: ["Assembled satellite, 100 MW", "1,000 self-contained 100 kW modules docked into a flat sheet ~760 m wide. Ten times the ISS mass; rigidity, debris and radiation dose all bind around here."],
+  hybrid_diloco: ["Hybrid: 6 assembled satellites of 6 MW + DiLoCo", "Recommended architecture: 6 assembled satellites of ~6 MW, each holding a full model replica, 100 km apart and linked by ordinary lasers with low-communication training (DiLoCo). About 220 days for a GPT-6 class run."],
+};
 export function presetName(p: { id?: string; name?: string }): string {
-  return (isFr() && p.id && PRESET_FR[p.id]?.[0]) || p.name || "";
+  return (p.id && (isFr() ? PRESET_FR : PRESET_EN)[p.id]?.[0]) || p.name || "";
 }
 export function presetDescription(p: { id?: string; description?: string }): string | undefined {
-  return (isFr() && p.id && PRESET_FR[p.id]?.[1]) || p.description;
+  return (p.id && (isFr() ? PRESET_FR : PRESET_EN)[p.id]?.[1]) || p.description;
 }
 
 export const COMPONENT_LABELS_FR: Record<string, string> = {
@@ -119,6 +132,10 @@ export const COMPONENT_LABELS_FR: Record<string, string> = {
   structure: "Structure, câblage",
 };
 
+const LIMIT_EN: Record<string, string> = {
+  station_span: "Assembled span (rigidity, attitude)",
+  station_debris: "Debris impacts per year (assembled)",
+};
 const LIMIT_FR: Record<string, string> = {
   power_supply: "Puissance des panneaux (fin de vie)",
   battery_energy: "Énergie de la batterie",
@@ -130,9 +147,9 @@ const LIMIT_FR: Record<string, string> = {
   junction_temp: "Température de jonction des GPU",
   propellant: "Fraction d'ergol",
   debris_sat: "Impacts de débris (1–10 cm) sur la durée de vie",
-  station_span: "Taille de la station (rigidité, attitude)",
+  station_span: "Taille du satellite assemblé (rigidité, attitude)",
   station_mass: "Expérience d'assemblage (masse de l'ISS)",
-  station_debris: "Impacts de débris par an sur la station",
+  station_debris: "Impacts de débris par an sur le satellite assemblé",
   isl_bandwidth: "Débit laser par nœud",
   isl_range: "Portée laser jusqu'au voisin",
   cluster_spacing: "Espacement de la formation vs. taille du nœud",
@@ -144,7 +161,7 @@ const LIMIT_FR: Record<string, string> = {
 
 /** Limit or growth-wall label in the page language. */
 export function limitLabel(l: { id: string; label: string }, sc?: Scenario): string {
-  if (!isFr()) return l.label;
+  if (!isFr()) return LIMIT_EN[l.id] ?? l.label;
   if (l.id === "launch_mass" && sc) return `Masse au lancement (${nameOf(catalog.launchers, sc.satellite.launcher)})`;
   if (l.id === "launch_volume" && sc) return `Volume de coiffe (${nameOf(catalog.launchers, sc.satellite.launcher)})`;
   if (l.id === "model_fit" && sc) return `Le modèle tient dans un nœud (${nameOf(catalog.models, sc.workload)})`;
@@ -202,11 +219,11 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
     case "debris_sat":
       return "Impacts attendus d'objets trop petits pour être suivis et évités, sur toute la surface déployée.";
     case "station_span":
-      return "Une plaque de cellules amarrées. Les modes baissent en 1/L² : sous ~0,001 Hz vers 800 m, les chocs d'amarrage et les claquements thermiques font vibrer toute la structure.";
+      return "Une plaque de modules amarrés. Les modes baissent en 1/L² : sous ~0,001 Hz vers 800 m, les chocs d'amarrage et les claquements thermiques font vibrer toute la structure.";
     case "station_mass":
       return "Masse assemblée en orbite comparée à l'ISS (~420 t en 42 vols sur 13 ans). Au-delà de 1×, c'est un territoire nouveau.";
     case "station_debris":
-      return "Impacts de débris de 1 à 10 cm non suivis par an sur toute la plaque ; chacun demande une inspection ou un échange de cellule.";
+      return "Impacts de débris de 1 à 10 cm non suivis par an sur toute la plaque ; chacun demande une inspection ou un échange de module.";
     case "isl_bandwidth":
       return `${workloadNote(r.workload.note)} Fourni par ${sc.satellite.isl_count * (r.node.cells ?? 1)} × ${islName}.`;
     case "isl_range":
@@ -237,25 +254,30 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
 }
 
 const ARCH_FR: Record<string, string> = {
-  "Assembled stations + DiLoCo": "Stations assemblées + DiLoCo",
-  "Single assembled station": "Une seule station assemblée",
-  "Assembled stations, sync": "Stations assemblées, synchrone",
+  "Assembled stations + DiLoCo": "Satellites assemblés + DiLoCo",
+  "Single assembled station": "Un seul satellite assemblé",
+  "Assembled stations, sync": "Satellites assemblés, synchrone",
   "Big satellites + DiLoCo": "Grands satellites + DiLoCo",
   "Single satellite": "Un seul satellite",
   "Constellation, sync": "Constellation, synchrone",
   "Satellite swarm, sync": "Essaim de satellites, synchrone",
 };
-export const archetype = (a: string) => (isFr() && ARCH_FR[a]) || a;
+const ARCH_EN: Record<string, string> = {
+  "Assembled stations + DiLoCo": "Assembled satellites + DiLoCo",
+  "Single assembled station": "Single assembled satellite",
+  "Assembled stations, sync": "Assembled satellites, sync",
+};
+export const archetype = (a: string) => (isFr() ? ARCH_FR[a] : ARCH_EN[a]) || a;
 
 const PARETO_LIMIT: Record<string, [string, string]> = {
-  station_mass: ["station mass vs. ISS", "masse de la station vs. ISS"],
-  station_span: ["station span", "taille de la station"],
-  station_debris: ["station debris hits", "impacts de débris sur la station"],
+  station_mass: ["assembled mass vs. ISS", "masse assemblée vs. ISS"],
+  station_span: ["assembled span", "taille du satellite assemblé"],
+  station_debris: ["debris hits (assembled)", "impacts de débris (satellite assemblé)"],
   solar_wing_stiffness: ["solar wing stiffness", "rigidité des ailes solaires"],
   radiator_stiffness: ["radiator stiffness", "rigidité des radiateurs"],
   deployed_area: ["deployed area vs. ISS arrays", "surface déployée vs. panneaux de l'ISS"],
   body_radiator_area: ["body-mounted radiator area", "surface des radiateurs sur la caisse"],
-  debris_sat: ["debris hits per cell", "impacts de débris par cellule"],
+  debris_sat: ["debris hits per module", "impacts de débris par module"],
   isl_bandwidth: ["laser link bandwidth", "débit des liaisons laser"],
   launch_mass: ["launcher mass", "masse au lancement"],
   launch_volume: ["fairing volume", "volume de coiffe"],

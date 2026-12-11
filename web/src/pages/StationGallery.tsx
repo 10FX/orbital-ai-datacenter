@@ -6,6 +6,7 @@ import type { Project, Scenario } from "../engine/types";
 import { listDesigns, removeDesign, type SavedDesign } from "../app/designs";
 import { fmt, mass, power, ratioColor } from "../format";
 import { stationFromScenario } from "../assembly/fromScenario";
+import { LaunchBadge, launchKind } from "../app/launch";
 import { limitLabel, presetDescription, presetName } from "../i18n/domain";
 import { PUBLISHED_LABEL, STATUS_LABEL, projectText } from "../i18n/projects";
 import { isFr, tr } from "../i18n/tr";
@@ -30,14 +31,15 @@ const wall = (r: ScenarioResult) => [...r.limits].filter((l) => l.group !== "wor
 const usdPerKw = (r: ScenarioResult) => r.sat.cost_usd.capex / Math.max(1e-9, r.sat.power.compute_kw);
 
 function Figures({ sc, r }: { sc: Scenario; r: ScenarioResult }) {
-  const station = sc.node.type === "station" && sc.node.cells > 1;
   const nodes = r.fleet.nodes;
+  const k = launchKind(r, sc);
   return (
     <>
+      <LaunchBadge k={k} />
       <div className="ccard-head num">
         {power(r.node.power_kw)}
         <span className="ccard-head-l">
-          {station ? tr(`per station · ${fmt(sc.node.cells, 0)} cells`, `par station · ${fmt(sc.node.cells, 0)} cellules`) : tr("per satellite", "par satellite")}
+          {tr("per satellite", "par satellite")}
           {nodes > 1 ? ` · ×${fmt(nodes, 0)}` : ""}
         </span>
       </div>
@@ -220,7 +222,7 @@ export default function StationGallery({ onOpen }: Props) {
   const stations = useMemo(() => STATION_SIZES.map((g) => {
     const sc = stationDesign(g);
     const b = stationFromScenario(sc, catalog);
-    return { sc, b, name: tr(`Station ${fmt(b.merged.power.compute_kw / 1000, 1)} MW`, `Station ${fmt(b.merged.power.compute_kw / 1000, 1)} MW`) };
+    return { sc, b, name: tr(`Satellite ${fmt(b.merged.power.compute_kw / 1000, 1)} MW`, `Satellite ${fmt(b.merged.power.compute_kw / 1000, 1)} MW`) };
   }), []);
   const presetResults = useMemo(() => presets.map((p) => evaluateScenario(p, catalog)), []);
   const mineResults = useMemo(() => mine.map((d) => evaluateScenario(d.scenario, catalog)), [mine]);
@@ -251,8 +253,8 @@ export default function StationGallery({ onOpen }: Props) {
                 <span className="st-plus" aria-hidden>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 12h18M7 7v10M12 7v10M17 7v10" /></svg>
                 </span>
-                <span className="ccard-name">{tr("Assemble a modular station", "Assembler une station modulaire")}</span>
-                <span className="st-summary">{tr("Same builder: past one Starship V3, the design is split into modules assembled on one or more trusses.", "Même constructeur : au-delà d'un Starship V3, le design est découpé en modules assemblés sur une ou plusieurs poutres.")}</span>
+                <span className="ccard-name">{tr("Bigger than one launch", "Plus gros qu'un lancement")}</span>
+                <span className="st-summary">{tr("Same builder: past one Starship V3, the satellite is split into modules assembled in orbit on one or more trusses.", "Même constructeur : au-delà d'un Starship V3, le satellite est découpé en modules assemblés en orbite sur une ou plusieurs poutres.")}</span>
               </motion.button>
               {mine.map((d, i) => (
                 <div key={d.id} className="st-mine">
@@ -278,11 +280,11 @@ export default function StationGallery({ onOpen }: Props) {
     <div className="page st-page">
       <main className="page-in">
         <div className="page-head">
-          <h1 className="page-title">{tr("Station", "Station")}</h1>
+          <h1 className="page-title">{tr("Satellites", "Satellites")}</h1>
           <p className="page-sub">
             {tr(
-              "The satellites and stations announced so far, rebuilt from catalogue parts, and your own designs. Open any of them to change every part and its quantity.",
-              "Les satellites et stations annoncés à ce jour, reconstruits avec les pièces du catalogue, et vos propres designs. Ouvrez-en un pour changer chaque pièce et sa quantité.",
+              "The AI satellites announced so far, rebuilt from catalogue parts, and your own designs. Each one either fits one launch or is assembled in orbit over several. Open any of them to change every part and its quantity.",
+              "Les satellites d'IA annoncés à ce jour, reconstruits avec les pièces du catalogue, et vos propres designs. Chacun tient dans un seul lancement ou est assemblé en orbite en plusieurs. Ouvrez-en un pour changer chaque pièce et sa quantité.",
             )}
           </p>
         </div>
@@ -291,7 +293,7 @@ export default function StationGallery({ onOpen }: Props) {
 
         <section className="comp-sec">
           <h2 className="comp-sec-title">
-            {tr("Assembled stations", "Stations assemblées")}
+            {tr("Assembled in orbit", "Assemblés en orbite")}
             <span className="n">{stations.length}</span>
           </h2>
           <div className="ccards">
@@ -303,6 +305,7 @@ export default function StationGallery({ onOpen }: Props) {
                   <div className="ccard-top">
                     <div className="ccard-name">{name}</div>
                   </div>
+                  <LaunchBadge k={{ assembled: true, launches: r.launch.launches }} />
                   <p className="st-summary clamp">
                     {tr(
                       `${b.computeModules} compute modules of ${b.gpusPerModule} GPUs on ${b.trusses.length === 1 ? "one truss" : `${b.trusses.length} parallel trusses`}.`,

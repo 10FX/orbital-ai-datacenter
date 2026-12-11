@@ -104,9 +104,9 @@ def bom_variants(presets: list[dict], cat: Catalog) -> list[dict]:
         downlink="optical_ground",
         downlink_count=2,
     )
-    variant("bom_mi455x", workload="kimi_k3", gpu="mi455x", gpu_count=40, avionics="smallsat_avionics")
-    variant("bom_h100", workload="deepseek_v4_pro", gpu="h100", gpu_count=8, solar_wings=2)
-    variant("bom_tpu_v7", workload="glm_53", gpu="tpu_v7", gpu_count=120, host="tpu_host")
+    variant("bom_mi455x", workload="kimi_k31_pro", gpu="mi455x", gpu_count=40, avionics="smallsat_avionics")
+    variant("bom_h100", workload="deepseek_v41_flash", gpu="h100", gpu_count=8, solar_wings=2)
+    variant("bom_tpu_v7", workload="mistral_large_4", gpu="tpu_v7", gpu_count=120, host="tpu_host")
     variant("bom_b300", workload="next_frontier_1e28", gpu="b300", gpu_count=60)
     return out
 

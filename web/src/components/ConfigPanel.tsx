@@ -56,9 +56,12 @@ function AutoNum(p: { label: string; value: number | null | undefined; auto: num
   );
 }
 
-export function Slider(p: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; hint?: string }) {
+export function Slider(p: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; hint?: string; log?: boolean }) {
   const v = Math.min(p.max, Math.max(p.min, p.value));
-  const pct = ((v - p.min) / (p.max - p.min)) * 100;
+  // Log scale: the track runs 0–1000 and maps to min–max geometrically (1 GPU to 50,000 on one slider).
+  const toPos = (x: number) => (p.log ? (1000 * Math.log(x / p.min)) / Math.log(p.max / p.min) : x);
+  const fromPos = (x: number) => (p.log ? Math.round(p.min * Math.pow(p.max / p.min, x / 1000)) : x);
+  const pct = p.log ? toPos(v) / 10 : ((v - p.min) / (p.max - p.min)) * 100;
   return (
     <div className="field">
       <div className="field-top">
@@ -79,12 +82,12 @@ export function Slider(p: { label: string; value: number; min: number; max: numb
       <input
         className="range"
         type="range"
-        min={p.min}
-        max={p.max}
-        step={p.step ?? 1}
-        value={v}
+        min={p.log ? 0 : p.min}
+        max={p.log ? 1000 : p.max}
+        step={p.log ? 1 : p.step ?? 1}
+        value={toPos(v)}
         style={{ ["--p" as string]: `${pct}%` }}
-        onChange={(e) => p.onChange(Number(e.target.value))}
+        onChange={(e) => p.onChange(fromPos(Number(e.target.value)))}
         aria-label={`${p.label} slider`}
       />
       {p.hint ? <div className="field-hint">{p.hint}</div> : null}
@@ -158,7 +161,6 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top }: Pro
   const autoOpt = (label: string) => ({ id: "", name: label });
   const gpu = catalog.gpus.find((g) => g.id === s.gpu)!;
   const isl = catalog.isl_terminals.find((g) => g.id === s.isl)!;
-  const station = sc.node.type === "station";
   const nodes = sc.fleet.planes * sc.fleet.per_plane;
   const workload = catalog.models.find((w) => w.id === sc.workload)!;
 
@@ -186,7 +188,7 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top }: Pro
       <div className="groups">
         <Group title={t.config.compute} summary={`${s.gpu_count} × ${short(gpu.name).split(" ").slice(-1)[0]}`} open={open === "compute"} onToggle={() => toggle("compute")}>
           <Select label={t.config.gpu} value={s.gpu} options={items(catalog.gpus)} onChange={(v) => sat("gpu", v)} />
-          <Slider label={t.config.gpusPerSat} value={s.gpu_count} min={1} max={20000} onChange={(v) => sat("gpu_count", Math.max(1, Math.round(v)))}
+          <Slider label={t.config.gpusPerSat} value={s.gpu_count} min={1} max={50000} log onChange={(v) => sat("gpu_count", Math.max(1, Math.round(v)))}
             hint={t.config.gpuHint(power(s.gpu_count * gpu.power_kw), fmt(gpu.power_kw, 1), fmt(gpu.mass_kg, 0))} />
           <Select
             label={tr("Host (CPUs, switches)", "Hôte (CPU, switchs)")}
@@ -261,22 +263,6 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top }: Pro
           )}
           <Slider label={t.config.lifetime} unit={t.config.yr} value={s.lifetime_years} min={1} max={15} onChange={(v) => sat("lifetime_years", v)} />
           <Select label={t.config.launcher} value={s.launcher} options={items(catalog.launchers)} onChange={(v) => sat("launcher", v)} />
-        </Group>
-
-        <Group title={t.config.node} summary={station ? t.config.stationSum(fmt(sc.node.cells, 0)) : t.config.satellite} open={open === "node"} onToggle={() => toggle("node")}>
-          <Select
-            label={t.config.nodeType}
-            value={sc.node.type}
-            options={[
-              { id: "satellite", name: t.config.single },
-              { id: "station", name: t.config.stationOpt },
-            ]}
-            onChange={(v) => set({ node: { ...sc.node, type: v as "satellite" | "station" } })}
-          />
-          {station ? (
-            <Slider label={t.config.cells} value={sc.node.cells} min={1} max={3000} onChange={(v) => set({ node: { ...sc.node, cells: Math.max(1, Math.round(v)) } })}
-              hint={t.config.cellsHint} />
-          ) : null}
         </Group>
 
         <Group title={t.config.fleet} summary={t.config.nodes(nodes)} open={open === "fleet"} onToggle={() => toggle("fleet")}>

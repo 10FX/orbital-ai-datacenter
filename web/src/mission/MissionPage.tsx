@@ -131,7 +131,7 @@ export default function MissionPage() {
       <AppHeader tab="station" />
       <main className="page-in">
         <div className="page-head">
-          <div className="eyebrow">{tr("Station · test in orbit", "Station · test en orbite")}</div>
+          <div className="eyebrow">{tr("Satellites · test in orbit", "Satellites · test en orbite")}</div>
           <h1 className="page-title">{tr("Test in orbit", "Test en orbite")}</h1>
           <p className="page-sub">
             {tr(

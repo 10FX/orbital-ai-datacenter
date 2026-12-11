@@ -6,7 +6,7 @@ import { orbitInfo } from "../engine/orbit";
 import { evaluateSatellite } from "../engine/satellite";
 import type { SatelliteDesign } from "../engine/types";
 
-export type Basis = "measured" | "announced";
+export type Basis = "measured" | "announced" | "training";
 export type Verdict = "match" | "calibrated" | "optimistic" | "pessimistic";
 
 export interface Benchmark {
@@ -65,6 +65,27 @@ function radiatorFlux(tempK: number): number {
   const r = evaluateSatellite(d, catalog);
   return (r.thermal.heat_kw * 1000) / r.thermal.radiator_area_m2;
 }
+
+// ---- Training runs and links: the engine's training arithmetic against published runs.
+/** GPU-hours the engine needs for a run: FLOPs / (FP8 peak x the catalogue MFU x availability). */
+function engineGpuHours(flops: number, gpuId: string): number {
+  const gpu = find(catalog.gpus, gpuId);
+  const mfu = find(catalog.models, "frontier_closed_2026").mfu;
+  return flops / (gpu.pflops_fp8 * 1e15 * mfu * catalog.economics.availability) / 3600;
+}
+/** Engine bandwidth (Gbit/s) for a model of `params` split over `sites`, with steps of `stepS` seconds. */
+function engineSyncGbps(params: number, sites: number, stepS: number, diloco: boolean): number {
+  const net = catalog.networking;
+  const ring = (2 * (sites - 1)) / sites;
+  return diloco
+    ? (ring * params * net.diloco_bits) / 1e9 / (net.diloco_sync_steps * stepS)
+    : (ring * params * net.grad_bits) / 1e9 / (stepS * net.dp_comm_window);
+}
+// Llama 3.1 405B: 3.8e25 FLOP, 30.84 M H100-hours (model card). DeepSeek-V3 pretraining: 37 B active x 14.8 T tokens, 2.664 M H800-hours.
+const LLAMA3_FLOPS = 3.8e25;
+const LLAMA3_GPU_H = 30.84e6;
+const DSV3_FLOPS = 6 * 37e9 * 14.8e12;
+const DSV3_GPU_H = 2.664e6;
 
 export const BENCHMARKS: Benchmark[] = [
   {
@@ -168,6 +189,73 @@ export const BENCHMARKS: Benchmark[] = [
       "Le moteur demande environ un tiers de radiateur en plus que l'annonce de SpaceX : SpaceX fait peut-être tourner ses panneaux plus chauds, ou les dimensionne pour la moyenne de 120 kW. C'est une annonce, pas une mesure.",
     ],
     sources: ["spacex_ai1"],
+  },
+  {
+    id: "llama3_gpu_hours", basis: "training", craft: "Llama 3.1 405B",
+    title: ["GPU-hours to train", "Heures-GPU d'entraînement"], unit: "M GPU·h", digits: 1,
+    reality: LLAMA3_GPU_H / 1e6,
+    realityNote: ["3.8e25 FLOP on 16,384 H100 in BF16, 30.84 M H100-hours", "3,8e25 FLOP sur 16 384 H100 en BF16, 30,84 M heures H100"],
+    model: () => engineGpuHours(LLAMA3_FLOPS, "h100") / 1e6,
+    modelNote: ["Same FLOPs at the engine's FP8 peak, MFU 0.3 and 95 % availability", "Mêmes FLOP au pic FP8 du moteur, MFU 0,3 et 95 % de disponibilité"],
+    tolerance: 0.2, higherIsOptimistic: false,
+    reading: [
+      "The engine is about 40 % faster. Llama 3 trained in BF16, half the FP8 peak the engine assumes, at ~40 % MFU. FP8 training is now usual, but this is why the training-time sheet shows a range up to ×1.5.",
+      "Le moteur va environ 40 % plus vite. Llama 3 s'est entraîné en BF16, la moitié du pic FP8 que suppose le moteur, à ~40 % de MFU. L'entraînement FP8 est devenu courant, mais c'est pourquoi la fiche de durée montre une fourchette jusqu'à ×1,5.",
+    ],
+    sources: ["llama3", "llama3_card"],
+  },
+  {
+    id: "dsv3_gpu_hours", basis: "training", craft: "DeepSeek-V3",
+    title: ["GPU-hours to pretrain (MoE, FP8)", "Heures-GPU de pré-entraînement (MoE, FP8)"], unit: "M GPU·h", digits: 2,
+    reality: DSV3_GPU_H / 1e6,
+    realityNote: ["671 B MoE (37 B active), 14.8 T tokens in FP8 on 2,048 H800", "MoE 671 Md (37 Md actifs), 14,8 T tokens en FP8 sur 2 048 H800"],
+    model: () => engineGpuHours(DSV3_FLOPS, "h100") / 1e6,
+    modelNote: ["6 x active params x tokens at the engine's FP8 peak (H800 = H100 compute), MFU 0.3", "6 × paramètres actifs × tokens au pic FP8 du moteur (H800 = calcul d'un H100), MFU 0,3"],
+    tolerance: 0.2, higherIsOptimistic: false,
+    reading: [
+      "The fairest test, since it trained in FP8 like the engine assumes: the engine needs about 40 % fewer GPU-hours. The 6 x active rule leaves out attention and the experts' all-to-all traffic, which put DeepSeek near 17 % of FP8 peak. Training times of large MoE models are therefore optimistic by up to ×1.5.",
+      "Le test le plus juste, car entraîné en FP8 comme le suppose le moteur : le moteur demande environ 40 % d'heures-GPU en moins. La règle 6 × actifs oublie l'attention et le trafic entre experts, qui mettent DeepSeek vers 17 % du pic FP8. Les durées des gros modèles MoE sont donc optimistes jusqu'à ×1,5.",
+    ],
+    sources: ["deepseek_v3"],
+  },
+  {
+    id: "dp_sync_bandwidth", basis: "training", craft: "Decoupled DiLoCo",
+    title: ["Bandwidth for data-parallel sync across 8 sites", "Débit pour synchroniser 8 sites en parallélisme de données"], unit: "Gbit/s", digits: 0,
+    reality: 198,
+    realityNote: ["5 B model, 8 datacenters, 5 s steps, all-reduce every step", "Modèle 5 Md, 8 datacenters, pas de 5 s, all-reduce à chaque pas"],
+    model: () => engineSyncGbps(5e9, 8, 5, false),
+    modelNote: ["Ring all-reduce of 16-bit gradients within 14 % of each step", "All-reduce en anneau de gradients 16 bits dans 14 % de chaque pas"],
+    tolerance: 0.1, higherIsOptimistic: false, calibrated: true,
+    reading: ["The 14 % communication window was set on this case, so the match is by construction.", "La fenêtre de communication de 14 % a été calée sur ce cas : l'accord est voulu."],
+    sources: ["decoupled_diloco"],
+  },
+  {
+    id: "diloco_bandwidth", basis: "training", craft: "Decoupled DiLoCo",
+    title: ["Bandwidth with DiLoCo across 8 sites", "Débit avec DiLoCo sur 8 sites"], unit: "Gbit/s", digits: 2,
+    reality: 0.84,
+    realityNote: ["Same 5 B model and 8 sites, measured with Decoupled DiLoCo", "Même modèle 5 Md et 8 sites, mesuré avec Decoupled DiLoCo"],
+    model: () => engineSyncGbps(5e9, 8, 5, true),
+    modelNote: ["4-bit outer gradients exchanged every 10 steps", "Gradients externes en 4 bits échangés tous les 10 pas"],
+    tolerance: 0.3, higherIsOptimistic: false,
+    reading: [
+      "Close, from first principles: DiLoCo divides the bandwidth by ~200 to ~300 against data parallel. It is why assembled satellites a few hundred km apart can train one model over 100 to 200 Gbit/s lasers.",
+      "Proche, à partir des principes : DiLoCo divise le débit par ~200 à ~300 face au parallélisme de données. C'est pourquoi des satellites assemblés à quelques centaines de km peuvent entraîner un même modèle avec des lasers de 100 à 200 Gbit/s.",
+    ],
+    sources: ["decoupled_diloco", "streaming_diloco"],
+  },
+  {
+    id: "laser_rate", basis: "training", craft: "TBIRD / Starlink",
+    title: ["Laser link rate", "Débit d'un lien laser"], unit: "Gbit/s", digits: 0,
+    reality: 200,
+    realityNote: ["NASA TBIRD downlink record (2023); Starlink inter-satellite lasers ~200 Gbit/s", "Record de TBIRD (NASA, 2023) ; lasers inter-satellites Starlink ~200 Gbit/s"],
+    model: () => find(catalog.isl_terminals, "lct_100g").gbps,
+    modelNote: ["Catalogue terminal used by most designs", "Terminal du catalogue utilisé par la plupart des designs"],
+    tolerance: 0.2, higherIsOptimistic: true,
+    reading: [
+      "The engine is prudent: it keeps the 100 Gbit/s class sold today, half of what has been shown in orbit. Results limited by laser bandwidth could improve up to 2x.",
+      "Le moteur est prudent : il garde la classe 100 Gbit/s vendue aujourd'hui, la moitié de ce qui a été montré en orbite. Les résultats limités par le débit laser pourraient s'améliorer jusqu'à 2×.",
+    ],
+    sources: ["nasa_tbird", "starlink_tech"],
   },
 ];
 

@@ -1,0 +1,44 @@
+.ls-scrim { position: fixed; inset: 0; z-index: 1000; background: rgba(4, 6, 12, 0.45); }
+.ls {
+  position: absolute; top: 16px; right: 16px; bottom: 16px; width: min(520px, calc(100vw - 32px)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 28px 28px 32px; background: rgb(14, 17, 26); backdrop-filter: saturate(150%) blur(24px); -webkit-backdrop-filter: saturate(150%) blur(24px);
+  border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, 0.55);
+  scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+.ls .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); margin-bottom: 8px; }
+.ls-close { position: absolute; top: 18px; right: 18px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; border: 0; background: rgba(255, 255, 255, 0.06); color: var(--text-2); cursor: pointer; }
+.ls-close:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+.ls-title { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; margin: 0 40px 14px 0; }
+.ls-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); font-size: 14px; color: var(--text-2); margin-bottom: 16px; }
+.ls-head b { color: var(--text); font-weight: 600; }
+.ls-pct { font-weight: 600; }
+.ls-lead { font-size: 15px; line-height: 1.55; color: var(--text); margin: 0 0 8px; }
+.ls section { margin-top: 22px; }
+.ls h3 { font-size: 12px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-3); margin: 0 0 8px; }
+.ls-p { font-size: 14px; line-height: 1.6; color: var(--text-2); margin: 0; }
+.ls-formula { font-family: var(--mono); font-size: 12.5px; line-height: 1.7; color: var(--text); background: rgba(255, 255, 255, 0.04); border-radius: 10px; padding: 12px 14px; margin: 0; white-space: pre-wrap; }
+.ls-steps { margin: 0; display: grid; gap: 1px; border-radius: 10px; overflow: hidden; background: var(--line); }
+.ls-steps > div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 14px; background: rgba(14, 17, 26, 0.96); font-size: 13.5px; }
+.ls-steps dt { color: var(--text-2); }
+.ls-steps dd { margin: 0; color: var(--text); text-align: right; }
+.ls-steps > div:last-child dd { font-weight: 600; }
+.ls-range-track { position: relative; height: 6px; border-radius: 6px; background: linear-gradient(90deg, rgba(51, 140, 237, 0.35), rgba(51, 140, 237, 0.75), rgba(51, 140, 237, 0.35)); margin: 6px 0 10px; }
+.ls-range-mid { position: absolute; top: -4px; width: 2px; height: 14px; border-radius: 1px; background: var(--text); transform: translateX(-1px); }
+.ls-range-labels { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-2); margin-bottom: 10px; }
+.ls-range-labels span { display: flex; flex-direction: column; gap: 2px; }
+.ls-range-labels .mid { align-items: center; }
+.ls-range-labels .hi { align-items: flex-end; }
+.ls-range-labels b { color: var(--text); font-weight: 600; }
+.ls-range-labels em { font-style: normal; font-size: 11px; color: var(--text-3); }
+.ls-sources { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13px; line-height: 1.45; }
+.ls-sources a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.ls-sources a:hover { text-decoration-color: currentColor; }
+.ls .muted { color: var(--text-3); }
+/* Rows that open the sheet. */
+.limit.clickable { cursor: pointer; border-radius: 8px; margin: 0 -8px; padding: 6px 8px; transition: background 0.15s; }
+.limit.clickable:hover { background: rgba(255, 255, 255, 0.04); }
+.limit.clickable:focus-visible { outline: 2px solid rgba(51, 140, 237, 0.7); outline-offset: 1px; }
+.limit-more { color: var(--text-3); margin-left: 6px; font-size: 11px; opacity: 0; transition: opacity 0.15s; }
+.limit.clickable:hover .limit-more { opacity: 1; }
+.og-click { cursor: pointer; border-radius: 8px; transition: background 0.15s; }
+.og-click:hover { background: rgba(255, 255, 255, 0.04); }

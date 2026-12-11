@@ -22,6 +22,10 @@ export interface ScenarioResult {
     required_gbps_per_node: number; provided_gbps_per_node: number; efficiency: number;
     /** Training FLOPs of the model (6 x active parameters x tokens). */
     flops: number;
+    /** Seconds per training step of one synchronous group (0 when nothing is exchanged). */
+    step_s: number;
+    /** Gbit each node sends per gradient sync, and seconds between syncs. */
+    sync_gbit: number; sync_interval_s: number;
     /** Dense training throughput of one GPU for this model's FP8/FP4 mix, PFLOPS. */
     pflops_per_gpu: number;
     train_days: number | null; feasible: boolean; note: string;
@@ -49,6 +53,12 @@ export function trainingFlops(wl: Model): number {
 export function trainPflopsPerGpu(gpu: Gpu, wl: Model): number {
   const f = Math.max(0, Math.min(1, wl.fp4_fraction ?? 0));
   return 1 / ((1 - f) / gpu.pflops_fp8 + f / gpu.pflops_fp4_train);
+}
+
+/** Seconds per training step of a group of `gpus` that processes one batch (6 x active params x tokens). */
+export function stepSeconds(wl: Model, gpus: number, pfPerGpu: number, cat: Catalog): number {
+  const tokens = cat.networking.batch_tokens_m * 1e6;
+  return (6 * wl.params_t * 1e12 * wl.active_fraction * tokens) / (Math.max(1, gpus) * pfPerGpu * 1e15 * wl.mfu);
 }
 
 /** Compute-efficiency factor of DiLoCo with M replicas: 1 / (1 + k log2(M)^2). */
@@ -141,20 +151,35 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   let required = 0;
   let effFactor = 1;
   let note = "";
+  // Gradient exchange from first principles: bits moved per sync, and how often.
+  const pfStep = trainPflopsPerGpu(gpu, wl);
+  const ring = (n: number) => (2 * (n - 1)) / Math.max(1, n);
+  let stepS = 0;
+  let syncGbit = 0;
+  let syncIntervalS = 0;
   let feasible = true;
   if (nodes === 1) {
     required = 0;
     note = fits ? "Single node: training stays inside the node." : "The model does not fit in this node and there is no other node to share it with.";
     feasible = fits;
   } else if (fits && sc.strategy === "diloco") {
-    required = net.diloco_gbps_per_node;
+    // Outer gradients of every parameter, 4-bit, once every H inner steps, streamed over the interval.
+    stepS = stepSeconds(wl, node.gpus, pfStep, cat);
+    syncGbit = (ring(nodes) * wl.params_t * 1e12 * net.diloco_bits) / 1e9;
+    syncIntervalS = net.diloco_sync_steps * stepS;
+    required = syncGbit / syncIntervalS;
     effFactor = net.diloco_efficiency * dilocoReplicaFactor(nodes, cat);
-    note = "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node).";
+    note = "Each node holds a full replica; DiLoCo sends 4-bit outer gradients once every H inner steps.";
+  } else if (fits) {
+    // Data parallel: every step, all gradients in a ring all-reduce, within a window of the step.
+    stepS = stepSeconds(wl, fleet.gpus, pfStep, cat);
+    syncGbit = (ring(nodes) * wl.params_t * 1e12 * net.grad_bits) / 1e9;
+    syncIntervalS = stepS;
+    required = syncGbit / (stepS * net.dp_comm_window);
+    note = "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step.";
   } else {
     required = net.sync_gbps_per_gpu * node.gpus;
-    note = fits
-      ? "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
-      : "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.";
+    note = "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.";
     feasible = fleet.gpus >= minGpus;
   }
   const provided = node.isl_gbps;
@@ -224,7 +249,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     workload: {
       id: wl.id, name: wl.name, kind: "training", min_gpus_per_replica: minGpus, fits_in_node: fits,
       required_gbps_per_node: required, provided_gbps_per_node: provided, efficiency,
-      flops, pflops_per_gpu: pfPerGpu, train_days: trainDays, feasible, note,
+      flops, step_s: stepS, sync_gbit: syncGbit, sync_interval_s: syncIntervalS, pflops_per_gpu: pfPerGpu, train_days: trainDays, feasible, note,
     },
     radiation: { domain_gpus: domain, ...rw },
     cost_usd: { capex, total, per_mw_20y, vs_ground: per_mw_20y / cat.economics.ground_usd_per_mw_20y },

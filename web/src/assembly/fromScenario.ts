@@ -11,9 +11,16 @@ import { buildStation } from "./recipe";
 /** Satellite limits that mean "this cannot be one satellite": it is assembled instead. */
 export const ASSEMBLE_WHEN = ["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness"] as const;
 
-export function assemblyReason(r: ScenarioResult) {
+/** Most wings one satellite can carry (the ISS flies eight). Wing stiffness falls as 1/L², so more,
+ *  shorter wings fix a soft wing until this count: past it, the satellite has to be assembled. */
+export const MAX_WINGS = 8;
+
+export function assemblyReason(r: ScenarioResult, wings = 2) {
   if (r.node.type !== "satellite") return null;
-  return r.limits.filter((l) => (ASSEMBLE_WHEN as readonly string[]).includes(l.id) && l.ratio > 1).sort((a, b) => b.ratio - a.ratio)[0] ?? null;
+  const stiff = (id: string) => id === "solar_wing_stiffness" || id === "radiator_stiffness";
+  // Stiffness the design would still miss with the most wings it could carry.
+  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? (l.ratio * wings) / Math.max(wings, MAX_WINGS) : l.ratio);
+  return r.limits.filter((l) => (ASSEMBLE_WHEN as readonly string[]).includes(l.id) && at(l) > 1).sort((a, b) => at(b) - at(a))[0] ?? null;
 }
 
 export interface BuiltStation {

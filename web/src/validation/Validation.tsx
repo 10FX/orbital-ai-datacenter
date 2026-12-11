@@ -90,6 +90,7 @@ export default function Validation() {
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length;
   const measured = results.filter((r) => r.basis === "measured");
   const announced = results.filter((r) => r.basis === "announced");
+  const training = results.filter((r) => r.basis === "training");
   return (
     <div className="page val-page">
       <AppHeader tab={null} />
@@ -98,8 +99,8 @@ export default function Validation() {
           <h1 className="page-title">{tr("Validation", "Validation")}</h1>
           <p className="page-sub">
             {tr(
-              "The engine recomputes spacecraft that really fly, and each result is set against what was measured. Nothing is tuned to fit: every gap is shown as it is.",
-              "Le moteur recalcule des engins qui volent vraiment, et chaque résultat est confronté à la mesure. Rien n'est ajusté pour coller : chaque écart est montré tel quel.",
+              "The engine recomputes spacecraft that really fly and training runs that really happened, and each result is set against what was measured. Nothing is tuned to fit: every gap is shown as it is.",
+              "Le moteur recalcule des engins qui volent vraiment et des entraînements qui ont vraiment eu lieu, et chaque résultat est confronté à la mesure. Rien n'est ajusté pour coller : chaque écart est montré tel quel.",
             )}
           </p>
           <div className="vsum">
@@ -121,12 +122,17 @@ export default function Validation() {
           <div className="vrows">{announced.map((r) => <Row key={r.id} r={r} />)}</div>
         </section>
 
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("Training runs and links", "Entraînements et liens")} <span className="n">{training.length}</span></h2>
+          <div className="vrows">{training.map((r) => <Row key={r.id} r={r} />)}</div>
+        </section>
+
         <section className="comp-sec vnext">
           <h2 className="comp-sec-title">{tr("What it means for the results", "Ce que ça change pour les résultats")}</h2>
           <p>
             {tr(
-              "Solar wings are now calibrated on iROSA, so they come out ~1.5x larger than before and a single satellite hits its stiffness limit near 140 kW instead of 210. The light radiator most designs use is still a target: the ISS panels, three times heavier, are the flown alternative, and the optimiser's flight-proven search only uses radiators that have flown. Small demonstrators come out heavier than in reality, which is the safe side.",
-              "Les ailes solaires sont désormais calées sur iROSA : elles sortent ~1,5 fois plus grandes qu'avant, et un satellite seul atteint sa limite de rigidité vers 140 kW au lieu de 210. Le radiateur léger qu'utilisent la plupart des designs reste une cible : les panneaux de l'ISS, trois fois plus lourds, sont l'alternative qui a volé, et la recherche « éprouvé en vol » de l'optimiseur n'utilise que des radiateurs qui ont volé. Les petits démonstrateurs ressortent plus lourds qu'en réalité, ce qui est le côté prudent.",
+              "Solar wings are now calibrated on iROSA, so they come out ~1.5x larger than before and a single satellite hits its stiffness limit near 140 kW instead of 210. The light radiator most designs use is still a target: the ISS panels, three times heavier, are the flown alternative, and the optimiser's flight-proven search only uses radiators that have flown. Small demonstrators come out heavier than in reality, which is the safe side. On training, the engine is about 40 % too fast against Llama 3 and DeepSeek-V3 (attention and expert traffic are left out), so training times carry a range up to ×1.5; on links it is prudent, with half the laser rate already shown in orbit.",
+              "Les ailes solaires sont désormais calées sur iROSA : elles sortent ~1,5 fois plus grandes qu'avant, et un satellite seul atteint sa limite de rigidité vers 140 kW au lieu de 210. Le radiateur léger qu'utilisent la plupart des designs reste une cible : les panneaux de l'ISS, trois fois plus lourds, sont l'alternative qui a volé, et la recherche « éprouvé en vol » de l'optimiseur n'utilise que des radiateurs qui ont volé. Les petits démonstrateurs ressortent plus lourds qu'en réalité, ce qui est le côté prudent. Pour l'entraînement, le moteur va environ 40 % trop vite face à Llama 3 et DeepSeek-V3 (l'attention et le trafic entre experts sont oubliés) : les durées portent donc une fourchette jusqu'à ×1,5. Pour les liens, il est prudent, avec la moitié du débit laser déjà montré en orbite.",
             )}
           </p>
         </section>

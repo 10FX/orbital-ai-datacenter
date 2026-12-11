@@ -37,6 +37,12 @@ def _lim(id_, label, group, value, limit, unit, scales, detail, approx=True, inv
     )
 
 
+def step_seconds(wl: dict, gpus: float, pf_per_gpu: float, cat: Catalog) -> float:
+    """Seconds per training step of a group of ``gpus`` that processes one batch (6 x active params x tokens)."""
+    tokens = cat["networking"]["batch_tokens_m"] * 1e6
+    return 6 * wl["params_t"] * 1e12 * wl["active_fraction"] * tokens / (max(1, gpus) * pf_per_gpu * 1e15 * wl["mfu"])
+
+
 def diloco_replica_factor(replicas: int, cat: Catalog) -> float:
     """Compute-efficiency factor of DiLoCo with M replicas: 1 / (1 + k log2(M)^2)."""
     k = cat["networking"].get("diloco_replica_penalty", 0.0)
@@ -263,6 +269,13 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     min_gpus = math.ceil(wl["params_t"] * 1e12 * wl["bytes_per_param"] / (gpu["hbm_gb"] * 1e9))
     fits = node["gpus"] >= min_gpus
     required, eff_factor, feasible = 0.0, 1.0, True
+    # Gradient exchange from first principles: bits moved per sync, and how often.
+    pf_step = train_pflops_per_gpu(gpu, wl)
+
+    def ring(n: int) -> float:
+        return 2 * (n - 1) / max(1, n)
+
+    step_s, sync_gbit, sync_interval_s = 0.0, 0.0, 0.0
     if nodes == 1:
         feasible = fits
         note = (
@@ -271,17 +284,24 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             else "The model does not fit in this node and there is no other node to share it with."
         )
     elif fits and sc["strategy"] == "diloco":
-        required = net["diloco_gbps_per_node"]
+        # Outer gradients of every parameter, 4-bit, once every H inner steps, streamed over the interval.
+        step_s = step_seconds(wl, node["gpus"], pf_step, cat)
+        sync_gbit = ring(nodes) * wl["params_t"] * 1e12 * net["diloco_bits"] / 1e9
+        sync_interval_s = net["diloco_sync_steps"] * step_s
+        required = sync_gbit / sync_interval_s
         eff_factor = net["diloco_efficiency"] * diloco_replica_factor(nodes, cat)
-        note = "Each node holds a full replica; DiLoCo syncs rarely (0.1–0.5 Tbit/s per node)."
+        note = "Each node holds a full replica; DiLoCo sends 4-bit outer gradients once every H inner steps."
+    elif fits:
+        # Data parallel: every step, all gradients in a ring all-reduce, within a window of the step.
+        step_s = step_seconds(wl, fleet["gpus"], pf_step, cat)
+        sync_gbit = ring(nodes) * wl["params_t"] * 1e12 * net["grad_bits"] / 1e9
+        sync_interval_s = step_s
+        required = sync_gbit / (step_s * net["dp_comm_window"])
+        note = "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
     else:
         required = net["sync_gbps_per_gpu"] * node["gpus"]
         feasible = fleet["gpus"] >= min_gpus
-        note = (
-            "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
-            if fits
-            else "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them."
-        )
+        note = "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them."
     provided = node["isl_gbps"]
     bw_factor = min(1.0, provided / required) if required > 0 else 1.0
     # Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
@@ -421,6 +441,9 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             provided_gbps_per_node=provided,
             efficiency=efficiency,
             flops=flops,
+            step_s=step_s,
+            sync_gbit=sync_gbit,
+            sync_interval_s=sync_interval_s,
             pflops_per_gpu=pf_per_gpu,
             train_days=train_days,
             feasible=feasible,

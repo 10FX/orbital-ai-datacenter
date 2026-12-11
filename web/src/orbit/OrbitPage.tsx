@@ -9,7 +9,10 @@ import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
 import ConstellationGlobe from "./ConstellationGlobe";
+import { LaunchBadge, launchKind, type LaunchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
+import { explainGradients, explainTraining } from "../explain/explain";
+import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import "./orbit.css";
 
 const KEY = "orbital.orbit.v1";
@@ -40,15 +43,15 @@ const days = (d: number | null) => (d === null ? "—" : d > 3650 ? tr(`${fmt(d 
 /** The catalogue a group can be picked from: your designs, known projects, reference architectures. */
 function sources(current: Scenario) {
   return [
-    { id: "current", name: presetName(current) || tr("Design open in Station", "Design ouvert dans Station"), scenario: current, kind: tr("Open now", "Ouvert") },
+    { id: "current", name: presetName(current) || tr("Design open in Satellites", "Design ouvert dans Satellites"), scenario: current, kind: tr("Open now", "Ouvert") },
     ...listDesigns().map((d) => ({ id: `mine:${d.id}`, name: d.name, scenario: d.scenario, kind: tr("Your designs", "Vos designs") })),
     ...projects.filter((p) => p.design).map((p) => ({ id: `proj:${p.id}`, name: p.name, scenario: p.design as Scenario, kind: tr("Known projects", "Projets connus") })),
     ...presets.map((p) => ({ id: `pre:${p.id}`, name: presetName(p), scenario: p, kind: tr("Reference", "Référence") })),
   ];
 }
 
-function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok }: {
-  g: OrbitGroup; onChange: (g: OrbitGroup) => void; onRemove: () => void; open: boolean; onToggle: () => void; nodes: number; ok: boolean;
+function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok, kind }: {
+  g: OrbitGroup; onChange: (g: OrbitGroup) => void; onRemove: () => void; open: boolean; onToggle: () => void; nodes: number; ok: boolean; kind?: LaunchKind;
 }) {
   const sc = g.scenario;
   const s = sc.satellite;
@@ -62,6 +65,7 @@ function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok }: {
           <label className="field-label">{tr("Name", "Nom")}</label>
           <input className="og-name" value={g.name} onChange={(e) => onChange({ ...g, name: e.target.value })} />
         </div>
+        {kind ? <div className="field"><LaunchBadge k={kind} /></div> : null}
         <Select label={t.config.orbit} value={s.orbit} options={[{ id: "sso_dawn_dusk", name: t.config.sso }, { id: "inclined", name: t.config.inclined }]} onChange={(v) => sat("orbit", v as SatelliteDesign["orbit"])} />
         <Slider label={t.config.altitude} unit="km" value={s.altitude_km} min={350} max={1500} step={10} onChange={(v) => sat("altitude_km", v)} />
         {s.orbit === "inclined" ? <Slider label={t.config.inclination} unit="°" value={s.inclination_deg} min={0} max={120} onChange={(v) => sat("inclination_deg", v)} /> : null}
@@ -91,6 +95,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [speed, setSpeed] = useState(60);
+  const [sheet, setSheet] = useState<SheetData | null>(null);
   const groups = useMemo(() => st.groups.map((g) => ({ ...g, scenario: { ...g.scenario, workload: st.model } })), [st]);
   const deferred = useDeferredValue(groups);
   const cs = useMemo(() => contacts(deferred), [deferred]);
@@ -153,6 +158,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                   key={g.key}
                   g={g}
                   nodes={comb.results[i]?.fleet.nodes ?? 0}
+                  kind={comb.results[i] ? launchKind(comb.results[i], g.scenario) : undefined}
                   ok={ok(i)}
                   open={open === g.key}
                   onToggle={() => setOpen((o) => (o === g.key ? null : g.key))}
@@ -186,7 +192,20 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
           <motion.aside key="or" className="panel panel-right" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
             <div className="panel-section">
               <div className="eyebrow">{tr("Training time", "Durée d'entraînement")}</div>
-              <div className="og-big num">{best ? days(best.days) : "—"}</div>
+              <div
+                className={`og-big num${best ? " og-click" : ""}`}
+                role={best ? "button" : undefined}
+                tabIndex={best ? 0 : undefined}
+                title={best ? tr("Click for the full calculation", "Cliquez pour tout le calcul") : undefined}
+                onClick={() => {
+                  if (!best) return;
+                  const k = best.cluster[0];
+                  const gpus = best.cluster.reduce((x, i) => x + comb.results[i].fleet.gpus, 0);
+                  setSheet({ title: tr("Training time", "Durée d'entraînement"), ex: explainTraining(groups[k].scenario, comb.results[k], best.days, gpus) });
+                }}
+              >
+                {best ? days(best.days) : "—"}
+              </div>
               <p className="og-sub">
                 {best
                   ? best.cluster.length > 1
@@ -209,7 +228,20 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                 const range = r.limits.find((l) => l.id === "isl_range");
                 const bw = r.limits.find((l) => l.id === "isl_bandwidth");
                 return (
-                  <div key={g.key} className="og-row">
+                  <div
+                    key={g.key}
+                    className="og-row og-click"
+                    role="button"
+                    tabIndex={0}
+                    title={tr("Click for the full calculation", "Cliquez pour tout le calcul")}
+                    onClick={() =>
+                      setSheet(
+                        r.fleet.nodes > 1
+                          ? { title: `${g.name} · ${tr("gradient exchange", "échange des gradients")}`, ex: explainGradients(g.scenario, r), head: bw ? { value: fmt(bw.value, 2), limit: `${fmt(bw.limit, 2)} Tb/s`, ratio: bw.ratio } : undefined }
+                          : { title: `${g.name} · ${tr("training time", "durée d'entraînement")}`, ex: explainTraining(g.scenario, r, r.workload.train_days) },
+                      )
+                    }
+                  >
                     <span className="og-dot sm" style={{ background: g.color }} />
                     <span className="og-row-name">{g.name}</span>
                     <span className="og-row-val num">
@@ -257,6 +289,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
           </motion.aside>
         ) : null}
       </AnimatePresence>
+      <LimitSheet data={sheet} onClose={() => setSheet(null)} />
     </>
   );
 }

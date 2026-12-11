@@ -42,10 +42,11 @@ describe("catalogue", () => {
   test("every accelerator has a host part", () => {
     for (const g of catalog.gpus) expect(catalog.hosts.find((h) => h.id === g.host), g.id).toBeDefined();
   });
-  test("models: training FLOPs are those of the 2026 frontier (1e24 to 1e28)", () => {
+  // The catalogue runs from an on-device model (Qwen4 35B-A3B, ~6e23) to the next frontier.
+  test("models: training FLOPs are those of 2026 (5e23 to 2e28)", () => {
     for (const m of catalog.models) {
       const flops = 6 * m.params_t * 1e12 * m.active_fraction * m.tokens_t * 1e12;
-      expect(flops, m.id).toBeGreaterThan(1e24);
+      expect(flops, m.id).toBeGreaterThan(5e23);
       expect(flops, m.id).toBeLessThan(2e28);
     }
   });

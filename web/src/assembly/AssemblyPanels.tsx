@@ -6,7 +6,9 @@ import { t } from "../i18n";
 import { useState } from "react";
 import { isFr, tr } from "../i18n/tr";
 import Seg from "../ui/Seg";
-import type { AssemblyResult, ModuleKind } from "./model";
+import type { Assembly, AssemblyResult, ModuleKind } from "./model";
+import { explainCheck } from "../explain/explain";
+import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import "./assembly.css";
 
 // Categorical slots, dark steps, in a fixed order per module kind.
@@ -20,8 +22,9 @@ const KIND_NAME: Record<ModuleKind, [string, string]> = {
 
 type RTab = "limits" | "mass";
 
-export function AssemblyResults({ r, hover, onHover, note }: { r: AssemblyResult; hover?: string | null; onHover?: (uid: string | null) => void; note?: React.ReactNode }) {
+export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyResult; a?: Assembly; hover?: string | null; onHover?: (uid: string | null) => void; note?: React.ReactNode }) {
   const [tab, setTab] = useState<RTab>("limits");
+  const [sheet, setSheet] = useState<SheetData | null>(null);
   const sorted = [...r.checks].sort((p, q) => q.ratio - p.ratio);
   const fail = sorted.find((c) => c.ratio > 1);
   // Gyroscopes sized automatically sit at 100 % by design: the headline shows the next limit.
@@ -69,9 +72,17 @@ export function AssemblyResults({ r, hover, onHover, note }: { r: AssemblyResult
             const digits = Math.abs(c.limit) < 0.1 ? 4 : Math.abs(c.limit) < 10 ? 2 : 0;
             const u = c.unit === "hits/yr" ? tr("hits/yr", "impacts/an") : c.unit;
             return (
-              <div key={c.id} className="limit" title={L(c.detail)}>
+              <div
+                key={c.id}
+                className={`limit${a ? " clickable" : ""}`}
+                title={a ? undefined : L(c.detail)}
+                role={a ? "button" : undefined}
+                tabIndex={a ? 0 : undefined}
+                onClick={() => a && setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio } })}
+                onKeyDown={(e) => a && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio } }))}
+              >
                 <div className="limit-top">
-                  <span className="limit-name">{L(c.label)}</span>
+                  <span className="limit-name">{L(c.label)}{a ? <span className="limit-more">{t.results.details}</span> : null}</span>
                   <span className="limit-val num">{fmt(c.value, digits)} / {fmt(c.limit, digits)} {u}</span>
                 </div>
                 <div className="bar">
@@ -110,6 +121,7 @@ export function AssemblyResults({ r, hover, onHover, note }: { r: AssemblyResult
           </p>
         </div>
       )}
+      <LimitSheet data={sheet} onClose={() => setSheet(null)} />
     </div>
   );
 }
