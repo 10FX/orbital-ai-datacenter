@@ -17,13 +17,11 @@ import "../pages/station.css";
 import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
-import Seg from "../ui/Seg";
-import { evaluateAssembly, type Assembly } from "../assembly/model";
-import { ASSEMBLY_PRESETS } from "../assembly/presets";
-import { AssemblyConfig, AssemblyResults, assemblyFromHash } from "../assembly/AssemblyPanels";
+import { AssemblyResults } from "../assembly/AssemblyPanels";
+import { assemblyReason, stationFromScenario } from "../assembly/fromScenario";
+import { fmt } from "../format";
 
 const Station3D = lazy(() => import("../assembly/Station3D"));
-type Mode = "satellite" | "assembly";
 
 type View = "satellite" | "globe" | "pareto";
 const TAB_OF: Record<View, Tab> = { satellite: "station", globe: "orbit", pareto: "optimiser" };
@@ -39,6 +37,14 @@ function hasWebGL(): boolean {
   }
 }
 
+/** Old `?mode=assembly` / `#a=` links: open a design big enough to be assembled. */
+function bigStation(): Scenario {
+  const sc = structuredClone(presets.find((p) => p.id === "ref_100kw") ?? presets[0]);
+  sc.satellite.gpu_count = 1600;
+  sc.name = tr("Station 4.5 MW", "Station 4,5 MW");
+  return sc;
+}
+
 function fromHash(): Scenario | null {
   try {
     const h = window.location.hash.slice(1);
@@ -50,11 +56,15 @@ function fromHash(): Scenario | null {
 }
 
 
+function launcherName(sc: Scenario): string {
+  return catalog.launchers.find((l) => l.id === sc.satellite.launcher)?.name ?? "Starship";
+}
+
 export default function Lab() {
   const params = new URLSearchParams(window.location.search);
   const embed = params.get("embed") === "1";
   const [scenario, setScenario] = useState<Scenario>(
-    () => fromHash() ?? structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0]),
+    () => fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0])),
   );
   const [view, setView] = useState<View>(() => {
     const v = params.get("view");
@@ -68,12 +78,7 @@ export default function Lab() {
   // Station tab: the gallery until a design is opened (a shared link opens the builder directly).
   const [building, setBuilding] = useState(() => !!fromHash() || !!params.get("preset") || params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") || !window.location.pathname.startsWith("/station"));
   const [saved, setSaved] = useState(false);
-  // Station builder: one satellite (or a sheet of identical cells), or a station assembled from modules on a truss.
-  const [mode, setMode] = useState<Mode>(() => (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? "assembly" : "satellite"));
-  const [asm, setAsm] = useState<Assembly>(() => assemblyFromHash() ?? ASSEMBLY_PRESETS[0].make());
   const [asmHover, setAsmHover] = useState<string | null>(null);
-  const asmResult = useMemo(() => evaluateAssembly(asm, catalog), [asm]);
-  const assembling = view === "satellite" && mode === "assembly";
   const gallery = view === "satellite" && !building && !embed;
 
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
@@ -89,11 +94,6 @@ export default function Lab() {
     q.delete("preset");
     q.delete("view");
     q.delete("mode");
-    if (view === "satellite" && building && mode === "assembly") {
-      q.set("mode", "assembly");
-      history.replaceState(null, "", `/station?${q.toString()}#a=${btoa(encodeURIComponent(JSON.stringify(asm)))}`);
-      return;
-    }
     const qs = q.toString();
     const path = view === "globe" ? "/orbit" : "/station";
     const hash = view === "satellite" && !building ? "" : `#s=${enc}`;
@@ -102,18 +102,35 @@ export default function Lab() {
   useEffect(() => {
     const id = setTimeout(() => writeUrl.current(), 300);
     return () => clearTimeout(id);
-  }, [scenario, view, building, mode, asm]);
+  }, [scenario, view, building]);
   // Flush on unmount: switching language remounts the page from the URL.
   useEffect(() => () => writeUrl.current(), []);
 
   useEffect(() => {
-    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : mode === "assembly" && building ? tr("Assemble a station", "Assembler une station") : "Station";
+    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : "Station";
     document.title = `${name} · Orbital`;
-  }, [view, mode, building]);
+  }, [view]);
 
   const result = useMemo(() => evaluateScenario(scenario, catalog), [scenario]);
   const deferred = useDeferredValue(scenario);
   const walls = useMemo(() => scalingWalls(deferred, catalog), [deferred]);
+  // One builder: once a satellite no longer fits one Starship (mass, volume) or one pair of wings
+  // and radiators (stiffness), the same design is assembled in orbit from modules on trusses.
+  const reason = view === "satellite" ? assemblyReason(result) : null;
+  const deferredResult = useMemo(() => evaluateScenario(deferred, catalog), [deferred]);
+  const built = useMemo(() => (assemblyReason(deferredResult) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
+  const assembling = view === "satellite" && !!reason && !!built;
+  const why = reason
+    ? reason.id === "launch_mass" || reason.id === "launch_volume"
+      ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
+      : tr(`Too big for one pair of wings and radiators (${fmt(reason.ratio, 1)}× too soft): it is assembled in orbit.`, `Trop grand pour une seule paire d'ailes et de radiateurs (${fmt(reason.ratio, 1)}× trop souple) : il est assemblé en orbite.`)
+    : null;
+  const how = built
+    ? tr(
+        `${built.computeModules} compute modules of ${built.gpusPerModule} GPUs, each with its power and radiator segments, on ${built.trusses.length === 1 ? "one truss" : `${built.trusses.length} parallel trusses`}.`,
+        `${built.computeModules} modules de calcul de ${built.gpusPerModule} GPU, chacun avec ses segments énergie et radiateurs, sur ${built.trusses.length === 1 ? "une poutre" : `${built.trusses.length} poutres parallèles`}.`,
+      )
+    : null;
 
   const builderTop = (
     <div className="bld-top">
@@ -121,12 +138,6 @@ export default function Lab() {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
         {tr("All designs", "Tous les designs")}
       </button>
-      <Seg
-        value={mode}
-        onChange={(v) => setMode(v)}
-        options={[{ id: "satellite", label: tr("Satellite or cells", "Satellite ou cellules") }, { id: "assembly", label: tr("Assembled station", "Station assemblée") }]}
-      />
-      {mode === "assembly" ? null : <>
       <div className="bld-row">
         <input
           className="bld-name"
@@ -150,7 +161,6 @@ export default function Lab() {
         {tr("Test in orbit", "Tester en orbite")}
         <span className="arrow" aria-hidden>→</span>
       </a>
-      </>}
     </div>
   );
 
@@ -163,7 +173,16 @@ export default function Lab() {
     </div>
   ) : assembling ? (
     <Suspense fallback={null}>
-      <Station3D a={asm} r={asmResult} hover={asmHover} onHover={setAsmHover} fill />
+      <Station3D
+        a={built.trusses[0]}
+        r={built.results[0]}
+        more={built.trusses.slice(1).map((a, i) => ({ a, r: built.results[i + 1] }))}
+        pitch={built.pitch_m}
+        hover={asmHover}
+        onHover={setAsmHover}
+        fill
+        caption={<><b>{tr("Assembled in orbit", "Assemblé en orbite")}</b> · {how}</>}
+      />
     </Suspense>
   ) : view === "globe" ? (
     <GlobeView scenario={scenario} result={result} variant={embed ? "bare" : "full"} />
@@ -200,15 +219,8 @@ export default function Lab() {
       {gallery ? (
         <main className="lab-pareto">
           <StationGallery
-            onAssemble={(id) => {
-              setAsm(ASSEMBLY_PRESETS.find((p) => p.id === id)!.make());
-              setMode("assembly");
-              setBuilding(true);
-              window.scrollTo({ top: 0 });
-            }}
             onOpen={(d) => {
               setScenario({ ...d.scenario, name: d.name, id: d.savedId ?? d.scenario.id });
-              setMode("satellite");
               setBuilding(true);
               setSaved(false);
               window.scrollTo({ top: 0 });
@@ -222,7 +234,6 @@ export default function Lab() {
           <OptimiserPage
             onLoad={(sc) => {
               setScenario(sc);
-              setMode("satellite");
               setView("satellite");
               setBuilding(true);
               window.scrollTo({ top: 0 });
@@ -242,16 +253,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? (
-                  <AssemblyConfig
-                    a={asm}
-                    r={asmResult}
-                    onChange={setAsm}
-                    hover={asmHover}
-                    onHover={setAsmHover}
-                    top={builderTop}
-                  />
-                ) : <ConfigPanel
+                <ConfigPanel
                   scenario={scenario}
                   onChange={(s) => {
                     setScenario(s);
@@ -259,7 +261,7 @@ export default function Lab() {
                   }}
                   result={result}
                   top={view === "satellite" ? builderTop : undefined}
-                />}
+                />
               </motion.aside>
             ) : null}
             {!focus ? (
@@ -271,7 +273,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={asmResult} hover={asmHover} onHover={setAsmHover} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
+                {assembling ? <AssemblyResults r={built.merged} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>
