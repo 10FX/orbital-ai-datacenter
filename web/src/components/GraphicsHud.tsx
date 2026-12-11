@@ -10,7 +10,8 @@ const NAME: Record<Level, () => string> = {
   ultra: () => "Ultra",
 };
 
-export default function GraphicsHud() {
+/** `fly`: also shows the keyboard keys to move through the scene. */
+export default function GraphicsHud({ fly = false }: { fly?: boolean }) {
   const { level } = useGraphics();
   const el = useRef<HTMLSpanElement>(null);
   // Written straight into the DOM: no React render per update.
@@ -26,6 +27,11 @@ export default function GraphicsHud() {
   );
   return (
     <div className="gfx-hud">
+      {fly ? (
+        <span className="kbd-hint" aria-label={tr("Move: W A S D (Z Q S D on AZERTY), R / F up and down, Shift faster", "Se déplacer : Z Q S D (W A S D en QWERTY), R / F monter et descendre, Maj plus vite")}>
+          <kbd>{tr("WASD", "ZQSD")}</kbd> <kbd>R</kbd><kbd>F</kbd>
+        </span>
+      ) : null}
       <span className="gfx-fps" aria-label={tr("Frames per second", "Images par seconde")}>
         <span ref={el} className="num">–</span> FPS
       </span>

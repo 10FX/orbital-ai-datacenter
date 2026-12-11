@@ -13,6 +13,7 @@ import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR } from "../i18n/domain";
 import Effects from "./Effects";
 import GraphicsHud from "./GraphicsHud";
+import KeyFly from "./KeyFly";
 import { useGraphics } from "./graphics";
 import { isMobile } from "./earth";
 import { KitProvider, useKit } from "./hardware/kit";
@@ -85,6 +86,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         ) : null}
         <OrbitControls makeDefault enableDamping autoRotate={spin} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
         <CameraKeeper size={size} reset={reset} />
+        {bare ? null : <KeyFly scale={size} />}
         <Effects bloom={0.9} threshold={0.9} />
       </Canvas>
       {hover ? (
@@ -98,7 +100,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         <>
       <div className="overlay tr">
         <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{t.views.recenter}</button>
-        <GraphicsHud />
+        <GraphicsHud fly />
         <label className="check">
           <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
         </label>

@@ -13,6 +13,7 @@ import { fmt, mass, power } from "../format";
 import { isFr, tr } from "../i18n/tr";
 import Effects from "../components/Effects";
 import GraphicsHud from "../components/GraphicsHud";
+import KeyFly from "../components/KeyFly";
 import { useGraphics } from "../components/graphics";
 import { isMobile } from "../components/earth";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
@@ -433,6 +434,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
         </KitProvider>
         <OrbitControls makeDefault enableDamping autoRotate={spin} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
         <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.25, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} />
+        <KeyFly scale={size} />
         <Effects bloom={0.8} threshold={0.9} />
       </Canvas>
       {tip ? (
@@ -444,7 +446,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
         <>
           <div className="overlay tr">
             <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
-            <GraphicsHud />
+            <GraphicsHud fly />
           </div>
           <div className="overlay">
             {caption ?? <>
@@ -459,7 +461,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
       ) : (
         <div className="as-3d-bar">
           <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
-          <div className="as-3d-hud"><GraphicsHud /></div>
+          <div className="as-3d-hud"><GraphicsHud fly /></div>
           <span>{tr("Real size. Sun from the right, Earth below. Drag to turn, scroll to zoom: editing the satellite keeps your view.", "Taille réelle. Soleil à droite, Terre en dessous. Glissez pour tourner, molette pour zoomer : modifier la station garde votre vue.")}</span>
         </div>
       )}

@@ -159,8 +159,8 @@ export default function Lab() {
         </button>
       </div>
       <LaunchBadge k={assembling ? { assembled: true, launches: built.merged.launch.launches } : { assembled: false, launches: 1 }} />
-      <a className="btn btn-primary btn-sm bld-test" href={`/mission#s=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}>
-        {tr("Test in orbit", "Tester en orbite")}
+      <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}>
+        {tr("Send to orbit", "Envoyer en orbite")}
         <span className="arrow" aria-hidden>→</span>
       </a>
     </div>
