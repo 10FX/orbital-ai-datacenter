@@ -12,6 +12,14 @@ export interface MatDef {
   map?: () => THREE.Texture;
   roughnessMap?: () => THREE.Texture;
   emissiveMap?: () => THREE.Texture;
+  /** Relief from a greyscale texture (wrinkled blankets, coolant tubes, cell gaps). */
+  bumpMap?: () => THREE.Texture;
+  bumpScale?: number;
+  /** Cover glass: a clear coat over the base (solar cells). */
+  clearcoat?: number;
+  clearcoatRoughness?: number;
+  /** Closed thin boxes (blankets, panels): draw front faces only, so the far face never shows through. */
+  front?: boolean;
   emissive?: string | [number, number, number];
   emissiveIntensity?: number;
   /** texture repeats along u and v */
@@ -56,20 +64,25 @@ export class Kit {
         side: THREE.DoubleSide,
       });
     } else {
-      m = new THREE.MeshStandardMaterial({
+      const params: THREE.MeshStandardMaterialParameters = {
         color: d.color ?? "#cccccc",
         map: tex(d.map),
         roughnessMap: tex(d.roughnessMap),
         emissiveMap: tex(d.emissiveMap),
+        bumpMap: tex(d.bumpMap),
+        bumpScale: d.bumpScale ?? 1,
         emissive: typeof d.emissive === "string" ? new THREE.Color(d.emissive) : Array.isArray(d.emissive) ? new THREE.Color(...d.emissive) : new THREE.Color(0, 0, 0),
         emissiveIntensity: d.emissiveIntensity ?? 0,
         metalness: d.metalness ?? 0.3,
         roughness: d.roughness ?? 0.6,
-        side: THREE.DoubleSide,
+        side: d.front ? THREE.FrontSide : THREE.DoubleSide,
         envMapIntensity: 0.9,
         transparent: d.opacity !== undefined,
         opacity: d.opacity ?? 1,
-      });
+      };
+      m = d.clearcoat
+        ? new THREE.MeshPhysicalMaterial({ ...params, clearcoat: d.clearcoat, clearcoatRoughness: d.clearcoatRoughness ?? 0.05 })
+        : new THREE.MeshStandardMaterial(params);
     }
     const std = m as THREE.MeshStandardMaterial;
     const e: Entry = { k, m, e: std.emissive?.clone(), ei: std.emissiveIntensity ?? 0, em: std.emissiveMap ?? null, o: m.opacity, t: m.transparent };
@@ -105,6 +118,7 @@ export class Kit {
       s.map?.dispose();
       s.roughnessMap?.dispose();
       s.emissiveMap?.dispose();
+      s.bumpMap?.dispose();
       m.dispose();
     });
     this.entries.clear();
@@ -151,11 +165,11 @@ export const LOOKS = {
   harnessOrange: { color: "#d97a2b", metalness: 0.1, roughness: 0.7 },
   glass: { color: "#1a2333", metalness: 0.9, roughness: 0.08 },
   batteryCase: { color: "#5a616d", metalness: 0.55, roughness: 0.5 },
-  solarCells: { map: solarTexture, roughnessMap: solarRoughness, metalness: 0.35, roughness: 1, color: "#8da3d6" },
-  solarBack: { color: "#d9dce2", metalness: 0.1, roughness: 0.8 },
-  radiatorPanel: { map: radiatorTexture, metalness: 0.05, roughness: 0.55, color: "#ffffff" },
-  mli: { map: mliTexture, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
-  mliSilver: { map: mliTexture, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
+  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarRoughness, bumpScale: 0.4, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0.35, roughness: 1, color: "#8da3d6", front: true },
+  solarBack: { color: "#d9dce2", metalness: 0.1, roughness: 0.8, front: true },
+  radiatorPanel: { map: radiatorTexture, bumpMap: radiatorTexture, bumpScale: 1.5, metalness: 0.05, roughness: 0.55, color: "#ffffff", front: true },
+  mli: { map: mliTexture, bumpMap: mliTexture, bumpScale: 3, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
+  mliSilver: { map: mliTexture, bumpMap: mliTexture, bumpScale: 3, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
   trayCompute: { map: () => trayTexture("compute"), emissiveMap: () => trayTexture("compute", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   traySwitch: { map: () => trayTexture("switch"), emissiveMap: () => trayTexture("switch", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   trayPower: { map: () => trayTexture("power"), emissiveMap: () => trayTexture("power", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },

@@ -12,6 +12,8 @@ import type { Scenario } from "../engine/types";
 import { fmt } from "../format";
 import { t } from "../i18n";
 import Effects from "./Effects";
+import GraphicsHud from "./GraphicsHud";
+import { useGraphics } from "./graphics";
 import { isMobile, makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "./earth";
 
 const R = catalog.physics.earth_radius_km;
@@ -19,7 +21,8 @@ const SUN = new THREE.Vector3(1, 0.15, 0.25).normalize();
 const MAX_DRAWN = 6000;
 
 export function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
-  const tex = useEarthTextures();
+  const { gfx } = useGraphics();
+  const tex = useEarthTextures(gfx.earthHd);
   const mesh = useRef<THREE.Mesh>(null);
   const material = useMemo(() => makeEarthMaterial(tex, SUN), [tex]);
   useFrame(() => {
@@ -29,7 +32,7 @@ export function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) 
   });
   return (
     <mesh ref={mesh} material={material}>
-      <sphereGeometry args={[1, 128, 96]} />
+      <sphereGeometry args={[1, gfx.earthSeg[0], gfx.earthSeg[1]]} />
     </mesh>
   );
 }
@@ -281,6 +284,7 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
   const hero = variant === "hero";
   const [spin, setSpin] = useState(true);
   const mobile = useMemo(isMobile, []);
+  const { gfx } = useGraphics();
   const timeRef = useRef(0);
   const allSlots = useMemo(() => fleetSlots(scenario, catalog), [scenario]);
   const slots = useMemo(() => allSlots.slice(0, MAX_DRAWN), [allSlots]);
@@ -296,11 +300,10 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
     <>
       <Canvas
         camera={{ fov: 40, position: CAM_FROM.toArray(), near: 0.01, far: 300 }}
-        dpr={mobile ? [1, 1.5] : [1, 2]}
         gl={{ antialias: false, powerPreference: "high-performance" }}
         style={{ background: "#000" }}
       >
-        <Stars radius={90} depth={40} count={mobile ? 3000 : 7000} factor={3.2} saturation={0.2} fade speed={0.3} />
+        <Stars key={gfx.stars} radius={90} depth={40} count={Math.round((mobile ? 3000 : 7000) * gfx.stars)} factor={3.2} saturation={0.2} fade speed={0.3} />
         <Sun />
         <Suspense fallback={null}>
           <Earth timeRef={timeRef} />
@@ -321,6 +324,7 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
           </label>
           <input type="range" min={0} max={600} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
         </div>
+        <GraphicsHud />
       </div>
       <div className="overlay">
         <b>{t.views.globeHead(fmt(result.fleet.nodes, 0), station, result.fleet.nodes !== 1)}</b>

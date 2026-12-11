@@ -25,7 +25,7 @@ let lang: Lang = detect();
 /** The current dictionary. Read it at render time. */
 export let t: Dict = dicts[lang];
 setNumberLocale(lang);
-document.documentElement.lang = lang;
+if (typeof document !== "undefined") document.documentElement.lang = lang;
 
 const listeners = new Set<(l: Lang) => void>();
 export const getLang = () => lang;

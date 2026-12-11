@@ -256,3 +256,4 @@
 }
 .auto-btn.on { background: rgba(138, 180, 255, 0.16); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(138, 180, 255, 0.35); }
 .auto-btn:hover { color: var(--text); }
+.lab .overlay.tr .check { white-space: nowrap; }

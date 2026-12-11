@@ -6,6 +6,7 @@ import type { Catalog, Evidence, Model } from "../engine/types";
 import { fmt, sci, usd as money } from "../format";
 import { tr } from "../i18n/tr";
 import { itemName } from "../i18n/domain";
+import type { CustomList } from "../engine/custom";
 
 export type Item = { id: string; name: string; approx?: string[]; sources?: string[]; notes?: string; evidence?: Evidence } & Record<string, unknown>;
 
@@ -14,6 +15,9 @@ export interface Field {
   label: () => string;
   /** Formatted value (unit included). */
   show: (it: Item) => string;
+  /** For editing: unit shown beside the input, and factor from the stored value to the shown one. */
+  unit?: string;
+  scale?: number;
 }
 
 export interface Category {
@@ -28,6 +32,10 @@ export interface Category {
   fields: Field[];
   /** Derived figures, computed here from the catalogue values. */
   derived?: Field[];
+  /** Catalogue list the items come from (custom parts are saved there). */
+  list: CustomList;
+  /** The most advanced part of the list: custom parts start from its figures. */
+  best: (items: Item[]) => Item;
 }
 
 export type Group = "compute" | "power" | "thermal" | "comms" | "control" | "propulsion" | "models";
@@ -44,9 +52,12 @@ export const GROUPS: { id: Group; label: () => string }[] = [
 
 const n = (k: string) => (it: Item) => it[k] as number;
 const f = (key: string, label: () => string, show: (it: Item) => string): Field => ({ key, label, show });
-const num = (key: string, label: () => string, unit: string, digits = 1) => f(key, label, (it) => `${fmt(n(key)(it), digits)}${unit ? ` ${unit}` : ""}`);
-const pct = (key: string, label: () => string, digits = 0) => f(key, label, (it) => `${fmt(n(key)(it) * 100, digits)} %`);
-const usd = (key: string, label: () => string) => f(key, label, (it) => money(n(key)(it)));
+const num = (key: string, label: () => string, unit: string, digits = 1): Field => ({ ...f(key, label, (it) => `${fmt(n(key)(it), digits)}${unit ? ` ${unit}` : ""}`), unit });
+const pct = (key: string, label: () => string, digits = 0): Field => ({ ...f(key, label, (it) => `${fmt(n(key)(it) * 100, digits)} %`), unit: "%", scale: 100 });
+const usd = (key: string, label: () => string): Field => ({ ...f(key, label, (it) => money(n(key)(it))), unit: "$" });
+/** Item with the highest (or lowest) score. */
+const top = (score: (it: Item) => number, lowest = false) => (items: Item[]) =>
+  items.reduce((a, b) => ((lowest ? score(b) < score(a) : score(b) > score(a)) ? b : a));
 const text = (key: string, label: () => string) => f(key, label, (it) => String(it[key] ?? "—"));
 
 const L = {
@@ -61,7 +72,7 @@ const list = (k: keyof Catalog) => () => catalog[k] as unknown as Item[];
 
 export const CATEGORIES: Category[] = [
   {
-    id: "gpus", group: "compute", label: () => tr("AI accelerators", "Accélérateurs d'IA"), items: list("gpus"),
+    id: "gpus", group: "compute", list: "gpus", best: top((it) => n("pflops_fp8")(it) / (n("power_kw")(it) + (hostOf(it.host as string)?.kw_per_gpu ?? 0))), label: () => tr("AI accelerators", "Accélérateurs d'IA"), items: list("gpus"),
     headline: num("pflops_fp8", () => "FP8", "PFLOPS", 1),
     card: [num("power_kw", L.power, "kW", 1), num("hbm_gb", () => "HBM", "GB", 0), usd("price_usd", L.price)],
     fields: [
@@ -83,7 +94,9 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    id: "hosts", group: "compute", label: () => tr("Hosts (CPUs, switches)", "Hôtes (CPU, switchs)"), items: list("hosts"),
+    id: "hosts", group: "compute", list: "hosts",
+    // The host that goes with the most advanced accelerator.
+    best: (items) => { const g = CATEGORIES[0].best(CATEGORIES[0].items()); return items.find((h) => h.id === g.host) ?? items[0]; }, label: () => tr("Hosts (CPUs, switches)", "Hôtes (CPU, switchs)"), items: list("hosts"),
     headline: num("kw_per_gpu", () => tr("Power per GPU", "Puissance par GPU"), "kW", 2),
     card: [num("kg_per_gpu", () => tr("Mass per GPU", "Masse par GPU"), "kg", 0), usd("usd_per_gpu", () => tr("Price per GPU", "Prix par GPU"))],
     fields: [
@@ -93,7 +106,7 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    id: "solar", group: "power", label: () => tr("Solar cells and wings", "Cellules et ailes solaires"), items: list("solar"),
+    id: "solar", group: "power", list: "solar", best: top(n("w_per_kg")), label: () => tr("Solar cells and wings", "Cellules et ailes solaires"), items: list("solar"),
     headline: num("w_per_kg", () => tr("Specific power", "Puissance massique"), "W/kg", 0),
     card: [pct("efficiency", () => tr("Efficiency", "Rendement")), num("usd_per_w", L.price, "$/W", 0)],
     fields: [
@@ -106,7 +119,7 @@ export const CATEGORIES: Category[] = [
     derived: [f("w_m2", () => tr("Power per m²", "Puissance par m²"), (it) => `${fmt(1361 * n("efficiency")(it) * n("packing")(it), 0)} W/m²`)],
   },
   {
-    id: "batteries", group: "power", label: () => tr("Batteries", "Batteries"), items: list("batteries"),
+    id: "batteries", group: "power", list: "batteries", best: top(n("pack_wh_per_kg")), label: () => tr("Batteries", "Batteries"), items: list("batteries"),
     headline: num("pack_wh_per_kg", () => tr("Pack energy", "Énergie du pack"), "Wh/kg", 0),
     card: [pct("depth_of_discharge", () => tr("Depth of discharge", "Profondeur de décharge"))],
     fields: [
@@ -116,13 +129,13 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    id: "pmad", group: "power", label: () => tr("Power conditioning", "Conditionnement électrique"), items: list("pmad"),
+    id: "pmad", group: "power", list: "pmad", best: top(n("efficiency")), label: () => tr("Power conditioning", "Conditionnement électrique"), items: list("pmad"),
     headline: pct("efficiency", () => tr("Efficiency", "Rendement")),
     card: [num("kg_per_kw", L.mass, "kg/kW", 1), num("usd_per_kw", L.price, "$/kW", 0)],
     fields: [pct("efficiency", () => tr("Efficiency", "Rendement")), num("kg_per_kw", L.mass, "kg/kW", 1), num("l_per_kw", L.volume, "L/kW", 1), num("usd_per_kw", L.price, "$/kW", 0)],
   },
   {
-    id: "radiators", group: "thermal", label: () => tr("Radiators", "Radiateurs"), items: list("radiators"),
+    id: "radiators", group: "thermal", list: "radiators", best: top((it) => n("kg_per_m2")(it) / (n("faces")(it) * Math.max(1, n("emissivity")(it) * 5.670374e-8 * 350 ** 4 - n("absorbed_w_m2_per_face")(it))), true), label: () => tr("Radiators", "Radiateurs"), items: list("radiators"),
     headline: num("kg_per_m2", () => tr("Areal mass", "Masse surfacique"), "kg/m²", 1),
     card: [num("faces", () => tr("Faces", "Faces"), "", 0), num("emissivity", () => tr("Emissivity", "Émissivité"), "", 2)],
     fields: [
@@ -136,7 +149,7 @@ export const CATEGORIES: Category[] = [
     })],
   },
   {
-    id: "isl", group: "comms", label: () => tr("Laser links between satellites", "Liaisons laser entre satellites"), items: list("isl_terminals"),
+    id: "isl", group: "comms", list: "isl_terminals", best: top(n("gbps")), label: () => tr("Laser links between satellites", "Liaisons laser entre satellites"), items: list("isl_terminals"),
     headline: num("gbps", () => tr("Bandwidth", "Débit"), "Gbit/s", 0),
     card: [f("range_km", () => tr("Range", "Portée"), (it) => `${fmt(n("range_km")(it), n("range_km")(it) < 10 ? 0 : 0)} km`), num("trl", () => "TRL", "", 0)],
     fields: [
@@ -146,32 +159,32 @@ export const CATEGORIES: Category[] = [
     derived: [f("gbps_kg", () => tr("Bandwidth per kg", "Débit par kg"), (it) => `${fmt(n("gbps")(it) / n("mass_kg")(it), 1)} Gbit/s/kg`)],
   },
   {
-    id: "downlinks", group: "comms", label: () => tr("Ground links", "Liaisons sol"), items: list("downlinks"),
+    id: "downlinks", group: "comms", list: "downlinks", best: top(n("gbps")), label: () => tr("Ground links", "Liaisons sol"), items: list("downlinks"),
     headline: num("gbps", () => tr("Bandwidth", "Débit"), "Gbit/s", 0),
     card: [num("mass_kg", L.mass, "kg", 0), usd("price_usd", L.price)],
     fields: [num("gbps", () => tr("Bandwidth", "Débit"), "Gbit/s", 0), num("mass_kg", L.mass, "kg", 0), num("power_w", L.power, "W", 0), num("volume_l", L.volume, "L", 0), usd("price_usd", L.price)],
   },
   {
-    id: "adcs", group: "control", label: () => tr("Attitude control", "Contrôle d'attitude"), items: list("adcs"),
+    id: "adcs", group: "control", list: "adcs", best: top((it) => n("momentum_nms")(it) / n("mass_kg")(it)), label: () => tr("Attitude control", "Contrôle d'attitude"), items: list("adcs"),
     headline: num("momentum_nms", () => tr("Momentum storage", "Moment stocké"), "N·m·s", 1),
     card: [num("mass_kg", L.mass, "kg", 1), usd("price_usd", L.price)],
     fields: [num("momentum_nms", () => tr("Momentum storage", "Moment stocké"), "N·m·s", 1), num("mass_kg", L.mass, "kg", 2), num("power_w", L.power, "W", 0), num("volume_l", L.volume, "L", 1), usd("price_usd", L.price)],
     derived: [f("nms_kg", () => tr("Momentum per kg", "Moment par kg"), (it) => `${fmt(n("momentum_nms")(it) / n("mass_kg")(it), 2)} N·m·s/kg`)],
   },
   {
-    id: "avionics", group: "control", label: () => tr("Avionics", "Avionique"), items: list("avionics"),
+    id: "avionics", group: "control", list: "avionics", best: top((it) => -n("mass_kg")(it)), label: () => tr("Avionics", "Avionique"), items: list("avionics"),
     headline: num("mass_kg", L.mass, "kg", 0),
     card: [num("power_w", L.power, "W", 0), usd("price_usd", L.price)],
     fields: [num("mass_kg", L.mass, "kg", 0), num("power_w", L.power, "W", 0), num("volume_l", L.volume, "L", 0), usd("price_usd", L.price)],
   },
   {
-    id: "thrusters", group: "propulsion", label: () => tr("Thrusters", "Propulseurs"), items: list("thrusters"),
+    id: "thrusters", group: "propulsion", list: "thrusters", best: top(n("isp_s")), label: () => tr("Thrusters", "Propulseurs"), items: list("thrusters"),
     headline: num("isp_s", () => tr("Specific impulse", "Impulsion spécifique"), "s", 0),
     card: [num("thrust_mn", () => tr("Thrust", "Poussée"), "mN", 0), num("mass_kg", L.mass, "kg", 0)],
     fields: [num("isp_s", () => tr("Specific impulse", "Impulsion spécifique"), "s", 0), num("thrust_mn", () => tr("Thrust", "Poussée"), "mN", 0), num("mass_kg", L.mass, "kg", 0), pct("tank_fraction", () => tr("Tank mass / propellant", "Masse des réservoirs / ergol"))],
   },
   {
-    id: "launchers", group: "propulsion", label: () => tr("Launchers", "Lanceurs"), items: list("launchers"),
+    id: "launchers", group: "propulsion", list: "launchers", best: top((it) => -n("usd_per_kg")(it)), label: () => tr("Launchers", "Lanceurs"), items: list("launchers"),
     headline: num("payload_t", () => tr("To low orbit", "En orbite basse"), "t", 1),
     card: [num("usd_per_kg", L.price, "$/kg", 0), num("launches_per_year", () => tr("Per year", "Par an"), "", 0)],
     fields: [
@@ -181,7 +194,7 @@ export const CATEGORIES: Category[] = [
     ],
   },
   {
-    id: "models", group: "models", label: () => tr("Models to train (Dec. 2026)", "Modèles à entraîner (déc. 2026)"), items: list("models"),
+    id: "models", group: "models", list: "models", best: top((it) => trainingFlops(it as unknown as Model)), label: () => tr("Models to train (Dec. 2026)", "Modèles à entraîner (déc. 2026)"), items: list("models"),
     headline: f("params_t", () => tr("Parameters", "Paramètres"), (it) => `${fmt(n("params_t")(it), n("params_t")(it) < 10 ? 2 : 0)} T`),
     card: [
       f("active", () => tr("Active", "Actifs"), (it) => `${fmt(n("params_t")(it) * n("active_fraction")(it) * 1000, 0)} B`),

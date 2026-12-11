@@ -12,6 +12,8 @@ import { COMPONENT_LABELS, fmt, mass } from "../format";
 import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR } from "../i18n/domain";
 import Effects from "./Effects";
+import GraphicsHud from "./GraphicsHud";
+import { useGraphics } from "./graphics";
 import { isMobile } from "./earth";
 import { KitProvider, useKit } from "./hardware/kit";
 import { HoverProvider, type HoverApi } from "./hardware/parts";
@@ -40,6 +42,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
     leave: () => { setHover(null); onHover(null); },
   }), [onHover]);
   const mobile = useMemo(isMobile, []);
+  const { gfx } = useGraphics();
   const station = scenario.node.type === "station";
   const s = result.sat;
   const lay = useMemo(() => satLayout(s, scenario.satellite), [s, scenario.satellite]);
@@ -56,12 +59,12 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
     <>
       <Canvas
         camera={{ fov: 45, position: [40, 25, 40] }}
-        dpr={mobile ? [1, 1.5] : [1, 2]}
-        gl={{ antialias: false, powerPreference: "high-performance" }}
+        shadows
+        gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }}
         style={{ background: "#000" }}
       >
-        <Lights />
-        <Stars radius={D * 2.5} depth={D * 0.5} count={mobile ? 2500 : 5000} factor={D * 0.09} saturation={0.2} fade />
+        <Lights size={size} />
+        <Stars key={gfx.stars} radius={D * 2.5} depth={D * 0.5} count={Math.round((mobile ? 2500 : 5000) * gfx.stars)} factor={D * 0.09} saturation={0.2} fade />
         <SunDisc size={size} />
         <Suspense fallback={null}>
           <EarthBelow size={size} altitudeKm={scenario.satellite.altitude_km} periodMin={s.orbit.period_min} />
@@ -95,6 +98,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         <>
       <div className="overlay tr">
         <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{t.views.recenter}</button>
+        <GraphicsHud />
         <label className="check">
           <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
         </label>
