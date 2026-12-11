@@ -17,7 +17,7 @@ import { useGraphics } from "./graphics";
 import { isMobile, makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "./earth";
 
 const R = catalog.physics.earth_radius_km;
-const SUN = new THREE.Vector3(1, 0.15, 0.25).normalize();
+export const SUN = new THREE.Vector3(1, 0.15, 0.25).normalize();
 const MAX_DRAWN = 6000;
 
 export function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
@@ -132,12 +132,14 @@ const linkFragment = /* glsl */ `
     gl_FragColor = vec4(color * (0.55 + pulse * 3.0), 1.0);
   }`;
 
-export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true }: {
+export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true, posOut }: {
   slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][]; linkColor?: string;
   /** Sunlit node colour (RGB, may exceed 1 for glow). */
   tint?: number[];
   /** Whether this fleet moves the shared clock (only one fleet should). */
   advance?: boolean;
+  /** Receives the node positions (Earth radii) every frame, for the close-up models. */
+  posOut?: React.MutableRefObject<Float32Array | null>;
 }) {
   const dpr = useThree((s) => s.viewport.dpr);
   const nodes = useMemo(() => {
@@ -208,6 +210,7 @@ export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkC
     }
     nodes.attributes.position.needsUpdate = true;
     nodes.attributes.color.needsUpdate = true;
+    if (posOut) posOut.current = pos;
     const lp = links.attributes.position.array as Float32Array;
     for (let k = 0; k < linkPairs.length; k++) {
       const [a, b] = linkPairs[k];

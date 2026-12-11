@@ -1,108 +1,215 @@
+// Orbit: one page, one globe. Send satellites or constellations to orbit (from the builder or
+// from the catalogue), see each group's limits, and run the mission through time at the
+// chosen speed: the fleet ages on the globe (amber once a limit is passed, gone at re-entry)
+// while the panels follow its compute, battery, dose and propellant.
 import { AnimatePresence, motion } from "motion/react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { catalog, presets, projects } from "../engine/catalog";
+import { evaluateSatellite } from "../engine/satellite";
 import type { SatelliteDesign, Scenario } from "../engine/types";
-import { Group, Select, Slider } from "../components/ConfigPanel";
+import { Select, Slider } from "../components/ConfigPanel";
 import { listDesigns } from "../app/designs";
+import { autoName, nameFor } from "../app/autoName";
 import { busd, fmt, power, usd } from "../format";
 import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
-import ConstellationGlobe from "./ConstellationGlobe";
+import ConstellationGlobe, { type FleetLook, type MissionClock } from "./ConstellationGlobe";
 import GraphicsHud from "../components/GraphicsHud";
-import { LaunchBadge, launchKind, type LaunchKind } from "../app/launch";
+import { LaunchBadge, launchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
+import { EVENT, YEAR_S, lifeOf, spanYears, stateAt } from "./missionState";
+import { simulateOrbit } from "../mission/simulate";
+import TimeChart from "../mission/TimeChart";
 import { explainGradients, explainTraining } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
+import "../mission/mission.css";
 import "./orbit.css";
 
 const KEY = "orbital.orbit.v1";
 
+type Group = OrbitGroup & { auto?: boolean };
 interface State {
-  groups: OrbitGroup[];
+  groups: Group[];
   model: string;
 }
 
-function load(seed: Scenario): State {
+const enc = (x: unknown) => btoa(encodeURIComponent(JSON.stringify(x)));
+const dec = <T,>(s: string) => JSON.parse(decodeURIComponent(atob(s))) as T;
+
+/** Opening state: a shared link (#o=), else this browser's last state, else the design open in the builder. A design sent from the builder (#add=) joins it. */
+function load(seed: Scenario): { st: State; added: string | null } {
+  const h = window.location.hash.slice(1);
+  let st: State | null = null;
   try {
-    const h = window.location.hash.slice(1);
-    if (h.startsWith("o=")) return JSON.parse(decodeURIComponent(atob(h.slice(2)))) as State;
+    if (h.startsWith("o=")) st = dec<State>(h.slice(2));
   } catch {
     /* fall through */
   }
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as State | null;
-    if (s?.groups?.length) return s;
-  } catch {
-    /* fall through */
+  // A link that names a preset (?preset=…) opens that preset, not this browser's last fleet.
+  const sp = new URLSearchParams(window.location.search);
+  const named = sp.has("preset") && sp.get("send") !== "1" && !h;
+  if (!st && !named) {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as State | null;
+      if (s?.groups?.length) st = s;
+    } catch {
+      /* fall through */
+    }
   }
-  return { groups: [newGroup(seed, presetName(seed) || tr("My design", "Mon design"), 0)], model: seed.workload };
+  const q = new URLSearchParams(window.location.search);
+  const send = q.get("send") === "1";
+  if (send) {
+    // A preset sent from an old /mission link: add it once, then drop the flag.
+    q.delete("send");
+    const qs = q.toString();
+    history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`);
+  }
+  if (h.startsWith("add=") || (send && st)) {
+    try {
+      const sc = h.startsWith("add=") ? dec<Scenario>(h.slice(4)) : seed;
+      const base = st ?? { groups: [], model: sc.workload };
+      const { name, auto } = nameFor(sc);
+      const g: Group = { ...newGroup(sc, name, base.groups.length), auto };
+      return { st: { ...base, groups: [...base.groups, g] }, added: g.key };
+    } catch {
+      /* fall through */
+    }
+  }
+  if (st) return { st, added: null };
+  const { name, auto } = nameFor(seed);
+  return { st: { groups: [{ ...newGroup(seed, name || presetName(seed), 0), auto }], model: seed.workload }, added: null };
 }
 
 const days = (d: number | null) => (d === null ? "—" : d > 3650 ? tr(`${fmt(d / 365, 0)} years`, `${fmt(d / 365, 0)} ans`) : tr(`${fmt(d, 0)} days`, `${fmt(d, 0)} jours`));
+const years = (y: number) => tr(`${fmt(y, 1)} yr`, `${fmt(y, 1)} an${y >= 2 ? "s" : ""}`);
+const duration = (d: number) =>
+  !Number.isFinite(d) ? "∞" : d < 60 ? tr(`${fmt(d, 0)} days`, `${fmt(d, 0)} jours`) : d < 730 ? tr(`${fmt(d / 30.4, 0)} months`, `${fmt(d / 30.4, 0)} mois`) : years(d / 365.25);
 
-/** The catalogue a group can be picked from: your designs, known projects, reference architectures. */
+/** Mission clock for people: minutes, hours, days, then years. */
+function clockLabel(s: number) {
+  if (s < 3600) return `${fmt(s / 60, 0)} min`;
+  if (s < 2 * 86400) return `${fmt(Math.floor(s / 3600), 0)} h ${fmt(Math.floor((s % 3600) / 60), 0).padStart(2, "0")}`;
+  if (s < 120 * 86400) return tr(`day ${fmt(Math.floor(s / 86400), 0)}`, `jour ${fmt(Math.floor(s / 86400), 0)}`);
+  return years(s / YEAR_S);
+}
+
+const SPEEDS: { v: number; l: () => string }[] = [
+  { v: 60, l: () => "×60" },
+  { v: 3600, l: () => tr("1 h/s", "1 h/s") },
+  { v: 86400, l: () => tr("1 day/s", "1 j/s") },
+  { v: 30.44 * 86400, l: () => tr("1 mo/s", "1 mois/s") },
+  { v: YEAR_S, l: () => tr("1 yr/s", "1 an/s") },
+];
+
+/** Where a group can come from: the design open in Satellites, your designs, known projects, reference architectures. */
 function sources(current: Scenario) {
   return [
-    { id: "current", name: presetName(current) || tr("Design open in Satellites", "Design ouvert dans Satellites"), scenario: current, kind: tr("Open now", "Ouvert") },
+    { id: "current", name: nameFor(current).name, scenario: current, kind: tr("Open in Satellites", "Ouvert dans Satellites") },
     ...listDesigns().map((d) => ({ id: `mine:${d.id}`, name: d.name, scenario: d.scenario, kind: tr("Your designs", "Vos designs") })),
     ...projects.filter((p) => p.design).map((p) => ({ id: `proj:${p.id}`, name: p.name, scenario: p.design as Scenario, kind: tr("Known projects", "Projets connus") })),
     ...presets.map((p) => ({ id: `pre:${p.id}`, name: presetName(p), scenario: p, kind: tr("Reference", "Référence") })),
   ];
 }
 
-function GroupEditor({ g, onChange, onRemove, open, onToggle, nodes, ok, kind }: {
-  g: OrbitGroup; onChange: (g: OrbitGroup) => void; onRemove: () => void; open: boolean; onToggle: () => void; nodes: number; ok: boolean; kind?: LaunchKind;
-}) {
+function Settings({ g, onChange }: { g: Group; onChange: (g: Group) => void }) {
   const sc = g.scenario;
   const s = sc.satellite;
   const set = (p: Partial<Scenario>) => onChange({ ...g, scenario: { ...sc, ...p } });
   const sat = <K extends keyof SatelliteDesign>(k: K, v: SatelliteDesign[K]) => set({ satellite: { ...s, [k]: v } });
   return (
-    <div className="og">
-      <span className="og-dot" style={{ background: g.color }} />
-      <Group title={g.name} summary={`${fmt(nodes, 0)} × · ${fmt(s.altitude_km, 0)} km${ok ? "" : " · !"}`} open={open} onToggle={onToggle}>
-        <div className="field">
-          <label className="field-label">{tr("Name", "Nom")}</label>
-          <input className="og-name" value={g.name} onChange={(e) => onChange({ ...g, name: e.target.value })} />
-        </div>
-        {kind ? <div className="field"><LaunchBadge k={kind} /></div> : null}
-        <Select label={t.config.orbit} value={s.orbit} options={[{ id: "sso_dawn_dusk", name: t.config.sso }, { id: "inclined", name: t.config.inclined }]} onChange={(v) => sat("orbit", v as SatelliteDesign["orbit"])} />
-        <Slider label={t.config.altitude} unit="km" value={s.altitude_km} min={350} max={1500} step={10} onChange={(v) => sat("altitude_km", v)} />
-        {s.orbit === "inclined" ? <Slider label={t.config.inclination} unit="°" value={s.inclination_deg} min={0} max={120} onChange={(v) => sat("inclination_deg", v)} /> : null}
-        <Select label={t.config.layout} value={sc.fleet.layout} options={[{ id: "walker", name: t.config.walker }, { id: "cluster", name: t.config.cluster }]} onChange={(v) => set({ fleet: { ...sc.fleet, layout: v as "walker" | "cluster" } })} />
-        {sc.fleet.layout === "walker" ? (
-          <>
-            <Slider label={t.config.planes} value={sc.fleet.planes} min={1} max={40} onChange={(v) => set({ fleet: { ...sc.fleet, planes: Math.max(1, Math.round(v)) } })} />
-            <Slider label={t.config.perPlane} value={sc.fleet.per_plane} min={1} max={100} onChange={(v) => set({ fleet: { ...sc.fleet, per_plane: Math.max(1, Math.round(v)) } })} />
-          </>
-        ) : (
-          <>
-            <Slider label={t.config.nodesLabel} value={sc.fleet.per_plane} min={1} max={200} onChange={(v) => set({ fleet: { ...sc.fleet, planes: 1, per_plane: Math.max(1, Math.round(v)) } })} />
-            <Slider label={t.config.spacing} unit="km" value={sc.fleet.cluster_spacing_km} min={0.1} max={500} step={0.1} onChange={(v) => set({ fleet: { ...sc.fleet, cluster_spacing_km: v } })} />
-          </>
-        )}
-        <Slider label={tr("Along the orbit", "Le long de l'orbite")} unit="°" value={g.phaseDeg} min={0} max={359} onChange={(v) => onChange({ ...g, phaseDeg: v })} />
-        <Slider label={tr("Plane rotation", "Rotation du plan")} unit="°" value={g.raanOffsetDeg} min={-180} max={180} onChange={(v) => onChange({ ...g, raanOffsetDeg: v })} />
-        <Select label={t.config.laser} value={s.isl} options={items(catalog.isl_terminals)} onChange={(v) => sat("isl", v)} />
-        <button className="og-remove" onClick={onRemove}>{tr("Remove this group", "Retirer ce groupe")}</button>
-      </Group>
+    <div className="og-set">
+      <div className="field">
+        <label className="field-label">{tr("Name", "Nom")}</label>
+        <input className="og-name" value={g.name} onChange={(e) => onChange({ ...g, name: e.target.value, auto: false })} />
+      </div>
+      <Select label={t.config.orbit} value={s.orbit} options={[{ id: "sso_dawn_dusk", name: t.config.sso }, { id: "inclined", name: t.config.inclined }]} onChange={(v) => sat("orbit", v as SatelliteDesign["orbit"])} />
+      <Slider label={t.config.altitude} unit="km" value={s.altitude_km} min={350} max={1500} step={10} onChange={(v) => sat("altitude_km", v)} />
+      {s.orbit === "inclined" ? <Slider label={t.config.inclination} unit="°" value={s.inclination_deg} min={0} max={120} onChange={(v) => sat("inclination_deg", v)} /> : null}
+      <Select label={t.config.layout} value={sc.fleet.layout} options={[{ id: "walker", name: t.config.walker }, { id: "cluster", name: t.config.cluster }]} onChange={(v) => set({ fleet: { ...sc.fleet, layout: v as "walker" | "cluster" } })} />
+      {sc.fleet.layout === "walker" ? (
+        <>
+          <Slider label={t.config.planes} value={sc.fleet.planes} min={1} max={40} onChange={(v) => set({ fleet: { ...sc.fleet, planes: Math.max(1, Math.round(v)) } })} />
+          <Slider label={t.config.perPlane} value={sc.fleet.per_plane} min={1} max={100} onChange={(v) => set({ fleet: { ...sc.fleet, per_plane: Math.max(1, Math.round(v)) } })} />
+        </>
+      ) : (
+        <>
+          <Slider label={t.config.nodesLabel} value={sc.fleet.per_plane} min={1} max={200} onChange={(v) => set({ fleet: { ...sc.fleet, planes: 1, per_plane: Math.max(1, Math.round(v)) } })} />
+          <Slider label={t.config.spacing} unit="km" value={sc.fleet.cluster_spacing_km} min={0.1} max={500} step={0.1} onChange={(v) => set({ fleet: { ...sc.fleet, cluster_spacing_km: v } })} />
+        </>
+      )}
+      <Slider label={tr("Along the orbit", "Le long de l'orbite")} unit="°" value={g.phaseDeg} min={0} max={359} onChange={(v) => onChange({ ...g, phaseDeg: v })} />
+      <Slider label={tr("Plane rotation", "Rotation du plan")} unit="°" value={g.raanOffsetDeg} min={-180} max={180} onChange={(v) => onChange({ ...g, raanOffsetDeg: v })} />
+      <Select label={t.config.laser} value={s.isl} options={items(catalog.isl_terminals)} onChange={(v) => sat("isl", v)} />
+      <a className="og-open" href={`/station#s=${enc(sc)}`}>{tr("Open in Satellites", "Ouvrir dans Satellites")} →</a>
+    </div>
+  );
+}
+
+function Tile({ v, l, sub, tone }: { v: string; l: string; sub?: string; tone?: "ok" | "warn" | "bad" }) {
+  return (
+    <div className={`mt-tile ${tone ? `t-${tone}` : ""}`}>
+      <div className="mt-v num">{v}</div>
+      <div className="mt-l">{l}</div>
+      {sub ? <div className="mt-s">{sub}</div> : null}
     </div>
   );
 }
 
 export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webgl: boolean; focus: boolean }) {
-  const [st, setSt] = useState<State>(() => load(seed));
-  const [open, setOpen] = useState<string | null>(null);
+  const [boot] = useState(() => load(seed));
+  const [st, setSt] = useState<State>(boot.st);
+  const [sel, setSel] = useState<string | null>(boot.added ?? boot.st.groups[0]?.key ?? null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [speed, setSpeed] = useState(60);
+  const [tab, setTab] = useState<"life" | "train">(boot.added ? "life" : "train");
   const [sheet, setSheet] = useState<SheetData | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  /** Group the camera rides along with (close-up), by key. */
+  const [near, setNear] = useState<string | null>(null);
+
   const groups = useMemo(() => st.groups.map((g) => ({ ...g, scenario: { ...g.scenario, workload: st.model } })), [st]);
+  const nearIdx = near ? groups.findIndex((g) => g.key === near) : -1;
   const deferred = useDeferredValue(groups);
   const cs = useMemo(() => contacts(deferred), [deferred]);
   const comb = useMemo(() => combine(groups, cs), [groups, cs]);
+  const lives = useMemo(() => deferred.map((g) => lifeOf(g.scenario)), [deferred]);
+  const maxYears = Math.max(0.5, ...lives.map(spanYears));
 
-  // Persist in the URL (shareable) and in this browser.
+  // ---------- mission clock ----------
+  const clock = useRef<MissionClock>({ vis: 0, age: 0, speed: 86400, playing: true, maxAge: maxYears * YEAR_S });
+  const [speed, setSpeedState] = useState(clock.current.speed);
+  const [playing, setPlaying] = useState(true);
+  const [age, setAge] = useState(0);
+  clock.current.maxAge = maxYears * YEAR_S;
+  clock.current.onEnd = () => setPlaying(false);
+  useEffect(() => {
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      const c = clock.current;
+      // Without WebGL there is no globe to run the clock: advance the mission age here.
+      if (!webgl && c.playing) {
+        c.age = Math.min(c.maxAge, c.age + Math.min((now - last) / 1000, 0.5) * c.speed);
+        if (c.age >= c.maxAge) { c.playing = false; c.onEnd?.(); }
+      }
+      last = now;
+      setAge(c.age);
+    }, 200);
+    return () => clearInterval(id);
+  }, [webgl]);
+  const setSpeed = (v: number) => { clock.current.speed = v; setSpeedState(v); };
+  const play = (on: boolean) => {
+    if (on && clock.current.age >= clock.current.maxAge) clock.current.age = 0;
+    clock.current.playing = on;
+    setPlaying(on);
+  };
+  const seek = (s: number) => { clock.current.age = s; setAge(s); };
+  const ageY = age / YEAR_S;
+  const states = useMemo(() => lives.map((l) => stateAt(l, ageY)), [lives, ageY]);
+  const looks = useMemo<FleetLook[]>(() => states.map((s) => ({ alive: s.alive, tone: s.passed.some((e) => e.id !== "reentry") || s.compute < 0.98 ? "warn" : "ok" })), [states]);
+
+  // ---------- persistence: shareable URL and this browser ----------
   const write = useRef(() => {});
   write.current = () => {
     try {
@@ -110,8 +217,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
     } catch {
       /* ignore */
     }
-    const q = window.location.search;
-    history.replaceState(null, "", `/orbit${q}#o=${btoa(encodeURIComponent(JSON.stringify(st)))}`);
+    history.replaceState(null, "", `/orbit${window.location.search}#o=${enc(st)}`);
   };
   useEffect(() => {
     const id = setTimeout(() => write.current(), 300);
@@ -119,57 +225,90 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   }, [st]);
   useEffect(() => () => write.current(), []);
 
-  const setGroup = (i: number, g: OrbitGroup) => setSt((s) => ({ ...s, groups: s.groups.map((x, k) => (k === i ? g : x)) }));
+  const setGroup = (key: string, g: Group) =>
+    setSt((s) => ({ ...s, groups: s.groups.map((x) => (x.key === key ? (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: s.model }) } : g) : x)) }));
+  const remove = (key: string) => {
+    setSt((s) => ({ ...s, groups: s.groups.filter((x) => x.key !== key) }));
+    if (sel === key) setSel(st.groups.find((x) => x.key !== key)?.key ?? null);
+    if (near === key) setNear(null);
+  };
   const srcs = useMemo(() => (adding ? sources(seed) : []), [adding, seed]);
   const add = (id: string) => {
     const src = srcs.find((x) => x.id === id);
     if (!src) return;
-    setSt((s) => ({ ...s, groups: [...s.groups, newGroup(src.scenario, src.name, s.groups.length)] }));
+    const { name, auto } = nameFor(src.scenario);
+    const g: Group = { ...newGroup(src.scenario, src.id === "current" || auto ? name : src.name, st.groups.length), auto: src.id === "current" ? auto : false };
+    setSt((s) => ({ ...s, groups: [...s.groups, g] }));
+    setSel(g.key);
     setAdding(false);
+    setTab("life");
+    seek(0);
+    play(true);
   };
 
-  const ok = (i: number) => {
-    const r = comb.results[i];
-    return !r.limits.some((l) => (l.id === "isl_bandwidth" || l.id === "isl_range") && l.ratio > 1);
-  };
   const T = comb.totals;
   const best = comb.best;
+  const si = Math.max(0, groups.findIndex((g) => g.key === sel));
+  const sg = groups[si];
+  const life = lives[si] ?? (sg ? lifeOf(sg.scenario) : null);
+  const now = states[si];
+  const satRes = useMemo(() => (sg ? evaluateSatellite(sg.scenario.satellite, catalog) : null), [sg]);
+  const orbit = useMemo(() => (sg && satRes ? simulateOrbit(sg.scenario.satellite, catalog, undefined, satRes) : null), [sg, satRes]);
+
+  const timebar = (
+    <div className="tbar">
+      <button className="tbar-play" onClick={() => play(!playing)} aria-label={playing ? tr("Pause", "Pause") : tr("Play", "Lecture")}>
+        {playing ? (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></svg>
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+        )}
+      </button>
+      <div className="tbar-time">
+        <b className="num">{clockLabel(age)}</b>
+        <span>{tr("in orbit", "en orbite")}</span>
+      </div>
+      <input
+        className="tbar-scrub"
+        type="range"
+        min={0}
+        max={1000}
+        value={Math.round((age / (maxYears * YEAR_S)) * 1000)}
+        onChange={(e) => seek((Number(e.target.value) / 1000) * maxYears * YEAR_S)}
+        aria-label={tr("Mission time", "Temps de mission")}
+        style={{ ["--p" as string]: `${(age / (maxYears * YEAR_S)) * 100}%` }}
+      />
+      <div className="lang tbar-speed" role="group" aria-label={tr("Speed", "Vitesse")}>
+        {SPEEDS.map((x) => (
+          <button key={x.v} className={speed === x.v ? "on" : ""} onClick={() => setSpeed(x.v)}>{x.l()}</button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <>
       <div className="lab-stage">
-        {webgl ? <ConstellationGlobe groups={groups} results={comb.results} speed={speed} /> : <div className="nogl"><div><b>{t.lab.noglTitle}</b>{t.lab.noglBody}</div></div>}
+        {webgl ? <ConstellationGlobe groups={groups} results={comb.results} clock={clock} looks={looks} focus={nearIdx >= 0 ? nearIdx : null} /> : <div className="nogl"><div><b>{t.lab.noglTitle}</b>{t.lab.noglBody}</div></div>}
         <div className="overlay tr">
-          <div className="row" style={{ gridTemplateColumns: "1fr 150px", margin: 0 }}>
-            <label>{t.views.time} ×{speed}</label>
-            <input type="range" min={0} max={600} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
-          </div>
           <GraphicsHud />
         </div>
+        {nearIdx >= 0 ? (
+          <button className="og-back btn btn-sm" onClick={() => setNear(null)}>
+            <span aria-hidden>←</span> {tr("Back to the globe", "Retour au globe")}
+            <span className="og-back-name">{groups[nearIdx].name}</span>
+          </button>
+        ) : null}
+        {timebar}
       </div>
       <AnimatePresence initial={false}>
         {!focus ? (
           <motion.aside key="ol" className="panel panel-left" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
             <div className="panel-section">
               <div className="eyebrow">{tr("In orbit", "En orbite")}</div>
-              <Select label={tr("Model to train", "Modèle à entraîner")} value={st.model} options={items(catalog.models)} onChange={(v) => setSt((s) => ({ ...s, model: v }))} />
-            </div>
-            <div className="groups og-list">
-              {st.groups.map((g, i) => (
-                <GroupEditor
-                  key={g.key}
-                  g={g}
-                  nodes={comb.results[i]?.fleet.nodes ?? 0}
-                  kind={comb.results[i] ? launchKind(comb.results[i], g.scenario) : undefined}
-                  ok={ok(i)}
-                  open={open === g.key}
-                  onToggle={() => setOpen((o) => (o === g.key ? null : g.key))}
-                  onChange={(ng) => setGroup(i, ng)}
-                  onRemove={() => setSt((s) => ({ ...s, groups: s.groups.filter((x) => x.key !== g.key) }))}
-                />
-              ))}
-            </div>
-            <div className="panel-section og-add">
+              <button className={`btn btn-sm full ${adding ? "btn-ghost" : "btn-primary"}`} onClick={() => setAdding((a) => !a)}>
+                {adding ? tr("Cancel", "Annuler") : tr("+ Send to orbit", "+ Envoyer en orbite")}
+              </button>
               {adding ? (
                 <div className="og-pick">
                   {[...new Set(srcs.map((x) => x.kind))].map((kind) => (
@@ -180,113 +319,228 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                       ))}
                     </div>
                   ))}
-                  <button className="og-remove" onClick={() => setAdding(false)}>{tr("Cancel", "Annuler")}</button>
                 </div>
-              ) : (
-                <button className="btn btn-ghost btn-sm full" onClick={() => setAdding(true)}>
-                  {tr("Add satellites", "Ajouter des satellites")}
-                </button>
-              )}
+              ) : null}
+            </div>
+            <div className="og-list">
+              {groups.map((g, i) => {
+                const r = comb.results[i];
+                const k = r ? launchKind(r, g.scenario) : null;
+                const s = states[i];
+                const on = sel === g.key;
+                return (
+                  <div key={g.key} className={`og-item ${on ? "sel" : ""}`}>
+                    <div className="og-item-head" role="button" tabIndex={0} onClick={() => setSel(g.key)} onKeyDown={(e) => e.key === "Enter" && setSel(g.key)}>
+                      <span className="og-dot sm" style={{ background: g.color, color: g.color }} />
+                      <div className="og-item-txt">
+                        <div className="og-item-name">{g.name}</div>
+                        <div className="og-item-sub num">
+                          {fmt(r?.fleet.nodes ?? 0, 0)} × · {fmt(g.scenario.satellite.altitude_km, 0)} km
+                          {s && !s.alive ? <span className="og-st bad"> · {tr("re-entered", "rentré")}</span> : s && s.compute < 0.98 ? <span className="og-st warn"> · {fmt(s.compute * 100, 0)} %</span> : null}
+                        </div>
+                      </div>
+                      <button className={`og-ico ${near === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); setNear((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Close-up on a satellite", "Voir un satellite de près")}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5M11 8v6M8 11h6" /></svg>
+                      </button>
+                      <button className={`og-ico ${editing === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); setEditing((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Settings", "Réglages")}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+                      </button>
+                      <button className="og-ico del" onClick={(e) => { e.stopPropagation(); remove(g.key); }} aria-label={tr("Remove from orbit", "Retirer de l'orbite")}>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+                      </button>
+                    </div>
+                    {editing === g.key ? (
+                      <div className="og-item-body">
+                        {k ? <div className="field"><LaunchBadge k={k} /></div> : null}
+                        <Settings g={st.groups[i]} onChange={(ng) => setGroup(g.key, ng)} />
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {!groups.length ? <p className="og-empty">{tr("Nothing in orbit yet. Send a satellite or a constellation.", "Rien en orbite pour l'instant. Envoyez un satellite ou une constellation.")}</p> : null}
+            </div>
+            <div className="panel-section">
+              <Select label={tr("Model to train", "Modèle à entraîner")} value={st.model} options={items(catalog.models)} onChange={(v) => setSt((s) => ({ ...s, model: v, groups: s.groups.map((g) => (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: v }) } : g)) }))} />
             </div>
           </motion.aside>
         ) : null}
         {!focus ? (
           <motion.aside key="or" className="panel panel-right" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="panel-section">
-              <div className="eyebrow">{tr("Training time", "Durée d'entraînement")}</div>
-              <div
-                className={`og-big num${best ? " og-click" : ""}`}
-                role={best ? "button" : undefined}
-                tabIndex={best ? 0 : undefined}
-                title={best ? tr("Click for the full calculation", "Cliquez pour tout le calcul") : undefined}
-                onClick={() => {
-                  if (!best) return;
-                  const k = best.cluster[0];
-                  const gpus = best.cluster.reduce((x, i) => x + comb.results[i].fleet.gpus, 0);
-                  setSheet({ title: tr("Training time", "Durée d'entraînement"), ex: explainTraining(groups[k].scenario, comb.results[k], best.days, gpus) });
-                }}
-              >
-                {best ? days(best.days) : "—"}
+            <div className="panel-section og-tabs">
+              <div className="lang">
+                <button className={tab === "life" ? "on" : ""} onClick={() => setTab("life")}>{tr("Life in orbit", "Vie en orbite")}</button>
+                <button className={tab === "train" ? "on" : ""} onClick={() => setTab("train")}>{tr("Training", "Entraînement")}</button>
               </div>
-              <p className="og-sub">
-                {best
-                  ? best.cluster.length > 1
-                    ? tr(`${best.cluster.length} groups linked by laser train together (DiLoCo).`, `${best.cluster.length} groupes reliés par laser entraînent ensemble (DiLoCo).`)
-                    : tr(`Fastest group alone: ${groups[best.cluster[0]].name}.`, `Groupe le plus rapide seul : ${groups[best.cluster[0]].name}.`)
-                  : tr("No group can train this model: it does not fit or its links are too slow.", "Aucun groupe ne peut entraîner ce modèle : il ne tient pas ou les liens sont trop lents.")}
-              </p>
-            </div>
-            <div className="kpis og-kpis">
-              <div><b className="num">{fmt(T.nodes, 0)}</b><span>{tr("nodes", "nœuds")}</span></div>
-              <div><b className="num">{power(T.power_mw * 1000)}</b><span>{tr("of compute", "de calcul")}</span></div>
-              <div><b className="num">{T.capex >= 1e9 ? busd(T.capex / 1e9) : usd(T.capex)}</b><span>{tr("hardware + launch", "matériel + lancement")}</span></div>
-              <div><b className="num">{fmt((T.power_mw * 1e6) / Math.max(1, T.capex) * 1000, 1)}</b><span>{tr("W per k$", "W par k$")}</span></div>
             </div>
 
-            <div className="panel-section">
-              <div className="eyebrow">{tr("Inside each group", "Dans chaque groupe")}</div>
-              {groups.map((g, i) => {
-                const r = comb.results[i];
-                const range = r.limits.find((l) => l.id === "isl_range");
-                const bw = r.limits.find((l) => l.id === "isl_bandwidth");
-                return (
+            {tab === "life" && sg && life && now ? (
+              <>
+                <div className="panel-section">
+                  <div className="og-life-head">
+                    <span className="og-dot sm" style={{ background: sg.color }} />
+                    <span className="og-life-name">{sg.name}</span>
+                  </div>
+                  <div className={`og-big num ${!now.alive ? "t-bad" : now.compute < 0.98 ? "t-warn" : ""}`}>{now.alive ? `${fmt(now.compute * 100, 0)} %` : tr("Re-entered", "Rentré")}</div>
+                  <p className="og-sub">
+                    {now.alive
+                      ? tr(`of full compute at ${clockLabel(age)}.`, `du calcul complet à ${clockLabel(age)}.`)
+                      : tr("Drag brought it down: it burned up in the atmosphere.", "La traînée l'a fait redescendre : il a brûlé dans l'atmosphère.")}
+                    {now.next && now.alive ? tr(` Next: ${EVENT[now.next.id][0].toLowerCase()} at ${years(now.next.years)}.`, ` Prochain : ${EVENT[now.next.id][1].toLowerCase()} à ${years(now.next.years)}.`) : ""}
+                  </p>
+                </div>
+                <div className="og-tiles">
+                  <Tile v={life.events[0] ? years(life.events[0].years) : "—"} l={tr("First limit", "Première limite")} sub={life.events[0] ? tr(EVENT[life.events[0].id][0], EVENT[life.events[0].id][1]) : tr("none within 1.5× its life", "aucune avant 1,5× sa vie")} tone={life.events[0] && life.events[0].years < life.lifetime_years - 0.05 ? "bad" : undefined} />
+                  <Tile v={`${fmt(life.dose_krad_lifetime * Math.min(1, ageY / life.lifetime_years), 2)} krad`} l={tr("Dose so far", "Dose reçue")} sub={tr(`HBM tolerates ~${fmt(satRes?.radiation.tid_tolerance_krad ?? 0, 0)} krad`, `la HBM tolère ~${fmt(satRes?.radiation.tid_tolerance_krad ?? 0, 0)} krad`)} />
+                  <Tile v={fmt(life.crashes_lifetime * Math.min(1.5, ageY / life.lifetime_years), 0)} l={tr("GPU or host crashes", "Plantages GPU ou hôte")} sub={tr("from protons, so far", "dus aux protons, jusqu'ici")} />
+                  <Tile v={duration(life.reentry_days)} l={tr("Re-entry without thrust", "Rentrée sans poussée")} sub={tr(`sinks ${fmt(life.decay_km_per_day * 1000, 0)} m a day`, `descend de ${fmt(life.decay_km_per_day * 1000, 0)} m par jour`)} tone={Number.isFinite(life.thruster_duty) ? undefined : "warn"} />
+                </div>
+                <div className="panel-section og-chart">
+                  <TimeChart
+                    title={tr("Share of each limit used (%)", "Part de chaque limite consommée (%)")}
+                    x={life.samples.map((x) => x.years)}
+                    series={([
+                      ["power", tr("Power", "Puissance"), "#338ced"],
+                      ["battery", tr("Battery", "Batterie"), "#e76624"],
+                      ["dose", tr("Dose", "Dose"), "#00a888"],
+                      ["propellant", tr("Propellant", "Ergol"), "#d28e05"],
+                      ["debris", tr("Debris", "Débris"), "#e24d8b"],
+                    ] as const).filter(([k]) => life.samples.some((x) => x.use[k] > 0.001)).map(([k, label, color]) => ({ id: k, label, color, values: life.samples.map((x) => Math.min(200, x.use[k] * 100)) }))}
+                    yMin={0}
+                    yMax={150}
+                    yTicks={[0, 50, 100, 150]}
+                    refs={[{ y: 100, label: tr("limit", "limite") }]}
+                    vlines={[{ x: Math.min(ageY, spanYears(life)), label: tr("now", "maintenant") }, { x: life.lifetime_years, label: tr("design life", "durée de vie") }]}
+                    fmtY={(v) => fmt(v, 0)}
+                    fmtX={(v) => years(v)}
+                    xTicks={[0, life.lifetime_years / 2, life.lifetime_years, spanYears(life)].map((v) => Number(v.toFixed(1)))}
+                    hover={hover}
+                    onHover={setHover}
+                    height={170}
+                  />
+                </div>
+                <div className="panel-section">
+                  <div className="eyebrow">{tr("What happens, and when", "Ce qui arrive, et quand")}</div>
+                  <ol className="og-events">
+                    {life.events.length ? life.events.map((e) => (
+                      <li key={e.id} className={e.years <= ageY ? "done" : ""} onClick={() => seek(e.years * YEAR_S)}>
+                        <span className="num">{years(e.years)}</span>
+                        <b>{tr(EVENT[e.id][0], EVENT[e.id][1])}</b>
+                      </li>
+                    )) : <li><b>{tr("Nothing fails within 1.5× its design life.", "Rien ne lâche avant 1,5× sa durée de vie.")}</b></li>}
+                  </ol>
+                </div>
+                {orbit ? (
+                  <div className="panel-section">
+                    <div className="eyebrow">{tr("One orbit", "Une orbite")}</div>
+                    <div className="og-orbit">
+                      <div><b className="num">{orbit.eclipse_min > 0.05 ? `${fmt(orbit.eclipse_min, 0)} min` : tr("none", "aucune")}</b><span>{tr("eclipse", "éclipse")} / {fmt(orbit.period_min, 0)} min</span></div>
+                      <div><b className={`num ${orbit.brownout ? "t-bad" : ""}`}>{fmt(orbit.soc_min * 100, 0)} %</b><span>{tr("battery, lowest", "batterie au plus bas")}</span></div>
+                      <div><b className={`num ${orbit.junction_max_k > orbit.junction_limit_k ? "t-bad" : ""}`}>{fmt(orbit.junction_max_k, 0)} K</b><span>{tr(`GPU peak / ${fmt(orbit.junction_limit_k, 0)} K`, `pic GPU / ${fmt(orbit.junction_limit_k, 0)} K`)}</span></div>
+                      <div><b className="num">{fmt(orbit.compute_delivered * 100, 0)} %</b><span>{tr("compute delivered", "calcul fourni")}</span></div>
+                    </div>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {tab === "life" && !sg ? <div className="panel-section"><p className="og-sub">{tr("Send something to orbit to watch it live.", "Envoyez quelque chose en orbite pour le voir vivre.")}</p></div> : null}
+
+            {tab === "train" ? (
+              <>
+                <div className="panel-section">
+                  <div className="eyebrow">{tr("Training time", "Durée d'entraînement")}</div>
                   <div
-                    key={g.key}
-                    className="og-row og-click"
-                    role="button"
-                    tabIndex={0}
-                    title={tr("Click for the full calculation", "Cliquez pour tout le calcul")}
-                    onClick={() =>
-                      setSheet(
-                        r.fleet.nodes > 1
-                          ? { title: `${g.name} · ${tr("gradient exchange", "échange des gradients")}`, ex: explainGradients(g.scenario, r), head: bw ? { value: fmt(bw.value, 2), limit: `${fmt(bw.limit, 2)} Tb/s`, ratio: bw.ratio } : undefined }
-                          : { title: `${g.name} · ${tr("training time", "durée d'entraînement")}`, ex: explainTraining(g.scenario, r, r.workload.train_days) },
-                      )
-                    }
+                    className={`og-big num${best ? " og-click" : ""}`}
+                    role={best ? "button" : undefined}
+                    tabIndex={best ? 0 : undefined}
+                    onClick={() => {
+                      if (!best) return;
+                      const k = best.cluster[0];
+                      const gpus = best.cluster.reduce((x, i) => x + comb.results[i].fleet.gpus, 0);
+                      setSheet({ title: tr("Training time", "Durée d'entraînement"), ex: explainTraining(groups[k].scenario, comb.results[k], best.days, gpus) });
+                    }}
                   >
-                    <span className="og-dot sm" style={{ background: g.color }} />
-                    <span className="og-row-name">{g.name}</span>
-                    <span className="og-row-val num">
-                      {r.fleet.nodes < 2 ? (
-                        <span className="muted">{tr("single node", "nœud unique")}</span>
-                      ) : (
-                        <>
-                          <span style={{ color: range && range.ratio > 1 ? "var(--bad)" : "var(--ok)" }}>{fmt(r.fleet.neighbour_km, r.fleet.neighbour_km < 10 ? 2 : 0)} / {fmt(groupIsl(g).range_km, 0)} km</span>
-                          {bw ? <span style={{ color: bw.ratio > 1 ? "var(--bad)" : "var(--ok)" }}> · {fmt(bw.value, 2)} / {fmt(bw.limit, 2)} Tb/s</span> : null}
-                        </>
+                    {best ? days(best.days) : "—"}
+                  </div>
+                  <p className="og-sub">
+                    {best
+                      ? best.cluster.length > 1
+                        ? tr(`${best.cluster.length} groups linked by laser train together (DiLoCo).`, `${best.cluster.length} groupes reliés par laser entraînent ensemble (DiLoCo).`)
+                        : tr(`Fastest group alone: ${groups[best.cluster[0]].name}.`, `Groupe le plus rapide seul : ${groups[best.cluster[0]].name}.`)
+                      : tr("No group can train this model: it does not fit or its links are too slow.", "Aucun groupe ne peut entraîner ce modèle : il ne tient pas ou les liens sont trop lents.")}
+                  </p>
+                </div>
+                <div className="kpis og-kpis">
+                  <div><b className="num">{fmt(T.nodes, 0)}</b><span>{tr("nodes", "nœuds")}</span></div>
+                  <div><b className="num">{power(T.power_mw * 1000)}</b><span>{tr("of compute", "de calcul")}</span></div>
+                  <div><b className="num">{T.capex >= 1e9 ? busd(T.capex / 1e9) : usd(T.capex)}</b><span>{tr("hardware + launch", "matériel + lancement")}</span></div>
+                  <div><b className="num">{fmt(((T.power_mw * 1e6) / Math.max(1, T.capex)) * 1000, 1)}</b><span>{tr("W per k$", "W par k$")}</span></div>
+                </div>
+                <div className="panel-section">
+                  <div className="eyebrow">{tr("Inside each group", "Dans chaque groupe")}</div>
+                  {groups.map((g, i) => {
+                    const r = comb.results[i];
+                    const range = r.limits.find((l) => l.id === "isl_range");
+                    const bw = r.limits.find((l) => l.id === "isl_bandwidth");
+                    return (
+                      <div
+                        key={g.key}
+                        className="og-row og-click"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() =>
+                          setSheet(
+                            r.fleet.nodes > 1
+                              ? { title: `${g.name} · ${tr("gradient exchange", "échange des gradients")}`, ex: explainGradients(g.scenario, r), head: bw ? { value: fmt(bw.value, 2), limit: `${fmt(bw.limit, 2)} Tb/s`, ratio: bw.ratio } : undefined }
+                              : { title: `${g.name} · ${tr("training time", "durée d'entraînement")}`, ex: explainTraining(g.scenario, r, r.workload.train_days) },
+                          )
+                        }
+                      >
+                        <span className="og-dot sm" style={{ background: g.color }} />
+                        <span className="og-row-name">{g.name}</span>
+                        <span className="og-row-val num">
+                          {r.fleet.nodes < 2 ? (
+                            <span className="muted">{tr("single node", "nœud unique")}</span>
+                          ) : (
+                            <>
+                              <span style={{ color: range && range.ratio > 1 ? "var(--bad)" : "var(--ok)" }}>{fmt(r.fleet.neighbour_km, r.fleet.neighbour_km < 10 ? 2 : 0)} / {fmt(groupIsl(g).range_km, 0)} km</span>
+                              {bw ? <span style={{ color: bw.ratio > 1 ? "var(--bad)" : "var(--ok)" }}> · {fmt(bw.value, 2)} / {fmt(bw.limit, 2)} Tb/s</span> : null}
+                            </>
+                          )}
+                        </span>
+                        <span className="og-row-days num">{days(r.workload.train_days)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+                {cs.length ? (
+                  <div className="panel-section">
+                    <div className="eyebrow">{tr("Between groups", "Entre les groupes")}</div>
+                    {cs.map((c) => (
+                      <div key={`${c.a}-${c.b}`} className="og-row">
+                        <span className="og-pair">
+                          <span className="og-dot sm" style={{ background: groups[c.a].color }} />
+                          <span className="og-dot sm" style={{ background: groups[c.b].color }} />
+                        </span>
+                        <span className="og-row-name">
+                          {fmt(c.minKm, c.minKm < 10 ? 1 : 0)}–{fmt(c.maxKm, 0)} km
+                          <span className="muted"> · {tr("reach", "portée")} {fmt(c.rangeKm, 0)} km</span>
+                        </span>
+                        <span className="og-row-days num" style={{ color: c.inRange >= MIN_CONTACT ? "var(--ok)" : c.inRange > 0 ? "var(--warn)" : "var(--bad)" }}>
+                          {fmt(c.inRange * 100, 0)} %
+                        </span>
+                      </div>
+                    ))}
+                    <p className="og-foot">
+                      {tr(
+                        `Share of the time the closest nodes are within laser range. Groups linked at least ${MIN_CONTACT * 100} % of the time can share one training run.`,
+                        `Part du temps où les nœuds les plus proches sont à portée laser. Les groupes reliés au moins ${MIN_CONTACT * 100} % du temps peuvent partager un même entraînement.`,
                       )}
-                    </span>
-                    <span className="og-row-days num">{days(r.workload.train_days)}</span>
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-
-            {cs.length ? (
-              <div className="panel-section">
-                <div className="eyebrow">{tr("Between groups", "Entre les groupes")}</div>
-                {cs.map((c) => (
-                  <div key={`${c.a}-${c.b}`} className="og-row">
-                    <span className="og-pair">
-                      <span className="og-dot sm" style={{ background: groups[c.a].color }} />
-                      <span className="og-dot sm" style={{ background: groups[c.b].color }} />
-                    </span>
-                    <span className="og-row-name">
-                      {fmt(c.minKm, c.minKm < 10 ? 1 : 0)}–{fmt(c.maxKm, 0)} km
-                      <span className="muted"> · {tr("reach", "portée")} {fmt(c.rangeKm, 0)} km</span>
-                    </span>
-                    <span className="og-row-days num" style={{ color: c.inRange >= MIN_CONTACT ? "var(--ok)" : c.inRange > 0 ? "var(--warn)" : "var(--bad)" }}>
-                      {fmt(c.inRange * 100, 0)} %
-                    </span>
-                  </div>
-                ))}
-                <p className="og-foot">
-                  {tr(
-                    `Share of the time the closest nodes are within laser range. Groups linked at least ${MIN_CONTACT * 100} % of the time can share one training run.`,
-                    `Part du temps où les nœuds les plus proches sont à portée laser. Les groupes reliés au moins ${MIN_CONTACT * 100} % du temps peuvent partager un même entraînement.`,
-                  )}
-                </p>
-              </div>
+                ) : null}
+              </>
             ) : null}
           </motion.aside>
         ) : null}

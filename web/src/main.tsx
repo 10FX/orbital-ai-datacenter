@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { getLang, onLangChange } from "./i18n";
 import "./styles.css";
 
-// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /mission (test in orbit) and /validation. /assembly opens the Station builder on a design big enough to be assembled.
+// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /validation (/mission, the old test in orbit, opens /orbit). /assembly opens the Station builder on a design big enough to be assembled.
 // Old links keep working: "/" with ?view=/?preset=/#s= and "/lab" open the simulator.
 const legacy = /[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=");
 if (location.pathname === "/" && legacy) {
@@ -23,14 +23,21 @@ if (location.pathname.startsWith("/assembly")) {
   q.set("mode", "assembly");
   history.replaceState(null, "", `/station?${q.toString()}${location.hash}`);
 }
+// Test in orbit now lives on the Orbit page: the design is sent to orbit there.
+if (location.pathname.startsWith("/mission")) {
+  const q = new URLSearchParams(location.search);
+  const h = location.hash.startsWith("#s=") ? `#add=${location.hash.slice(3)}` : "";
+  if (!h && q.get("preset")) q.set("send", "1");
+  const qs = q.toString();
+  history.replaceState(null, "", `/orbit${qs ? `?${qs}` : ""}${h}`);
+}
 const path = location.pathname.replace(/\/+$/, "") || "/";
-const page = path.startsWith("/mission") ? "mission" : path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
+const page = path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
 
 const Landing = lazy(() => import("./site/Landing"));
 const Lab = lazy(() => import("./lab/Lab"));
 const Components = lazy(() => import("./pages/Components"));
 const Validation = lazy(() => import("./validation/Validation"));
-const Mission = lazy(() => import("./mission/MissionPage"));
 
 function Root() {
   const [lang, setLang] = useState(getLang);
@@ -38,7 +45,6 @@ function Root() {
   // Changing language remounts the page; the app pages restore their state from the URL.
   if (page === "components") return <Components key={lang} />;
   if (page === "validation") return <Validation key={lang} />;
-  if (page === "mission") return <Mission key={lang} />;
   return page === "lab" ? <Lab key={lang} /> : <Landing key={lang} />;
 }
 

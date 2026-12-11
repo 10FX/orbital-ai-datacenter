@@ -24,7 +24,7 @@ export function useEarthTextures(hd = false) {
   const [day, night] = tex;
   day.colorSpace = THREE.SRGBColorSpace;
   night.colorSpace = THREE.SRGBColorSpace;
-  for (const t of tex) t.anisotropy = hd ? 8 : 4;
+  for (const t of tex) t.anisotropy = hd ? 16 : 4;
   return tex;
 }
 
@@ -75,6 +75,8 @@ const surfaceFragment = /* glsl */ `
   // Packed map: relief in R, roughness in G (smooth = ocean), clouds in B.
   float cloudAt(vec2 uv) { return texture2D(cloudMap, uv).b; }
   float detailFade() { return 1.0 - smoothstep(0.25, 1.0, length(fwidth(vObj)) * 900.0); }
+  // A finer layer that only shows up very close, when zooming down to the satellites.
+  float fineFade() { return 1.0 - smoothstep(0.25, 1.0, length(fwidth(vObj)) * 4200.0); }
   float oceanAt(vec2 uv) { return smoothstep(0.35, 0.12, texture2D(specMap, uv).g); }
   vec2 slope(vec2 uv) {
     vec2 px = vec2(1.0 / 4096.0, 1.0 / 2048.0);
@@ -109,6 +111,12 @@ const surfaceFragment = /* glsl */ `
       float d1 = fbm(vObj * 900.0);
       float d2 = fbm(vObj * 520.0 + 7.3);
       albedo *= mix(1.0, 0.82 + 0.36 * d1, fade);
+      float ff = fineFade();
+      if (ff > 0.0) {
+        float d3 = fbm(vObj * 4200.0 + 3.1);
+        albedo *= mix(1.0, 0.86 + 0.28 * d3, ff);
+        clouds = clamp(clouds + (d3 - 0.5) * 0.6 * clouds * (1.0 - clouds) * 4.0 * ff, 0.0, 1.0);
+      }
       // Break up cloud edges into smaller cells.
       clouds = clamp(clouds + (d2 - 0.5) * 0.9 * clouds * (1.0 - clouds) * 4.0 * fade, 0.0, 1.0);
     }
