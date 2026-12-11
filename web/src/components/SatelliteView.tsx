@@ -13,7 +13,7 @@ import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR } from "../i18n/domain";
 import Effects from "./Effects";
 import GraphicsHud from "./GraphicsHud";
-import KeyFly from "./KeyFly";
+import KeyFly, { NAV_BUTTONS } from "./KeyFly";
 import { useGraphics } from "./graphics";
 import { isMobile } from "./earth";
 import { KitProvider, useKit } from "./hardware/kit";
@@ -84,7 +84,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         {grid ? (
           <Grid position={station ? [-20, 0, 0] : [0, -size * 0.9 - 0.5, 0]} rotation={station ? [0, 0, Math.PI / 2] : [0, 0, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
         ) : null}
-        <OrbitControls makeDefault enableDamping autoRotate={spin} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
+        <OrbitControls makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
         <CameraKeeper size={size} reset={reset} />
         {bare ? null : <KeyFly scale={size} />}
         <Effects bloom={0.9} threshold={0.9} />
