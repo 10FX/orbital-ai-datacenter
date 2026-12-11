@@ -245,12 +245,13 @@ export function AssemblyResults({ r, hover, onHover }: { r: AssemblyResult; hove
   const fig = fail ? t.results.timesLimit(fmt(fail.ratio, 1)) : top ? t.results.pctLimit(Math.round(top.ratio * 100)) : "";
   const kinds = (Object.keys(KIND_COLOR) as ModuleKind[]).filter((k) => r.modules.some((m) => m.kind === k));
   const rows: { id: string; name: string; kg: number; color: string; kind?: ModuleKind }[] = [
-    ...kinds.map((k) => ({ id: k, kind: k, name: `${L(KIND_NAME[k])} × ${r.modules.filter((m) => m.kind === k).length}`, kg: r.modules.filter((m) => m.kind === k).reduce((x, m) => x + m.mass_kg, 0), color: KIND_COLOR[k] })),
+    ...kinds.map((k) => ({ id: k, kind: k, name: `${L(KIND_NAME[k])} × ${r.modules.filter((m) => m.kind === k).length}`, kg: r.modules.filter((m) => m.kind === k).reduce((x, m) => x + m.mass_kg - catalog.assembly.docking.mechanism_kg, 0), color: KIND_COLOR[k] })),
     { id: "truss", name: tr(`Truss (${fmt(r.truss.kg_per_m, 0)} kg/m)`, `Poutre (${fmt(r.truss.kg_per_m, 0)} kg/m)`), kg: r.mass.truss, color: "#8b93a7" },
     { id: "cables", name: tr(`Power cables (${fmt(catalog.assembly.power_bus.voltage_v, 0)} V DC)`, `Câbles (${fmt(catalog.assembly.power_bus.voltage_v, 0)} V continu)`), kg: r.mass.cables, color: "#c8752e" },
     { id: "pipes", name: tr("Cooling lines (ammonia)", "Tuyaux (ammoniac)"), kg: r.mass.pipes, color: "#4aa3c7" },
     { id: "docking", name: tr("Docking ports", "Ports d'amarrage"), kg: r.mass.docking, color: "#5d6577" },
   ];
+  // Each module's mass includes its docking port, shown on its own row: count it once.
   const total = Math.max(1, r.mass.total);
   const hoverKind = hover ? r.modules.find((m) => m.uid === hover)?.kind : null;
   return (
