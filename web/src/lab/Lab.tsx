@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
@@ -17,6 +17,13 @@ import "../pages/station.css";
 import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
+import Seg from "../ui/Seg";
+import { evaluateAssembly, type Assembly } from "../assembly/model";
+import { ASSEMBLY_PRESETS } from "../assembly/presets";
+import { AssemblyConfig, AssemblyResults, assemblyFromHash } from "../assembly/AssemblyPanels";
+
+const Station3D = lazy(() => import("../assembly/Station3D"));
+type Mode = "satellite" | "assembly";
 
 type View = "satellite" | "globe" | "pareto";
 const TAB_OF: Record<View, Tab> = { satellite: "station", globe: "orbit", pareto: "optimiser" };
@@ -59,8 +66,15 @@ export default function Lab() {
   const [highlight, setHighlight] = useState<string | null>(null);
   const [focus, setFocus] = useState(false);
   // Station tab: the gallery until a design is opened (a shared link opens the builder directly).
-  const [building, setBuilding] = useState(() => !!fromHash() || !!params.get("preset") || !window.location.pathname.startsWith("/station"));
+  const [building, setBuilding] = useState(() => !!fromHash() || !!params.get("preset") || params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") || !window.location.pathname.startsWith("/station"));
   const [saved, setSaved] = useState(false);
+  // Station builder: one satellite (or a sheet of identical cells), or a station assembled from modules on a truss.
+  const [mode, setMode] = useState<Mode>(() => (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? "assembly" : "satellite"));
+  const [asm, setAsm] = useState<Assembly>(() => assemblyFromHash() ?? ASSEMBLY_PRESETS[0].make());
+  const [asmPreset, setAsmPreset] = useState(() => (assemblyFromHash() ? "custom" : ASSEMBLY_PRESETS[0].id));
+  const [asmHover, setAsmHover] = useState<string | null>(null);
+  const asmResult = useMemo(() => evaluateAssembly(asm, catalog), [asm]);
+  const assembling = view === "satellite" && mode === "assembly";
   const gallery = view === "satellite" && !building && !embed;
 
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
@@ -75,6 +89,12 @@ export default function Lab() {
     const q = new URLSearchParams(window.location.search);
     q.delete("preset");
     q.delete("view");
+    q.delete("mode");
+    if (view === "satellite" && building && mode === "assembly") {
+      q.set("mode", "assembly");
+      history.replaceState(null, "", `/station?${q.toString()}#a=${btoa(encodeURIComponent(JSON.stringify(asm)))}`);
+      return;
+    }
     const qs = q.toString();
     const path = view === "globe" ? "/orbit" : "/station";
     const hash = view === "satellite" && !building ? "" : `#s=${enc}`;
@@ -83,14 +103,14 @@ export default function Lab() {
   useEffect(() => {
     const id = setTimeout(() => writeUrl.current(), 300);
     return () => clearTimeout(id);
-  }, [scenario, view, building]);
+  }, [scenario, view, building, mode, asm]);
   // Flush on unmount: switching language remounts the page from the URL.
   useEffect(() => () => writeUrl.current(), []);
 
   useEffect(() => {
-    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : "Station";
+    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : mode === "assembly" && building ? tr("Assemble a station", "Assembler une station") : "Station";
     document.title = `${name} · Orbital`;
-  }, [view]);
+  }, [view, mode, building]);
 
   const result = useMemo(() => evaluateScenario(scenario, catalog), [scenario]);
   const deferred = useDeferredValue(scenario);
@@ -102,6 +122,12 @@ export default function Lab() {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
         {tr("All designs", "Tous les designs")}
       </button>
+      <Seg
+        value={mode}
+        onChange={(v) => setMode(v)}
+        options={[{ id: "satellite", label: tr("Satellite or cells", "Satellite ou cellules") }, { id: "assembly", label: tr("Assembled station", "Station assemblée") }]}
+      />
+      {mode === "assembly" ? null : <>
       <div className="bld-row">
         <input
           className="bld-name"
@@ -125,6 +151,7 @@ export default function Lab() {
         {tr("Test in orbit", "Tester en orbite")}
         <span className="arrow" aria-hidden>→</span>
       </a>
+      </>}
     </div>
   );
 
@@ -135,6 +162,10 @@ export default function Lab() {
         {t.lab.noglBody}
       </div>
     </div>
+  ) : assembling ? (
+    <Suspense fallback={null}>
+      <Station3D a={asm} r={asmResult} hover={asmHover} onHover={setAsmHover} fill />
+    </Suspense>
   ) : view === "globe" ? (
     <GlobeView scenario={scenario} result={result} variant={embed ? "bare" : "full"} />
   ) : (
@@ -170,8 +201,16 @@ export default function Lab() {
       {gallery ? (
         <main className="lab-pareto">
           <StationGallery
+            onAssemble={(id) => {
+              setAsm(ASSEMBLY_PRESETS.find((p) => p.id === id)!.make());
+              setAsmPreset(id);
+              setMode("assembly");
+              setBuilding(true);
+              window.scrollTo({ top: 0 });
+            }}
             onOpen={(d) => {
               setScenario({ ...d.scenario, name: d.name, id: d.savedId ?? d.scenario.id });
+              setMode("satellite");
               setBuilding(true);
               setSaved(false);
               window.scrollTo({ top: 0 });
@@ -185,6 +224,7 @@ export default function Lab() {
           <OptimiserPage
             onLoad={(sc) => {
               setScenario(sc);
+              setMode("satellite");
               setView("satellite");
               setBuilding(true);
               window.scrollTo({ top: 0 });
@@ -204,7 +244,18 @@ export default function Lab() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                <ConfigPanel
+                {assembling ? (
+                  <AssemblyConfig
+                    a={asm}
+                    r={asmResult}
+                    presetId={asmPreset}
+                    onChange={(x) => { setAsm(x); setAsmPreset("custom"); }}
+                    onPreset={(id) => { setAsm(ASSEMBLY_PRESETS.find((p) => p.id === id)!.make()); setAsmPreset(id); }}
+                    hover={asmHover}
+                    onHover={setAsmHover}
+                    top={builderTop}
+                  />
+                ) : <ConfigPanel
                   scenario={scenario}
                   onChange={(s) => {
                     setScenario(s);
@@ -212,7 +263,7 @@ export default function Lab() {
                   }}
                   result={result}
                   top={view === "satellite" ? builderTop : undefined}
-                />
+                />}
               </motion.aside>
             ) : null}
             {!focus ? (
@@ -224,7 +275,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />
+                {assembling ? <AssemblyResults r={asmResult} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>

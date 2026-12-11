@@ -96,3 +96,24 @@
   .as-3d { height: 440px !important; }
   .as-3d-bar span { display: none; }
 }
+
+/* Assembly mode inside the Station builder's glass panels */
+.as-panel .as-rows { background: rgba(255, 255, 255, 0.025); }
+.as-panel .as-row { flex-wrap: wrap; gap: 6px 8px; padding: 9px 10px 9px 12px; }
+.as-panel .as-row-main { flex: 1 1 calc(100% - 110px); }
+.as-panel .as-row .as-num { height: 28px; padding: 0 8px; }
+.as-panel .as-row .as-num input { width: 54px; }
+.as-panel .as-row .as-num.sm input { width: 24px; }
+.as-panel .as-row-btns { margin-left: auto; }
+.as-panel .as-add { gap: 6px; }
+.as-panel .as-add .btn { padding: 0 10px; font-size: 12px; }
+.as-panel .as-settings { gap: 12px; }
+.as-panel .as-settings > label, .as-panel .as-settings > div { font-size: 12.5px; flex-wrap: wrap; gap: 8px; }
+.as-panel .as-settings select { max-width: 100%; flex: 1 1 100%; }
+.as-panel .as-settings input[type="range"] { width: 120px; }
+.as-results .as-pill { display: inline-block; margin-bottom: 16px; }
+.as-results .as-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.as-results .as-figs b { font-size: 20px; }
+.as-results .sys-list { margin: 0; }
+.as-3d.fill { border-radius: 0; box-shadow: none; }
+.bld-top .seg { margin: 10px 0 2px; }

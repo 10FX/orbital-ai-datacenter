@@ -4,7 +4,9 @@ import { catalog, presets, projects, projectSources, projectsAsOf } from "../eng
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
 import type { Project, Scenario } from "../engine/types";
 import { listDesigns, removeDesign, type SavedDesign } from "../app/designs";
-import { fmt, power, ratioColor } from "../format";
+import { fmt, mass, power, ratioColor } from "../format";
+import { evaluateAssembly } from "../assembly/model";
+import { ASSEMBLY_PRESETS } from "../assembly/presets";
 import { limitLabel, presetDescription, presetName } from "../i18n/domain";
 import { PUBLISHED_LABEL, STATUS_LABEL, projectText } from "../i18n/projects";
 import { isFr, tr } from "../i18n/tr";
@@ -21,6 +23,8 @@ export interface OpenDesign {
 
 interface Props {
   onOpen: (d: OpenDesign) => void;
+  /** Opens the builder in assembly mode on one of the assembly presets. */
+  onAssemble: (presetId: string) => void;
 }
 
 /** Tightest physical limit: whether the model fits is a fleet question, not a design one. */
@@ -194,7 +198,7 @@ function ProjectSheet({ p, r, onClose, onOpen }: { p: Project | null; r: Scenari
   );
 }
 
-export default function StationGallery({ onOpen }: Props) {
+export default function StationGallery({ onOpen, onAssemble }: Props) {
   const [mine, setMine] = useState<SavedDesign[]>(listDesigns);
   const [sheet, setSheet] = useState<Project | null>(null);
   useEffect(() => {
@@ -208,6 +212,7 @@ export default function StationGallery({ onOpen }: Props) {
   }, []);
 
   const projResults = useMemo(() => new Map(projects.map((p) => [p.id, p.design ? evaluateScenario(p.design, catalog) : null])), []);
+  const asmResults = useMemo(() => ASSEMBLY_PRESETS.map((p) => evaluateAssembly(p.make(), catalog)), []);
   const presetResults = useMemo(() => presets.map((p) => evaluateScenario(p, catalog)), []);
   const mineResults = useMemo(() => mine.map((d) => evaluateScenario(d.scenario, catalog)), [mine]);
   const asOf = new Date(projectsAsOf).toLocaleDateString(isFr() ? "fr-FR" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -233,13 +238,13 @@ export default function StationGallery({ onOpen }: Props) {
                 <span className="ccard-name">{tr("New design", "Nouveau design")}</span>
                 <span className="st-summary">{tr("Starts from the 100 kW reference satellite.", "Part du satellite de référence de 100 kW.")}</span>
               </motion.button>
-              <motion.a className="ccard st-new" href="/assembly" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <motion.button className="ccard st-new" onClick={() => onAssemble(ASSEMBLY_PRESETS[0].id)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                 <span className="st-plus" aria-hidden>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 12h18M7 7v10M12 7v10M17 7v10" /></svg>
                 </span>
                 <span className="ccard-name">{tr("Assemble a modular station", "Assembler une station modulaire")}</span>
                 <span className="st-summary">{tr("Compute, power and radiator modules on a truss, with real cables, cooling lines and structural checks.", "Modules de calcul, d'énergie et de radiateurs sur une poutre, avec vrais câbles, tuyaux et calcul de structure.")}</span>
-              </motion.a>
+              </motion.button>
               {mine.map((d, i) => (
                 <div key={d.id} className="st-mine">
                   <motion.button layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(d.scenario), name: d.name, savedId: d.id })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -274,6 +279,40 @@ export default function StationGallery({ onOpen }: Props) {
         </div>
 
         {mine.length ? mineSection : null}
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">
+            {tr("Assembled stations", "Stations assemblées")}
+            <span className="n">{ASSEMBLY_PRESETS.length}</span>
+          </h2>
+          <div className="ccards">
+            {ASSEMBLY_PRESETS.map((p, i) => {
+              const r = asmResults[i];
+              const bad = r.checks.filter((c) => c.ratio > 1);
+              return (
+                <motion.button key={p.id} layout className="ccard st-card" onClick={() => onAssemble(p.id)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                  <div className="ccard-top">
+                    <div className="ccard-name">{isFr() ? p.name[1] : p.name[0]}</div>
+                  </div>
+                  <p className="st-summary clamp">{isFr() ? p.blurb[1] : p.blurb[0]}</p>
+                  <div className="ccard-head num">
+                    {power(r.power.compute_kw)}
+                    <span className="ccard-head-l">{tr(`of compute · ${r.modules.length} modules`, `de calcul · ${r.modules.length} modules`)}</span>
+                  </div>
+                  <div className="ccard-specs">
+                    <div><span className="num">{mass(r.mass.total)}</span><span className="l">{tr("in orbit", "en orbite")}</span></div>
+                    <div><span className="num">{fmt(r.length_m, 0)} m</span><span className="l">{tr("of truss", "de poutre")}</span></div>
+                    <div><span className="num">{fmt(r.mode_hz * 1000, 1)}</span><span className="l">mHz</span></div>
+                  </div>
+                  <div className="st-wall">
+                    <i style={{ background: ratioColor(bad.length ? 1.2 : 0.6, false) }} />
+                    {bad.length ? (isFr() ? bad[0].label[1] : bad[0].label[0]) : tr("Every check passes", "Toutes les vérifications passent")}
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
 
         <section className="comp-sec">
           <h2 className="comp-sec-title">

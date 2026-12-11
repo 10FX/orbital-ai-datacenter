@@ -20,8 +20,8 @@ export const ASSEMBLY_PRESETS: AssemblyPreset[] = [
   {
     id: "distributed",
     name: ["Specialised modules, interleaved", "Modules spécialisés, alternés"],
-    blurb: ["Each compute module sits between its power and radiator modules, so lines stay short.", "Chaque module de calcul est encadré par ses modules d'énergie et de radiateurs : les lignes restent courtes."],
-    make: () => ({ ...base, name: "Interleaved", modules: [power(), compute(), radiator(), power(), compute(), radiator(), core(), comms(), radiator(), compute(), power(), radiator(), compute(), power()] }),
+    blurb: ["Each compute module berths across from a radiator segment, next to a power segment, so cables and cooling lines stay short.", "Chaque module de calcul s'amarre en face d'un segment de radiateurs, à côté d'un segment d'énergie : câbles et tuyaux restent courts."],
+    make: () => ({ ...base, name: "Interleaved", modules: [power(), radiator(), compute(), power(), radiator(), compute(), core(), comms(), radiator(), compute(), power(), radiator(), compute(), power()] }),
   },
   {
     id: "centralised",
