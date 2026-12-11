@@ -1021,7 +1021,7 @@
           "phasing": 0,
           "cluster_spacing_km": 1
         },
-        "workload": "kimi_k3",
+        "workload": "kimi_k31_pro",
         "strategy": "diloco",
         "budget_usd": 100000000000,
         "deploy_years": 3
@@ -1127,7 +1127,7 @@
           "phasing": 0,
           "cluster_spacing_km": 1
         },
-        "workload": "deepseek_v4_pro",
+        "workload": "deepseek_v41_flash",
         "strategy": "diloco",
         "budget_usd": 100000000000,
         "deploy_years": 3
@@ -1156,7 +1156,7 @@
         "fleet.power_mw": 0.0096,
         "workload.efficiency": 0.0,
         "workload.train_days": null,
-        "workload.min_gpus_per_replica": 240,
+        "workload.min_gpus_per_replica": 83,
         "cost_usd.total": 9286176.678,
         "sat.radiation.shield_mm": 5.659795914,
         "sat.radiation.dose_rad_per_yr": 254.4147364,
@@ -1176,7 +1176,7 @@
         "sat.thermal.radiator_temp_k": 350,
         "sat.battery.required_kwh": 1.955861097,
         "sat.cost_usd.bus": 5420315.914,
-        "workload.flops": 9.702e+24,
+        "workload.flops": 3.168e+24,
         "workload.pflops_per_gpu": 1.98,
         "limits_order": [
           "model_fit",
@@ -1234,7 +1234,7 @@
           "phasing": 0,
           "cluster_spacing_km": 1
         },
-        "workload": "glm_53",
+        "workload": "mistral_large_4",
         "strategy": "diloco",
         "budget_usd": 100000000000,
         "deploy_years": 3
@@ -1262,8 +1262,8 @@
         "fleet.launches": 1,
         "fleet.power_mw": 0.15,
         "workload.efficiency": 0.2909939834,
-        "workload.train_days": 546.0998551,
-        "workload.min_gpus_per_replica": 62,
+        "workload.train_days": 709.9298117,
+        "workload.min_gpus_per_replica": 88,
         "cost_usd.total": 38270672.25,
         "sat.radiation.shield_mm": 12.79877193,
         "sat.radiation.dose_rad_per_yr": 119.8651438,
@@ -1283,7 +1283,7 @@
         "sat.thermal.radiator_temp_k": 350,
         "sat.battery.required_kwh": 13.0870004,
         "sat.cost_usd.bus": 9500577.751,
-        "workload.flops": 7.2e+24,
+        "workload.flops": 9.36e+24,
         "workload.pflops_per_gpu": 4.6,
         "limits_order": [
           "solar_wing_stiffness",

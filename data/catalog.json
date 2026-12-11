@@ -266,6 +266,86 @@
       "title": "NASA, TeraByte InfraRed Delivery (TBIRD): 200 Gbit/s laser link from a 3U CubeSat in LEO, record set in 2023",
       "url": "https://www.nasa.gov/directorates/somd/space-communications-navigation-program/tbird/",
       "date": "2023-05"
+    },
+    "aa_index_v5": {
+      "title": "Artificial Analysis Intelligence Index v5.0.2 (open-weights models, Dec 2026)",
+      "url": "https://artificialanalysis.ai/",
+      "date": "2026-12"
+    },
+    "kimi_k31": {
+      "title": "Kimi K3.1 Pro model card (2.8T MoE, 104B active, 1M context)",
+      "url": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro",
+      "date": "2026"
+    },
+    "amazon_ergo": {
+      "title": "Amazon Ergo model card (1.1T MoE, 55B active, 256 + 1 experts, MXFP4)",
+      "url": "https://huggingface.co/Amazon-FMR/Ergo",
+      "date": "2026-12"
+    },
+    "tencent_hy4": {
+      "title": "Tencent Hy4 on Artificial Analysis (774B, 50.2B active)",
+      "url": "https://artificialanalysis.ai/models/tencent-hy4",
+      "date": "2026"
+    },
+    "ling_32": {
+      "title": "Ling-3.2-flash model card (560B MoE, 25B active)",
+      "url": "https://huggingface.co/inclusionAI/Ling-3.2-flash",
+      "date": "2026"
+    },
+    "deepseek_v41": {
+      "title": "DeepSeek-V4.1-Flash model card (552B MoE, 8B/16B active, FP4 + FP8)",
+      "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash",
+      "date": "2026-10"
+    },
+    "inkling_2": {
+      "title": "Thinking Machines Inkling 2 Small (594B MoE, ~17B active)",
+      "url": "https://huggingface.co/thinkingmachines/Inkling-2-Small",
+      "date": "2026-11"
+    },
+    "mistral_large_4": {
+      "title": "Mistral Large 4 documentation (1,050B, 52B active, 1M context)",
+      "url": "https://docs.mistral.ai/models/mistral-large-4-0",
+      "date": "2026-09"
+    },
+    "qwen4": {
+      "title": "Welcome Qwen 4 (Hugging Face blog): Qwen4-35B-A3B",
+      "url": "https://huggingface.co/blog/qwen4",
+      "date": "2026"
+    },
+    "k2_horizon": {
+      "title": "K2-Horizon: a frontier fleet of open source language models (arXiv 2611.21003)",
+      "url": "https://arxiv.org/abs/2611.21003",
+      "date": "2026-11"
+    },
+    "beam_1": {
+      "title": "Reflection Beam-1.0-501B-A23B model card",
+      "url": "https://huggingface.co/reflection/Beam-1.0-501B-A23B",
+      "date": "2026"
+    },
+    "nemotron_35": {
+      "title": "NVIDIA Nemotron 3.5 Super VL 120B-A12B model card",
+      "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16",
+      "date": "2026"
+    },
+    "nemotron_3_super": {
+      "title": "Nemotron 3 Super technical report: NVFP4 pretraining to 25T tokens (arXiv 2604.12374)",
+      "url": "https://arxiv.org/abs/2604.12374",
+      "date": "2026-04"
+    },
+    "llama3_card": {
+      "title": "Meta, Llama 3.1 model card: 405B trained with 30.84 M H100-hours",
+      "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md",
+      "date": "2024-07"
+    },
+    "lifearchitect_fable5": {
+      "title": "A. D. Thompson, The Memo: Claude Fable 5 size estimate (~6T MoE), LifeArchitect",
+      "url": "https://lifearchitect.substack.com/p/the-memo-special-edition-claude-fable",
+      "date": "2026-06"
+    },
+    "fable5_card": {
+      "title": "Anthropic, Claude Fable 5 & Claude Mythos 5 system card (no sizes published)",
+      "url": "https://assets.claude.com/d00db56fa754a1b115b6dd7cb2e3c342ee809620.pdf",
+      "date": "2026-06"
     }
   },
   "physics": {
@@ -4195,50 +4275,140 @@
   },
   "models": [
     {
-      "id": "deepseek_v4_pro",
-      "name": "DeepSeek-V4-Pro",
-      "developer": "DeepSeek",
-      "released": "2026-08",
+      "id": "kimi_k31_pro",
+      "name": "Kimi K3.1 Pro",
+      "developer": "Moonshot AI",
+      "released": "2026",
       "open_weights": true,
-      "params_t": 1.6,
-      "active_fraction": 0.030625,
-      "tokens_t": 33,
+      "params_t": 2.8,
+      "active_fraction": 0.037142857142857144,
+      "tokens_t": 40,
       "bytes_per_param": 12,
       "mfu": 0.3,
       "fp4_fraction": 0.5,
-      "architecture": "MoE, 384 routed experts (6 + 1 shared active)",
-      "attention": "Hybrid compressed sparse attention (CSA + HCA)",
-      "context_k": 1000,
-      "precision": "FP8, FP4 routed experts (QAT)",
+      "architecture": "MoE, 896 routed experts (16 active)",
+      "attention": "Hybrid: Kimi Delta (linear) + attention residuals",
+      "context_k": 1048,
+      "precision": "MXFP4 experts (QAT)",
       "optimizer": "Muon",
       "approx": [
+        "tokens_t",
         "bytes_per_param",
         "mfu",
         "fp4_fraction"
       ],
       "sources": [
-        "deepseek_v4"
+        "kimi_k31",
+        "aa_index_v5"
       ],
-      "notes": "Largest open model with disclosed tokens.",
+      "notes": "Pretraining tokens not published: 40T assumed (Kimi K2 used 15.5T; K3 is ~3x larger). Top open model on the Artificial Analysis index (47).",
       "kind": "training"
     },
     {
-      "id": "kimi_k3",
-      "name": "Kimi K3",
-      "developer": "Moonshot AI",
-      "released": "2026-07",
+      "id": "amazon_ergo",
+      "name": "Amazon Ergo",
+      "developer": "Amazon (FMR)",
+      "released": "2026-12",
       "open_weights": true,
-      "params_t": 2.78,
-      "active_fraction": 0.03741007194244604,
-      "tokens_t": 40,
+      "params_t": 1.1,
+      "active_fraction": 0.05,
+      "tokens_t": 30,
       "bytes_per_param": 12,
       "mfu": 0.3,
       "fp4_fraction": 0.5,
-      "architecture": "MoE, 896 routed experts (16 + 2 shared active)",
-      "attention": "Hybrid: 69 linear (Kimi Delta) + 24 gated MLA layers",
+      "architecture": "MoE, 256 routed experts (8 active) + 1 shared",
+      "attention": "Not disclosed",
       "context_k": 1000,
-      "precision": "MXFP4 experts, MXFP8 activations (QAT)",
-      "optimizer": "Muon (per head)",
+      "precision": "MXFP4",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "amazon_ergo",
+        "aa_index_v5"
+      ],
+      "notes": "Pretraining tokens not published: 30T assumed (same class as Mistral Large 4). Text only, always reasons.",
+      "kind": "training"
+    },
+    {
+      "id": "tencent_hy4",
+      "name": "Tencent Hy4",
+      "developer": "Tencent",
+      "released": "2026",
+      "open_weights": true,
+      "params_t": 0.774,
+      "active_fraction": 0.0648578811369509,
+      "tokens_t": 30,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (774B, 50.2B active) + MTP layer (10B, 0.7B active)",
+      "attention": "Not disclosed",
+      "context_k": 1000,
+      "precision": "BF16, FP8 variant",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "tencent_hy4",
+        "aa_index_v5"
+      ],
+      "notes": "Pretraining tokens not published: 30T assumed (GLM-5.3 class).",
+      "kind": "training"
+    },
+    {
+      "id": "ling_32_flash",
+      "name": "Ling 3.2 Flash",
+      "developer": "Ant Group (inclusionAI)",
+      "released": "2026",
+      "open_weights": true,
+      "params_t": 0.56,
+      "active_fraction": 0.044642857142857144,
+      "tokens_t": 25,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (560B, 25B active), native multimodal",
+      "attention": "Not disclosed",
+      "context_k": 1000,
+      "precision": "Not disclosed",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "ling_32",
+        "aa_index_v5"
+      ],
+      "notes": "Pretraining tokens not published: 25T assumed (estimate for its size).",
+      "kind": "training"
+    },
+    {
+      "id": "deepseek_v41_flash",
+      "name": "DeepSeek V4.1 Flash",
+      "developer": "DeepSeek",
+      "released": "2026-10",
+      "open_weights": true,
+      "params_t": 0.552,
+      "active_fraction": 0.028985507246376812,
+      "tokens_t": 33,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.5,
+      "architecture": "MoE, asymmetric: 8B active in prefill, 16B in decode",
+      "attention": "Hybrid compressed sparse attention (CSA + HCA)",
+      "context_k": 1000,
+      "precision": "FP4 + FP8 mixed",
+      "optimizer": "Muon",
       "approx": [
         "tokens_t",
         "active_fraction",
@@ -4247,64 +4417,42 @@
         "fp4_fraction"
       ],
       "sources": [
-        "kimi_k3"
+        "deepseek_v41",
+        "deepseek_v4",
+        "aa_index_v5"
       ],
-      "notes": "Pretraining tokens not disclosed: 40T assumed. Active parameters: 104B in the config summary, other reports say ~50B.",
+      "notes": "The V4 series was pretrained on more than 32T tokens; 33T assumed. Training counts the 16B decode path (8B in prefill).",
       "kind": "training"
     },
     {
-      "id": "qwen38_2t4",
-      "name": "Qwen3.8-2.4T-A95B",
-      "developer": "Alibaba (Qwen)",
-      "released": "2026-08",
+      "id": "inkling_2_small",
+      "name": "Inkling 2 Small",
+      "developer": "Thinking Machines Lab",
+      "released": "2026-11",
       "open_weights": true,
-      "params_t": 2.4,
-      "active_fraction": 0.03958333333333334,
-      "tokens_t": 40,
-      "bytes_per_param": 16,
+      "params_t": 0.594,
+      "active_fraction": 0.02861952861952862,
+      "tokens_t": 25,
+      "bytes_per_param": 12,
       "mfu": 0.3,
-      "fp4_fraction": 0,
-      "architecture": "MoE, 512 experts (10 + 1 shared active)",
-      "attention": "Hybrid: 69 Gated DeltaNet (linear) + 23 gated full attention",
-      "context_k": 262,
-      "precision": "Not disclosed (BF16/FP8 assumed)",
+      "fp4_fraction": 0.5,
+      "architecture": "MoE (594B, ~17B active), multimodal",
+      "attention": "Not disclosed",
+      "context_k": 0,
+      "precision": "NVFP4",
       "optimizer": "Not disclosed",
       "approx": [
         "tokens_t",
+        "active_fraction",
         "bytes_per_param",
-        "mfu"
+        "mfu",
+        "fp4_fraction"
       ],
       "sources": [
-        "qwen38"
+        "inkling_2",
+        "aa_index_v5"
       ],
-      "notes": "Tokens not disclosed: 40T assumed (Qwen3 used 36T).",
-      "kind": "training"
-    },
-    {
-      "id": "glm_53",
-      "name": "GLM-5.3",
-      "developer": "Z.ai",
-      "released": "2026-08",
-      "open_weights": true,
-      "params_t": 0.744,
-      "active_fraction": 0.053763440860215055,
-      "tokens_t": 30,
-      "bytes_per_param": 16,
-      "mfu": 0.3,
-      "fp4_fraction": 0,
-      "architecture": "MoE (744B, 40B active)",
-      "attention": "Hybrid: Kimi Delta (linear) + DeepSeek Sparse Attention",
-      "context_k": 1000,
-      "precision": "Not disclosed",
-      "optimizer": "Not disclosed",
-      "approx": [
-        "bytes_per_param",
-        "mfu"
-      ],
-      "sources": [
-        "glm53"
-      ],
-      "notes": "Base pretrained on 30T tokens.",
+      "notes": "Pretraining tokens not published: 25T assumed (estimate for its size).",
       "kind": "training"
     },
     {
@@ -4313,13 +4461,100 @@
       "developer": "Mistral AI",
       "released": "2026-09",
       "open_weights": true,
-      "params_t": 1.0,
-      "active_fraction": 0.052,
+      "params_t": 1.05,
+      "active_fraction": 0.049523809523809526,
       "tokens_t": 30,
       "bytes_per_param": 16,
       "mfu": 0.3,
       "fp4_fraction": 0,
-      "architecture": "MoE (1T, 52B active)",
+      "architecture": "MoE (1.05T, 52B active), natively multimodal",
+      "attention": "Not disclosed",
+      "context_k": 1000,
+      "precision": "BF16 / FP4 weights",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "mistral_large_4",
+        "aa_index_v5"
+      ],
+      "notes": "Pretraining tokens not published: 30T assumed (frontier open class). European.",
+      "kind": "training"
+    },
+    {
+      "id": "qwen4_35b_a3b",
+      "name": "Qwen4 35B-A3B",
+      "developer": "Alibaba (Qwen)",
+      "released": "2026",
+      "open_weights": true,
+      "params_t": 0.035,
+      "active_fraction": 0.08571428571428572,
+      "tokens_t": 36,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (35B, 3B active), multimodal; text decoder repeats a 4-layer pattern",
+      "attention": "Hybrid linear + full attention",
+      "context_k": 1000,
+      "precision": "Not disclosed",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "qwen4",
+        "aa_index_v5"
+      ],
+      "notes": "Pretraining tokens not published: 36T assumed (Qwen3 used 36T). Small: fits one GPU, kept as the low end.",
+      "kind": "training"
+    },
+    {
+      "id": "k2_horizon_375b",
+      "name": "K2 Horizon 375B-A23B",
+      "developer": "IFM (MBZUAI)",
+      "released": "2026-11",
+      "open_weights": true,
+      "params_t": 0.375,
+      "active_fraction": 0.06133333333333333,
+      "tokens_t": 20,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (375B, 23B active), Mixture-of-Value attention",
+      "attention": "Softplus-gated attention",
+      "context_k": 0,
+      "precision": "Not disclosed",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu"
+      ],
+      "sources": [
+        "k2_horizon",
+        "aa_index_v5"
+      ],
+      "notes": "Fully open (data, logs, checkpoints). Token count in the paper not read: 20T assumed.",
+      "kind": "training"
+    },
+    {
+      "id": "beam_1",
+      "name": "Beam 1.0",
+      "developer": "Reflection AI",
+      "released": "2026",
+      "open_weights": true,
+      "params_t": 0.501,
+      "active_fraction": 0.04590818363273453,
+      "tokens_t": 25,
+      "bytes_per_param": 16,
+      "mfu": 0.3,
+      "fp4_fraction": 0,
+      "architecture": "MoE (501B, 23B active)",
       "attention": "Not disclosed",
       "context_k": 0,
       "precision": "Not disclosed",
@@ -4330,15 +4565,47 @@
         "mfu"
       ],
       "sources": [
-        "model_tracker"
+        "beam_1",
+        "aa_index_v5"
       ],
-      "notes": "Size from the release name (1T-A52B). Tokens not disclosed: 30T assumed. European.",
+      "notes": "Pretraining tokens not published: 25T assumed (estimate for its size). Apache 2.0.",
+      "kind": "training"
+    },
+    {
+      "id": "nemotron_35_super",
+      "name": "Nemotron 3.5 Super VL",
+      "developer": "NVIDIA",
+      "released": "2026",
+      "open_weights": true,
+      "params_t": 0.12,
+      "active_fraction": 0.1,
+      "tokens_t": 25,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.85,
+      "architecture": "Hybrid Mamba-2 + Transformer LatentMoE (120B, 12B active), MTP",
+      "attention": "Mostly Mamba-2, few attention layers",
+      "context_k": 1000,
+      "precision": "NVFP4 pretraining (last 15% of layers BF16)",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "tokens_t",
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "nemotron_35",
+        "nemotron_3_super",
+        "aa_index_v5"
+      ],
+      "notes": "Nemotron 3 Super was pretrained on 25T tokens in NVFP4; 3.5 assumed the same plus ~0.2T of continued training.",
       "kind": "training"
     },
     {
       "id": "frontier_closed_2026",
-      "name": "Closed frontier, GPT-6 class",
-      "developer": "OpenAI / Google / Anthropic / xAI class",
+      "name": "GPT-6 class (OpenAI, estimated)",
+      "developer": "OpenAI (sizes not published)",
       "released": "2026-09",
       "open_weights": false,
       "params_t": 8,
@@ -4364,7 +4631,40 @@
         "epoch_gpt6",
         "model_tracker"
       ],
-      "notes": "Closed labs publish no sizes. This class is sized to Epoch AI's estimate for GPT-6 Astra (~9.4e26 FLOP, trained on >=100k GB200): 6 x 0.5T active x 310T tokens = 9.3e26 FLOP.",
+      "notes": "Speculative. OpenAI publishes no sizes. Sized to Epoch AI's estimate for GPT-6 Astra (~9.4e26 FLOP, trained on >=100k GB200): 8T MoE with 0.5T active x 310T tokens = 9.3e26 FLOP.",
+      "kind": "training"
+    },
+    {
+      "id": "fable_5_class",
+      "name": "Claude Fable 5 class (Anthropic, estimated)",
+      "developer": "Anthropic (sizes not published)",
+      "released": "2026-06",
+      "open_weights": false,
+      "params_t": 6,
+      "active_fraction": 0.06,
+      "tokens_t": 300,
+      "bytes_per_param": 12,
+      "mfu": 0.3,
+      "fp4_fraction": 0.3,
+      "architecture": "MoE (speculative: ~6T total, ~360B active)",
+      "attention": "Not disclosed",
+      "context_k": 1000,
+      "precision": "Not disclosed (FP8 / FP4 assumed)",
+      "optimizer": "Not disclosed",
+      "approx": [
+        "params_t",
+        "active_fraction",
+        "tokens_t",
+        "bytes_per_param",
+        "mfu",
+        "fp4_fraction"
+      ],
+      "sources": [
+        "lifearchitect_fable5",
+        "fable5_card",
+        "epoch_gpt6"
+      ],
+      "notes": "Speculative. Anthropic publishes no sizes. ~6T MoE is Alan D. Thompson's estimate (LifeArchitect, June 2026); 6 % active and 300T tokens are our assumptions to land in the same compute class as GPT-6 (~6.5e26 FLOP).",
       "kind": "training"
     },
     {
