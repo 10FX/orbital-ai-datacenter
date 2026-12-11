@@ -67,12 +67,6 @@ function radiatorFlux(tempK: number): number {
 }
 
 // ---- Training runs and links: the engine's training arithmetic against published runs.
-/** GPU-hours the engine needs for a run: FLOPs / (FP8 peak x the catalogue MFU x availability). */
-function engineGpuHours(flops: number, gpuId: string): number {
-  const gpu = find(catalog.gpus, gpuId);
-  const mfu = find(catalog.models, "frontier_closed_2026").mfu;
-  return flops / (gpu.pflops_fp8 * 1e15 * mfu * catalog.economics.availability) / 3600;
-}
 /** Engine bandwidth (Gbit/s) for a model of `params` split over `sites`, with steps of `stepS` seconds. */
 function engineSyncGbps(params: number, sites: number, stepS: number, diloco: boolean): number {
   const net = catalog.networking;
@@ -81,11 +75,11 @@ function engineSyncGbps(params: number, sites: number, stepS: number, diloco: bo
     ? (ring * params * net.diloco_bits) / 1e9 / (net.diloco_sync_steps * stepS)
     : (ring * params * net.grad_bits) / 1e9 / (stepS * net.dp_comm_window);
 }
-// Llama 3.1 405B: 3.8e25 FLOP, 30.84 M H100-hours (model card). DeepSeek-V3 pretraining: 37 B active x 14.8 T tokens, 2.664 M H800-hours.
-const LLAMA3_FLOPS = 3.8e25;
-const LLAMA3_GPU_H = 30.84e6;
-const DSV3_FLOPS = 6 * 37e9 * 14.8e12;
-const DSV3_GPU_H = 2.664e6;
+// Solar Open (Upstage, Jan. 2026): 12 B active params, 7,200 tokens/s per B200 after tuning. B200 dense FP8 peak 4.5 PFLOPS.
+// No 2026 frontier report (DeepSeek V4, Kimi K3, Qwen4, Nemotron 3.5) publishes its GPU-hours.
+const SOLAR_TPS = 7200;
+const SOLAR_ACTIVE = 12e9;
+const B200_FP8_PF = 4.5;
 
 export const BENCHMARKS: Benchmark[] = [
   {
@@ -191,32 +185,32 @@ export const BENCHMARKS: Benchmark[] = [
     sources: ["spacex_ai1"],
   },
   {
-    id: "llama3_gpu_hours", basis: "training", craft: "Llama 3.1 405B",
-    title: ["GPU-hours to train", "Heures-GPU d'entraînement"], unit: "M GPU·h", digits: 1,
-    reality: LLAMA3_GPU_H / 1e6,
-    realityNote: ["3.8e25 FLOP on 16,384 H100 in BF16, 30.84 M H100-hours", "3,8e25 FLOP sur 16 384 H100 en BF16, 30,84 M heures H100"],
-    model: () => engineGpuHours(LLAMA3_FLOPS, "h100") / 1e6,
-    modelNote: ["Same FLOPs at the engine's FP8 peak, MFU 0.3 and 95 % availability", "Mêmes FLOP au pic FP8 du moteur, MFU 0,3 et 95 % de disponibilité"],
-    tolerance: 0.2, higherIsOptimistic: false,
+    id: "solar_open_throughput", basis: "training", craft: "Solar Open 102B (2026)",
+    title: ["Training tokens per second per GPU", "Tokens d'entraînement par seconde et par GPU"], unit: "tok/s", digits: 0,
+    reality: SOLAR_TPS,
+    realityNote: ["MoE 102 B (12 B active), 19.7 T tokens on 480 B200, FP8 + BF16, measured after tuning (Jan. 2026 report)", "MoE 102 Md (12 Md actifs), 19,7 T tokens sur 480 B200, FP8 + BF16, mesuré après réglage (rapport de janv. 2026)"],
+    model: () => (B200_FP8_PF * 1e15 * find(catalog.models, "frontier_closed_2026").mfu) / (6 * SOLAR_ACTIVE),
+    modelNote: ["B200 FP8 peak (4.5 PFLOPS) x the engine's MFU 0.3, / (6 x active params)", "Pic FP8 du B200 (4,5 PFLOPS) × MFU 0,3 du moteur, / (6 × paramètres actifs)"],
+    tolerance: 0.2, higherIsOptimistic: true,
     reading: [
-      "The engine is about 40 % faster. Llama 3 trained in BF16, half the FP8 peak the engine assumes, at ~40 % MFU. FP8 training is now usual, but this is why the training-time sheet shows a range up to ×1.5.",
-      "Le moteur va environ 40 % plus vite. Llama 3 s'est entraîné en BF16, la moitié du pic FP8 que suppose le moteur, à ~40 % de MFU. L'entraînement FP8 est devenu courant, mais c'est pourquoi la fiche de durée montre une fourchette jusqu'à ×1,5.",
+      "The engine is about 2.6x faster than this run. Solar Open trained mostly in BF16 (half the FP8 peak), recomputed activations (+33 % of compute) and ran on early B200 software: it reached ~12 % of the FP8 peak. A small team's run, so it is the slow end; it is why training times carry a range up to ×1.75.",
+      "Le moteur va environ 2,6 fois plus vite que cet entraînement. Solar Open s'est surtout entraîné en BF16 (la moitié du pic FP8), a recalculé ses activations (+33 % de calcul) et tournait sur les premiers logiciels du B200 : il atteint ~12 % du pic FP8. C'est l'entraînement d'une petite équipe, donc le bas de la fourchette ; c'est pourquoi les durées portent une fourchette jusqu'à ×1,75.",
     ],
-    sources: ["llama3", "llama3_card"],
+    sources: ["solar_open"],
   },
   {
-    id: "dsv3_gpu_hours", basis: "training", craft: "DeepSeek-V3",
-    title: ["GPU-hours to pretrain (MoE, FP8)", "Heures-GPU de pré-entraînement (MoE, FP8)"], unit: "M GPU·h", digits: 2,
-    reality: DSV3_GPU_H / 1e6,
-    realityNote: ["671 B MoE (37 B active), 14.8 T tokens in FP8 on 2,048 H800", "MoE 671 Md (37 Md actifs), 14,8 T tokens en FP8 sur 2 048 H800"],
-    model: () => engineGpuHours(DSV3_FLOPS, "h100") / 1e6,
-    modelNote: ["6 x active params x tokens at the engine's FP8 peak (H800 = H100 compute), MFU 0.3", "6 × paramètres actifs × tokens au pic FP8 du moteur (H800 = calcul d'un H100), MFU 0,3"],
-    tolerance: 0.2, higherIsOptimistic: false,
+    id: "mfu_best_runs", basis: "training", craft: "NVIDIA fleet (2026)",
+    title: ["MFU of well-tuned large training runs", "MFU des gros entraînements bien réglés"], unit: "%", digits: 0,
+    reality: 35,
+    realityNote: ["Best-tuned runs 30-40 %, fleet average 17.2 % (NVIDIA, 54.8 M GPU-hours measured; incl. a 6,144 GB200 MoE run over 30 days)", "Meilleurs entraînements 30-40 %, moyenne du parc 17,2 % (NVIDIA, 54,8 M heures-GPU mesurées ; dont un MoE sur 6 144 GB200 pendant 30 jours)"],
+    model: () => find(catalog.models, "frontier_closed_2026").mfu * 100,
+    modelNote: ["MFU the engine uses for every training run", "MFU que le moteur prend pour tout entraînement"],
+    tolerance: 0.2, higherIsOptimistic: true,
     reading: [
-      "The fairest test, since it trained in FP8 like the engine assumes: the engine needs about 40 % fewer GPU-hours. The 6 x active rule leaves out attention and the experts' all-to-all traffic, which put DeepSeek near 17 % of FP8 peak. Training times of large MoE models are therefore optimistic by up to ×1.5.",
-      "Le test le plus juste, car entraîné en FP8 comme le suppose le moteur : le moteur demande environ 40 % d'heures-GPU en moins. La règle 6 × actifs oublie l'attention et le trafic entre experts, qui mettent DeepSeek vers 17 % du pic FP8. Les durées des gros modèles MoE sont donc optimistes jusqu'à ×1,5.",
+      "The engine's 30 % sits in the band of the best-tuned runs, which is what a frontier lab reaches. The fleet average is half that: a first run on new hardware in orbit could land there.",
+      "Les 30 % du moteur sont dans la bande des meilleurs entraînements, ce qu'atteint un labo de pointe. La moyenne du parc est moitié moindre : un premier entraînement sur du matériel neuf en orbite pourrait y tomber.",
     ],
-    sources: ["deepseek_v3"],
+    sources: ["nvidia_tfu"],
   },
   {
     id: "dp_sync_bandwidth", basis: "training", craft: "Decoupled DiLoCo",
