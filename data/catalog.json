@@ -346,6 +346,16 @@
       "title": "Anthropic, Claude Fable 5 & Claude Mythos 5 system card (no sizes published)",
       "url": "https://assets.claude.com/d00db56fa754a1b115b6dd7cb2e3c342ee809620.pdf",
       "date": "2026-06"
+    },
+    "nvidia_tfu": {
+      "title": "NVIDIA, Instant GPU efficiency visibility at fleet scale (arXiv 2605.20799) and Tensor Flop Utilization blog: best-tuned LLM training 30-40 % MFU, fleet average 17.2 %, 6,144 GB200 MoE pretraining over 30 days",
+      "url": "https://arxiv.org/abs/2605.20799",
+      "date": "2026-05"
+    },
+    "solar_open": {
+      "title": "Upstage, Solar Open technical report (arXiv 2601.07022): 102B-A12B MoE, 19.7 T tokens on 480 B200 (FP8 + BF16), 7,200 tokens/s per GPU after tuning",
+      "url": "https://arxiv.org/abs/2601.07022",
+      "date": "2026-01"
     }
   },
   "physics": {

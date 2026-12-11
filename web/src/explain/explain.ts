@@ -352,7 +352,7 @@ export function explainGradients(sc: Scenario, r: ScenarioResult): Explanation {
   ];
   const provided = S("Provided by the lasers", "Fourni par les lasers", `${terminals} × ${isl.name} = ${n(w.provided_gbps_per_node / 1000, 2)} Tbit/s`);
   const latency = S("Light time to the nearest node", "Temps de lumière jusqu'au voisin", `${n(lat, 2)} ms one way (${n(r.fleet.neighbour_km, 0)} km)`);
-  const sources = sourcesOf("streaming_diloco", "decoupled_diloco", "diloco", "diloco_scaling", "llama3", "deepseek_v3", "starlink_tech", "nasa_tbird", isl.sources);
+  const sources = sourcesOf("streaming_diloco", "decoupled_diloco", "diloco", "diloco_scaling", "deepseek_v4", "nvidia_tfu", "starlink_tech", "nasa_tbird", isl.sources);
   const demonstrated = T(
     "Demonstrated in orbit: Starlink lasers up to ~200 Gbit/s per link, NASA TBIRD 200 Gbit/s (2023). Short-range optics at 1.6 Tbit/s (Suncatcher) are lab results.",
     "Démontré en orbite : lasers Starlink jusqu'à ~200 Gbit/s par lien, TBIRD de la NASA à 200 Gbit/s (2023). Les optiques courte portée à 1,6 Tbit/s (Suncatcher) sont des résultats de laboratoire.",
@@ -541,10 +541,10 @@ export function explainTraining(sc: Scenario, r: ScenarioResult, days: number | 
       S("Days", "Jours", days === null ? "—" : n(days, 0)),
     ],
     range: days === null ? undefined : {
-      low: days * 0.75, mid: days, high: days * 1.5, unit: "days",
-      note: T("MFU 0.4 (best ground runs) to 0.2 (first runs on new hardware in orbit); the engine uses 0.3.", "MFU de 0,4 (meilleurs entraînements au sol) à 0,2 (premiers entraînements sur du matériel neuf en orbite) ; le moteur prend 0,3."),
+      low: days * 0.75, mid: days, high: days * 1.75, unit: "days",
+      note: T("MFU 0.4 (best-tuned runs, NVIDIA 2026) to 0.17 (NVIDIA fleet average, the likely level of a first run in orbit); the engine uses 0.3.", "MFU de 0,4 (meilleurs entraînements, NVIDIA 2026) à 0,17 (moyenne du parc NVIDIA, le niveau probable d'un premier entraînement en orbite) ; le moteur prend 0,3."),
     },
     levers: T("More GPUs, fewer and bigger replicas, more laser bandwidth, lower orbit.", "Plus de GPU, des répliques moins nombreuses et plus grosses, plus de débit laser, une orbite plus basse."),
-    sources: sourcesOf("llama3", "deepseek_v3", wl.sources as string[] | undefined),
+    sources: sourcesOf("nvidia_tfu", "solar_open", wl.sources as string[] | undefined),
   };
 }
