@@ -22,6 +22,10 @@ describe("custom parts", () => {
     const out = setPath(gpu, "see.sdc_rad_per_event", 1);
     expect(getPath(out, "see.sdc_rad_per_event")).toBe(1);
     expect(getPath(gpu, "see.sdc_rad_per_event")).not.toBe(1);
+    const isl = catalog.isl_terminals[0] as unknown as Item;
+    const out2 = setPath(isl, "dims_m.1", 0.5);
+    expect(Array.isArray(out2.dims_m)).toBe(true);
+    expect(out2.dims_m).toEqual([(isl.dims_m as number[])[0], 0.5, (isl.dims_m as number[])[2]]);
   });
 
   it("a saved part is used by the engine, and a deleted one falls back", () => {

@@ -46,12 +46,16 @@ const EXTRA: Record<string, [string, string, string?, number?]> = {
 export const getPath = (o: Record<string, unknown>, path: string): unknown =>
   path.split(".").reduce<unknown>((x, k) => (x && typeof x === "object" ? (x as Record<string, unknown>)[k] : undefined), o);
 
+/** Copy of `o` with the value at `path` replaced; arrays stay arrays (e.g. dims_m). */
 export function setPath<T extends Record<string, unknown>>(o: T, path: string, v: unknown): T {
   const [k, ...rest] = path.split(".");
-  if (!rest.length) return { ...o, [k]: v };
-  const child = o[k];
-  const copy = Array.isArray(child) ? [...child] : { ...(child as Record<string, unknown>) };
-  return { ...o, [k]: setPath(copy as Record<string, unknown>, rest.join("."), v) } as T;
+  const next = rest.length ? setPath(o[k] as Record<string, unknown>, rest.join("."), v) : v;
+  if (Array.isArray(o)) {
+    const arr = [...o];
+    arr[Number(k)] = next;
+    return arr as unknown as T;
+  }
+  return { ...o, [k]: next } as T;
 }
 
 export function editFields(cat: Category, tpl: Item): EditField[] {
