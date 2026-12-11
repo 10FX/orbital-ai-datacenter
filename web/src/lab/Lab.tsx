@@ -71,7 +71,6 @@ export default function Lab() {
   // Station builder: one satellite (or a sheet of identical cells), or a station assembled from modules on a truss.
   const [mode, setMode] = useState<Mode>(() => (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? "assembly" : "satellite"));
   const [asm, setAsm] = useState<Assembly>(() => assemblyFromHash() ?? ASSEMBLY_PRESETS[0].make());
-  const [asmPreset, setAsmPreset] = useState(() => (assemblyFromHash() ? "custom" : ASSEMBLY_PRESETS[0].id));
   const [asmHover, setAsmHover] = useState<string | null>(null);
   const asmResult = useMemo(() => evaluateAssembly(asm, catalog), [asm]);
   const assembling = view === "satellite" && mode === "assembly";
@@ -203,7 +202,6 @@ export default function Lab() {
           <StationGallery
             onAssemble={(id) => {
               setAsm(ASSEMBLY_PRESETS.find((p) => p.id === id)!.make());
-              setAsmPreset(id);
               setMode("assembly");
               setBuilding(true);
               window.scrollTo({ top: 0 });
@@ -248,9 +246,7 @@ export default function Lab() {
                   <AssemblyConfig
                     a={asm}
                     r={asmResult}
-                    presetId={asmPreset}
-                    onChange={(x) => { setAsm(x); setAsmPreset("custom"); }}
-                    onPreset={(id) => { setAsm(ASSEMBLY_PRESETS.find((p) => p.id === id)!.make()); setAsmPreset(id); }}
+                    onChange={setAsm}
                     hover={asmHover}
                     onHover={setAsmHover}
                     top={builderTop}
@@ -275,7 +271,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={asmResult} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
+                {assembling ? <AssemblyResults r={asmResult} hover={asmHover} onHover={setAsmHover} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>
