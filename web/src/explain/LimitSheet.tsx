@@ -1,6 +1,7 @@
 // The detail sheet a limit opens when clicked: definition, why it exists, the formula, the
 // computation with this design's own numbers, an uncertainty range, levers and sources.
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog } from "../engine/catalog";
 import { fmt, ratioColor } from "../format";
@@ -47,7 +48,8 @@ export default function LimitSheet({ data, onClose }: { data: SheetData | null; 
     return () => window.removeEventListener("keydown", k);
   }, [data, onClose]);
 
-  return (
+  // Rendered on <body>: the side panels create their own stacking context, under the header.
+  return createPortal(
     <AnimatePresence>
       {data ? (
         <motion.div key="ls" className="ls-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose}>
@@ -141,6 +143,7 @@ export default function LimitSheet({ data, onClose }: { data: SheetData | null; 
           </motion.aside>
         </motion.div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
