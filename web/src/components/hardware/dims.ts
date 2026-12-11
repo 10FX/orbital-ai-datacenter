@@ -1,6 +1,7 @@
 // Real dimensions of the hardware drawn in 3D (metres). Where the catalogue has a size it wins
 // (laser terminals); the rest comes from public datasheets and photos, rounded.
-// Nothing here feeds the engine: it only decides how the parts look at their true size.
+// Nothing here feeds the twin engines: it decides how the parts look at their true size. The
+// station-assembly model (TS only) uses rackBay so that a compute module is long enough for its racks.
 
 /** One rack unit, 1.75 in. */
 export const U = 0.04445;
@@ -110,4 +111,18 @@ export function packWall(items: WallItem[], W: number, H: number, gap = 0.1): Pl
     layerDepth = Math.max(layerDepth, it.d);
   }
   return out;
+}
+
+/**
+ * NVL72 racks lying radially in a module shell of radius r (depth along the module axis, height
+ * towards the shell, two layers back to back), slice after slice: how many fit across a slice and
+ * the shell length that `racks` racks need.
+ */
+export function rackBay(r: number, racks: number, rackH: number) {
+  const zMax = Math.min(r - 0.3, rackH + 0.15);
+  const chord = 2 * Math.sqrt(Math.max(0, (r - 0.3) ** 2 - zMax ** 2));
+  const across = Math.max(1, Math.floor(chord / (RACK.w + 0.05)));
+  const perSlice = 2 * across;
+  const slices = Math.max(1, Math.ceil(racks / perSlice));
+  return { chord, across, perSlice, slices, len: slices * (RACK.d + 0.1) + 0.3 };
 }

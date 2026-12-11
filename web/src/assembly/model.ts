@@ -7,6 +7,7 @@ import { find, presets } from "../engine/catalog";
 import { airDensity, debrisFlux, orbitInfo } from "../engine/orbit";
 import { evaluateSatellite, partsOf } from "../engine/satellite";
 import type { Catalog, OrbitKind, SatelliteDesign } from "../engine/types";
+import { rackBay, rackHeight } from "../components/hardware/dims";
 
 export type ModuleKind = "core" | "compute" | "power" | "radiator" | "comms" | "cell";
 
@@ -74,7 +75,10 @@ export interface ModuleResult {
   isl_gbps: number;
   packed_m3: number;
   body_len_m: number;
+  /** Docked modules: radius of the cylinder. Truss-mounted pallets: half their depth off the truss face. */
   body_radius_m: number;
+  /** "truss": power and radiator segments bolted on the truss, wings on masts off its faces (as on the ISS); "docked": a cylinder on a port beside it. */
+  mount: "truss" | "docked";
   /** Deployed extent along the truss beyond the body and wings (a cell's radiators). */
   along_m: number;
   footprint_m: number;
@@ -136,6 +140,18 @@ export function cellDesign(m: StationModule, a: Assembly): SatelliteDesign {
   return { ...p.satellite, gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher };
 }
 
+/** Depth of a power or radiator pallet off the truss face (m). */
+export const PALLET_DEPTH = 1.6;
+/** Radius of a docked module's pressure-shell-like cylinder (m). */
+export const DOCKED_RADIUS = 2.9;
+/** Mast between the truss face and a wing's rotary joint (m). */
+export const WING_MAST = 1.2;
+
+/** Docked modules (not cells) berth end-on, as on the ISS: their axis points away from the truss. */
+export const endOn = (m: Pick<ModuleResult, "mount" | "kind">) => m.mount === "docked" && m.kind !== "cell";
+/** Size of a module body along the truss. */
+const bodyAlong = (m: ModuleResult | Omit<ModuleResult, "x_m" | "footprint_m">) => (endOn(m) ? 2 * m.body_radius_m : m.body_len_m);
+
 function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): Omit<ModuleResult, "x_m" | "footprint_m"> {
   const A = cat.assembly;
   const launcher = find(cat.launchers, a.launcher);
@@ -153,7 +169,7 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
   const fill = cat.structure.stowed_fill_factor;
   const out = {
     uid: m.uid, kind: m.kind, side: m.side, mass_kg: 0, wing_kg: 0, wing_len_m: 0, wing_pairs: 0, wing_width_m: 0, wing_mode_hz: null as number | null,
-    gen_kw: 0, use_kw: 0, heat_kw: 0, reject_kw: 0, compute_kw: 0, gpus: 0, cmg_nms: 0, thrust_n: 0, isl_gbps: 0, packed_m3: 0, body_len_m: 0, body_radius_m: 0, along_m: 0, cost_usd: 0,
+    gen_kw: 0, use_kw: 0, heat_kw: 0, reject_kw: 0, compute_kw: 0, gpus: 0, cmg_nms: 0, thrust_n: 0, isl_gbps: 0, packed_m3: 0, body_len_m: 0, body_radius_m: 0, mount: (m.kind === "power" || m.kind === "radiator" ? "truss" : "docked") as "truss" | "docked", along_m: 0, cost_usd: 0,
   };
   let parts = 0;
   let volume_l = 0;
@@ -255,9 +271,25 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
     out.packed_m3 = volume_l / fill / 1000;
     out.cost_usd = price + (out.mass_kg - parts) * cat.economics.bus_usd_per_kg;
   }
-  const r = (launcher.fairing_diameter_m / 2) * 0.9;
+  if (out.mount === "truss") {
+    // An ORU pallet on the truss face, as wide as the truss: at least PALLET_DEPTH deep, no longer
+    // than the fairing allows (90 %) nor than the wings it carries; deeper if the volume needs it.
+    const w = find(cat.assembly.trusses, a.truss).width_m;
+    const len = Math.max(2, Math.min(out.packed_m3 / (PALLET_DEPTH * w), launcher.fairing_height_m * 0.9, out.wing_pairs * (out.wing_width_m + 1) - 1));
+    out.body_len_m = len;
+    out.body_radius_m = Math.max(PALLET_DEPTH, out.packed_m3 / (len * w)) / 2;
+    return out;
+  }
+  // Docked modules: ~⌀5.8 m (room for NVL72 racks lying radially), within 90 % of the fairing.
+  const r = Math.min((launcher.fairing_diameter_m / 2) * 0.9, DOCKED_RADIUS);
   out.body_radius_m = r;
-  out.body_len_m = Math.max(1.5, out.packed_m3 / (Math.PI * r * r));
+  // 3 m at least: end rings, docking port, cooling manifolds.
+  out.body_len_m = Math.max(3, out.packed_m3 / (Math.PI * r * r));
+  if (m.kind === "compute" && out.gpus > 0) {
+    // Long enough for ground-size NVL72 racks, not just the catalogue's packed volume.
+    const per = gpu.gpus_per_rack;
+    out.body_len_m = Math.max(out.body_len_m, rackBay(r, Math.ceil(out.gpus / per), rackHeight(Math.min(out.gpus, per), per)).len);
+  }
   return out;
 }
 
@@ -296,28 +328,30 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
   const f = o.eclipse_fraction;
 
   // ---- Modules along the truss -----------------------------------------------
-  // Each module needs its body and wings clear of its neighbour; what opens along the truss
-  // (a cell's radiators) only has to clear the previous module on the same side.
-  let x = 0;
-  let prev: ModuleResult | null = null;
-  const last: Record<string, ModuleResult | null> = { "1": null, "-1": null };
+  // Modules keep their order. A module only needs truss length clear of the modules it would hit:
+  // truss segments (power, radiators) hit each other through their wings on both faces; a docked
+  // module hits what sits on its own side (other docked modules, a segment's pallet) but can berth
+  // across from a segment, between its wing masts (wings start beyond the docked radius). Cells
+  // hit everything; what opens along the truss (a cell's radiators) only has to clear its own side.
+  const placed: ModuleResult[] = [];
+  const gap = A.module_gap_m;
+  const extentOf = (m: Pick<ModuleResult, "footprint_m" | "along_m">) => Math.max(m.footprint_m, m.along_m + gap);
+  const clash = (p: ModuleResult, q: Pick<ModuleResult, "kind" | "mount" | "side">) =>
+    p.kind === "cell" || q.kind === "cell" || (p.mount === "truss" && q.mount === "truss") || p.side === q.side;
   let end = 0;
   const modules: ModuleResult[] = a.modules.map((m) => {
     const r = moduleResult(m, a, cat, f);
-    const footprint = Math.max(r.body_len_m, r.wing_pairs * (r.wing_width_m + 1)) + A.module_gap_m;
-    const extent = Math.max(footprint, r.along_m + A.module_gap_m);
-    const same = last[String(r.side)];
-    let xm = prev ? prev.x_m + (prev.footprint_m + footprint) / 2 : footprint / 2;
-    if (same) xm = Math.max(xm, same.x_m + (Math.max(same.footprint_m, same.along_m + A.module_gap_m) + extent) / 2);
-    if (!prev) xm = Math.max(xm, extent / 2);
+    const footprint = Math.max(bodyAlong(r), r.wing_pairs * (r.wing_width_m + 1)) + gap;
+    const extent = Math.max(footprint, r.along_m + gap);
+    let xm = Math.max(extent / 2, placed.length ? placed[placed.length - 1].x_m : 0);
+    for (const q of placed)
+      if (clash(q, r)) xm = Math.max(xm, q.x_m + (q.side === r.side ? extentOf(q) + extent : q.footprint_m + footprint) / 2);
     const res: ModuleResult = { ...r, footprint_m: footprint, x_m: xm };
-    prev = res;
-    last[String(r.side)] = res;
+    placed.push(res);
     end = Math.max(end, xm + extent / 2);
-    x = xm + footprint / 2;
     return res;
   });
-  const L = Math.max(end, x, truss.bay_m);
+  const L = Math.max(end, truss.bay_m);
 
   // ---- Truss section -----------------------------------------------------------
   const ro = truss.longeron_od_mm / 2000;
@@ -376,7 +410,7 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
   const total = modulesKg + trussKg + cablesKg + pipesKg;
 
   // ---- Centre of mass and inertia (x along the truss, y module side, z wings) ----
-  const yOf = (m: ModuleResult) => m.side * (truss.width_m / 2 + m.body_radius_m);
+  const yOf = (m: ModuleResult) => m.side * (truss.width_m / 2 + (endOn(m) ? m.body_len_m / 2 : m.body_radius_m));
   type P = { m: number; x: number; y: number; ix: number; iy: number; iz: number };
   const pts: P[] = [];
   for (const m of modules) {

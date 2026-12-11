@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { getLang, onLangChange } from "./i18n";
 import "./styles.css";
 
-// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /mission (test in orbit), /assembly (modular station) and /validation.
+// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /mission (test in orbit) and /validation. /assembly opens the Station builder in assembly mode.
 // Old links keep working: "/" with ?view=/?preset=/#s= and "/lab" open the simulator.
 const legacy = /[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=");
 if (location.pathname === "/" && legacy) {
@@ -17,15 +17,20 @@ if (location.pathname.startsWith("/lab")) {
   const qs = q.toString();
   history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${location.hash}`);
 }
+// The Assemble page now lives in the Station builder (assembly mode).
+if (location.pathname.startsWith("/assembly")) {
+  const q = new URLSearchParams(location.search);
+  q.set("mode", "assembly");
+  history.replaceState(null, "", `/station?${q.toString()}${location.hash}`);
+}
 const path = location.pathname.replace(/\/+$/, "") || "/";
-const page = path.startsWith("/assembly") ? "assembly" : path.startsWith("/mission") ? "mission" : path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
+const page = path.startsWith("/mission") ? "mission" : path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
 
 const Landing = lazy(() => import("./site/Landing"));
 const Lab = lazy(() => import("./lab/Lab"));
 const Components = lazy(() => import("./pages/Components"));
 const Validation = lazy(() => import("./validation/Validation"));
 const Mission = lazy(() => import("./mission/MissionPage"));
-const Assembly = lazy(() => import("./assembly/AssemblyPage"));
 
 function Root() {
   const [lang, setLang] = useState(getLang);
@@ -34,7 +39,6 @@ function Root() {
   if (page === "components") return <Components key={lang} />;
   if (page === "validation") return <Validation key={lang} />;
   if (page === "mission") return <Mission key={lang} />;
-  if (page === "assembly") return <Assembly key={lang} />;
   return page === "lab" ? <Lab key={lang} /> : <Landing key={lang} />;
 }
 

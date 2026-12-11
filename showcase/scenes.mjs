@@ -11,7 +11,7 @@ export const SHOTS = [
   { name: "gallery", path: "station", settle: 2500 },
   { name: "satellite", path: "lab?preset=ai1_150kw&view=satellite&cam=16,7,20,0,0,0", settle: 8000 },
   { name: "station", path: "lab?preset=station_100mw&view=satellite", settle: 8000 },
-  { name: "assembly", path: "assembly", scrollTo: ".as-stage", settle: 12000 },
+  { name: "assembly", path: "station?mode=assembly&cam=-40,40,45,0,15,0", settle: 12000 },
   { name: "globe", path: "lab?preset=constellation_sync&view=globe", settle: 6000 },
   { name: "optimiser", path: "optimiser", settle: 4000 },
 ];
