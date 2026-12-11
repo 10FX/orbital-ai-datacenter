@@ -13,7 +13,15 @@ import "./launch.css";
 export function flatten(sc: Scenario): Scenario {
   if (sc.node.type !== "station") return sc;
   const cells = Math.max(1, Math.round(sc.node.cells));
-  return { ...sc, node: { type: "satellite", cells: 1 }, satellite: { ...sc.satellite, gpu_count: sc.satellite.gpu_count * cells } };
+  const s = sc.satellite;
+  // Hand-sized parts describe one module: scale them with the GPUs, or the merged satellite
+  // would get every module's GPUs and only one module's power, battery and radiators.
+  const times = (v: number | null | undefined) => (v == null ? v : v * cells);
+  return {
+    ...sc,
+    node: { type: "satellite", cells: 1 },
+    satellite: { ...s, gpu_count: s.gpu_count * cells, solar_kw: times(s.solar_kw), radiator_m2: times(s.radiator_m2), battery_kwh: times(s.battery_kwh) },
+  };
 }
 
 export interface LaunchKind {

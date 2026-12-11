@@ -246,6 +246,26 @@
       "title": "NASA, ISS electrical power system: 160 V DC primary distribution along the truss",
       "url": "https://www.nasa.gov/international-space-station/space-station-facts-and-figures/",
       "date": "checked 2026-12"
+    },
+    "streaming_diloco": {
+      "title": "Douillard et al., Streaming DiLoCo with overlapping communication (arXiv 2501.18512): FP4 outer gradients, 1.1 Gbit/s vs 390 for data parallel",
+      "url": "https://arxiv.org/abs/2501.18512",
+      "date": "2025-01"
+    },
+    "decoupled_diloco": {
+      "title": "Douillard et al., Decoupled DiLoCo (arXiv 2604.21428): 12B model over 4 US regions at 2-5 Gbit/s; 198 vs 0.84 Gbit/s for 8 sites",
+      "url": "https://arxiv.org/abs/2604.21428",
+      "date": "2026-04"
+    },
+    "deepseek_v3": {
+      "title": "DeepSeek-AI, DeepSeek-V3 Technical Report (arXiv 2412.19437): 671B MoE on 2,048 H800, 14.8T tokens, 2.788M GPU hours",
+      "url": "https://arxiv.org/abs/2412.19437",
+      "date": "2024-12"
+    },
+    "nasa_tbird": {
+      "title": "NASA, TeraByte InfraRed Delivery (TBIRD): 200 Gbit/s laser link from a 3U CubeSat in LEO, record set in 2023",
+      "url": "https://www.nasa.gov/directorates/somd/space-communications-navigation-program/tbird/",
+      "date": "2023-05"
     }
   },
   "physics": {
@@ -1309,23 +1329,33 @@
   ],
   "networking": {
     "sync_gbps_per_gpu": 533,
-    "diloco_gbps_per_node": 300,
+    "batch_tokens_m": 16,
+    "diloco_sync_steps": 10,
+    "diloco_bits": 4,
+    "grad_bits": 16,
+    "dp_comm_window": 0.14,
     "inference_gbps_per_gpu": 0.5,
     "diloco_efficiency": 0.95,
     "diloco_replica_penalty": 0.011,
     "approx": [
       "sync_gbps_per_gpu",
-      "diloco_gbps_per_node",
+      "batch_tokens_m",
+      "diloco_sync_steps",
+      "dp_comm_window",
       "inference_gbps_per_gpu",
       "diloco_efficiency",
       "diloco_replica_penalty"
     ],
     "sources": [
       "diloco",
+      "streaming_diloco",
+      "decoupled_diloco",
       "diloco_scaling",
+      "llama3",
+      "deepseek_v3",
       "estimate"
     ],
-    "notes": "Synchronous training across satellites needs ~40 Tbit/s per 75-GPU satellite; DiLoCo needs 0.1-0.5 Tbit/s per node. DiLoCo quality drops as replicas are added (Charles et al. 2025: +0.3 % loss at 4 replicas for 10B, +1.1 % at 8 for 2.4B, smaller for bigger models); modelled as a compute-efficiency factor 1 / (1 + penalty x log2(M)^2): ~0.91 at 8 replicas, ~0.71 at 64."
+    "notes": "Gradient exchange from first principles. One training step of a replica takes t = 6 x active params x batch tokens / (GPUs x PFLOPS x MFU). Data-parallel sync across nodes moves 2(N-1)/N x params x grad_bits every step and must fit in dp_comm_window of it (0.14 reproduces the 198 Gbit/s Decoupled DiLoCo reports for data parallel, 5B params, 5 s steps, 8 sites, 95 % utilisation). DiLoCo moves the same volume of 4-bit outer gradients (Streaming DiLoCo: no loss from FP32 to FP4), and the whole model must get through in diloco_sync_steps inner steps: 10 reproduces both Streaming DiLoCo (1.1 vs 390 Gbit/s for data parallel) and Decoupled DiLoCo (0.84 vs 198 Gbit/s); classic DiLoCo overlapping the full H = 100 to 500 steps would need 10 to 50 times less. Model parallelism across nodes (model does not fit) needs datacenter scale-out bandwidth per GPU (sync_gbps_per_gpu, two thirds of an 800G NIC). DiLoCo quality drops as replicas are added (Charles et al. 2025): 1 / (1 + penalty x log2(M)^2)."
   },
   "economics": {
     "bus_usd_per_kg": 1000,

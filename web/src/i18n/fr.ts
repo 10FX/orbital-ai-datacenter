@@ -198,7 +198,8 @@ const fr: Dict = {
     lasers: "liaisons laser",
     massNote: (n, launcher, binding, ecl, per, bat, dv) =>
       `${n} par lancement ${launcher} (limité par ${binding === "mass" ? "la masse" : "le volume"}). Éclipse ${ecl} min sur ${per}, batterie ${bat} kWh, Δv ${dv} m/s.`,
-    limitsIntro: "Chaque contrôle physique, du plus serré au plus large. Le trait marque la limite. Survolez une ligne pour la physique.",
+    details: "Détails",
+    limitsIntro: "Chaque contrôle physique, du plus serré au plus large. Le trait marque la limite. Cliquez une ligne pour tout le calcul.",
     heritage: "existant",
     approx: "approx.",
     growthIntro: (unit) => `En ajoutant des ${unit} : la puissance à laquelle chaque mur arrête ce design. Échelle log.`,
@@ -268,7 +269,7 @@ const fr: Dict = {
     yAxis: "Coût total sur 5 ans (log)",
     frontTitle: "Ce que dit le front",
     heritageNotes: [
-      "Tous les designs gagnants sont des **satellites assemblés de 6 à 7 MW**, chacune avec une copie complète du modèle et synchronisées avec DiLoCo. Le délai fixe seulement leur nombre : environ 6 pour six mois, 11 pour 100 jours, 18 pour deux mois. La masse et la surface de panneaux de l'ISS sont atteintes ensemble, et les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
+      "Tous les designs gagnants sont des **satellites assemblés de 5 à 6 MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : environ 6 pour six mois, 11 pour 100 jours, 25 plus petits pour deux mois, où les lasers commencent à limiter (chaque nœud doit envoyer ~1,4 Tbit/s de gradients externes sur 4 bits). La masse et la surface de panneaux de l'ISS sont atteintes ensemble, et les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
       "**Aucun design à base de satellites n'entre dans le front.** Le modèle classe GPT-6 demande ~334 GPU Rubin (~0,9 MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~70× le débit laser disponible.",
       "**Les radiations ramènent tous les designs vers 490–555 km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (la moitié du temps perdu à 800 km pour un satellite de 6 MW, moins de 10 % à 420 km).",
       "Le coût par MW change à peine le long du front (~0,8 Md$ par MW sur 20 ans, ~3× un data center au sol). L'architecture décide de ce qui est faisable et en combien de temps, pas du coût unitaire.",

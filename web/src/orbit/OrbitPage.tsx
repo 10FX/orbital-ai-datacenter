@@ -11,6 +11,8 @@ import { tr } from "../i18n/tr";
 import ConstellationGlobe from "./ConstellationGlobe";
 import { LaunchBadge, launchKind, type LaunchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
+import { explainGradients, explainTraining } from "../explain/explain";
+import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import "./orbit.css";
 
 const KEY = "orbital.orbit.v1";
@@ -93,6 +95,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [speed, setSpeed] = useState(60);
+  const [sheet, setSheet] = useState<SheetData | null>(null);
   const groups = useMemo(() => st.groups.map((g) => ({ ...g, scenario: { ...g.scenario, workload: st.model } })), [st]);
   const deferred = useDeferredValue(groups);
   const cs = useMemo(() => contacts(deferred), [deferred]);
@@ -189,7 +192,20 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
           <motion.aside key="or" className="panel panel-right" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
             <div className="panel-section">
               <div className="eyebrow">{tr("Training time", "Durée d'entraînement")}</div>
-              <div className="og-big num">{best ? days(best.days) : "—"}</div>
+              <div
+                className={`og-big num${best ? " og-click" : ""}`}
+                role={best ? "button" : undefined}
+                tabIndex={best ? 0 : undefined}
+                title={best ? tr("Click for the full calculation", "Cliquez pour tout le calcul") : undefined}
+                onClick={() => {
+                  if (!best) return;
+                  const k = best.cluster[0];
+                  const gpus = best.cluster.reduce((x, i) => x + comb.results[i].fleet.gpus, 0);
+                  setSheet({ title: tr("Training time", "Durée d'entraînement"), ex: explainTraining(groups[k].scenario, comb.results[k], best.days, gpus) });
+                }}
+              >
+                {best ? days(best.days) : "—"}
+              </div>
               <p className="og-sub">
                 {best
                   ? best.cluster.length > 1
@@ -212,7 +228,20 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                 const range = r.limits.find((l) => l.id === "isl_range");
                 const bw = r.limits.find((l) => l.id === "isl_bandwidth");
                 return (
-                  <div key={g.key} className="og-row">
+                  <div
+                    key={g.key}
+                    className="og-row og-click"
+                    role="button"
+                    tabIndex={0}
+                    title={tr("Click for the full calculation", "Cliquez pour tout le calcul")}
+                    onClick={() =>
+                      setSheet(
+                        r.fleet.nodes > 1
+                          ? { title: `${g.name} · ${tr("gradient exchange", "échange des gradients")}`, ex: explainGradients(g.scenario, r), head: bw ? { value: fmt(bw.value, 2), limit: `${fmt(bw.limit, 2)} Tb/s`, ratio: bw.ratio } : undefined }
+                          : { title: `${g.name} · ${tr("training time", "durée d'entraînement")}`, ex: explainTraining(g.scenario, r, r.workload.train_days) },
+                      )
+                    }
+                  >
                     <span className="og-dot sm" style={{ background: g.color }} />
                     <span className="og-row-name">{g.name}</span>
                     <span className="og-row-val num">
@@ -260,6 +289,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
           </motion.aside>
         ) : null}
       </AnimatePresence>
+      <LimitSheet data={sheet} onClose={() => setSheet(null)} />
     </>
   );
 }

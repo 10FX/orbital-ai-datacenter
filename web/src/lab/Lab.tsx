@@ -275,7 +275,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={built.merged} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
+                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>

@@ -1,0 +1,550 @@
+// What every limit means and how it is computed, with this design's own numbers: shown when a
+// limit is clicked (Satellites and Orbit tabs). Text in English and French; the numbers come from
+// the same engine results the panels show, so a step here always matches the bar it explains.
+import { catalog } from "../engine/catalog";
+import type { ScenarioResult } from "../engine/scenario";
+import { trainPflopsPerGpu } from "../engine/scenario";
+import type { Scenario } from "../engine/types";
+import type { Assembly, AssemblyResult, Check } from "../assembly/model";
+import { fmt } from "../format";
+
+export type Txt = [string, string];
+export interface Step { label: Txt; value: string }
+export interface Range { low: number; mid: number; high: number; unit: string; note: Txt }
+export interface Explanation {
+  /** What the limit is, in plain words. */
+  what: Txt;
+  /** Why physics or practice sets it. */
+  why: Txt;
+  /** The formula, one line per relation (plain text, Unicode maths). */
+  formula: string[];
+  /** The computation with this design's numbers, in order. */
+  steps: Step[];
+  /** How to push the limit back. */
+  levers: Txt;
+  /** Low / median / high of the value when its inputs are uncertain (median = what the engine uses). */
+  range?: Range;
+  /** What the model leaves out. */
+  caveat?: Txt;
+  /** Catalogue source ids. */
+  sources: string[];
+}
+
+const T = (en: string, fr: string): Txt => [en, fr];
+const S = (en: string, fr: string, value: string): Step => ({ label: [en, fr], value });
+const n = (x: number, d = 1) => fmt(x, d);
+const find = <X extends { id: string }>(xs: X[], id: string): X => xs.find((x) => x.id === id) ?? xs[0];
+const sourcesOf = (...ids: (string[] | string | undefined)[]) =>
+  [...new Set(ids.flat().filter((x): x is string => !!x && x !== "estimate" && !!catalog.sources[x]))];
+
+/** Explanation of one engine limit (Satellites tab, Orbit tab). */
+export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Explanation | null {
+  const s = sc.satellite;
+  const sat = r.sat;
+  const cat = catalog;
+  const gpu = find(cat.gpus, s.gpu);
+  const solar = find(cat.solar, s.solar);
+  const rad = find(cat.radiators, s.radiator);
+  const launcher = find(cat.launchers, s.launcher);
+  const isl = find(cat.isl_terminals, s.isl);
+  const wl = find(cat.models, sc.workload);
+  const L = cat.limits;
+  const lim = r.limits.find((l) => l.id === id);
+
+  switch (id) {
+    case "launch_mass": {
+      const m = sat.mass_kg;
+      return {
+        what: T("The whole satellite, fuelled, against what the launcher can put in low orbit.", "Le satellite entier, ergols compris, face à ce que le lanceur peut mettre en orbite basse."),
+        why: T("A satellite launched in one piece cannot weigh more than the launcher lifts. Past it, it must be built in orbit from several launches.", "Un satellite lancé d'un seul tenant ne peut pas peser plus que ce que le lanceur soulève. Au-delà, il faut l'assembler en orbite en plusieurs lancements."),
+        formula: ["mass = Σ parts × (1 + structure share) + propellant", "propellant = dry × (e^(Δv / (Isp·g₀)) − 1)", "ratio = mass / launcher payload"],
+        steps: [
+          S("GPUs, hosts and shielding", "GPU, hôtes et blindage", `${n((m.compute + m.host + m.shielding) / 1000, 2)} t`),
+          S("Solar wings", "Ailes solaires", `${n(m.solar / 1000, 2)} t (${n(sat.power.array_bol_kw, 0)} kW at ${n(solar.w_per_kg, 0)} W/kg)`),
+          S("Radiators and cooling loop", "Radiateurs et boucle", `${n((m.radiators + m.thermal_loop) / 1000, 2)} t (${n(sat.area_m2.radiators, 0)} m² × ${n(rad.kg_per_m2, 1)} kg/m²)`),
+          S("Battery, power electronics, avionics, attitude, lasers", "Batterie, électronique de puissance, avionique, attitude, lasers", `${n((m.battery + m.pmad + m.avionics + m.adcs + m.isl + m.downlink) / 1000, 2)} t`),
+          S("Structure", "Structure", `${n(m.structure / 1000, 2)} t (${n(cat.structure.factor_on_rest * 100, 0)} % of the rest)`),
+          S("Thrusters, tanks and propellant", "Propulseurs, réservoirs et ergol", `${n((m.propulsion + m.propellant) / 1000, 2)} t (Δv ${n(sat.propulsion.dv_total_m_s, 0)} m/s)`),
+          S("Total", "Total", `${n(m.total / 1000, 2)} t = ${n(sat.kpi.kg_per_kw, 1)} kg per kW of compute`),
+          S(`Payload of ${launcher.name}`, `Charge utile de ${launcher.name}`, `${n(launcher.payload_t, 0)} t`),
+        ],
+        levers: T("Fewer GPUs per satellite, a bigger launcher, lighter radiators (hotter, if the chips allow), or assemble it in orbit.", "Moins de GPU par satellite, un plus gros lanceur, des radiateurs plus légers (plus chauds si les puces le supportent), ou l'assembler en orbite."),
+        caveat: T("Structure is a flat share of the rest, not a load analysis.", "La structure est une part fixe du reste, pas un calcul de charges."),
+        sources: sourcesOf(launcher.sources, solar.sources, rad.sources, gpu.sources),
+      };
+    }
+    case "launch_volume":
+      return {
+        what: T("Stowed volume of the satellite against the usable volume of the fairing.", "Volume replié du satellite face au volume utile de la coiffe."),
+        why: T("Parts never pack perfectly: wings roll up, racks and tanks leave gaps.", "Les pièces ne se rangent jamais parfaitement : les ailes s'enroulent, baies et réservoirs laissent des vides."),
+        formula: ["raw volume = Σ parts", `stowed = raw / fill factor (${n(cat.structure.stowed_fill_factor, 2)})`, "ratio = stowed / fairing volume"],
+        steps: [
+          S("Raw volume of the parts", "Volume brut des pièces", `${n(sat.volume_l.raw / 1000, 1)} m³`),
+          S("Of which compute racks", "Dont baies de calcul", `${n((sat.volume_l.compute + sat.volume_l.host) / 1000, 1)} m³`),
+          S("Of which rolled-up wings", "Dont ailes enroulées", `${n(sat.volume_l.solar / 1000, 1)} m³`),
+          S("Stowed", "Replié", `${n(sat.volume_l.packed / 1000, 1)} m³ (${n(sat.kpi.l_per_kw, 0)} L/kW)`),
+          S(`Fairing of ${launcher.name}`, `Coiffe de ${launcher.name}`, `${n(launcher.usable_volume_m3, 0)} m³`),
+        ],
+        levers: T("A bigger fairing, denser racks, or assembling in orbit. At ~40 kg/kW mass usually binds first.", "Une plus grande coiffe, des baies plus denses, ou l'assemblage en orbite. À ~40 kg/kW, la masse limite en général avant."),
+        sources: sourcesOf(launcher.sources, gpu.sources),
+      };
+    case "solar_wing_stiffness":
+    case "radiator_stiffness": {
+      const solarWing = id === "solar_wing_stiffness";
+      const len = solarWing ? sat.geometry.wing_length_m : sat.geometry.rad_length_m;
+      const hz = solarWing ? sat.geometry.wing_mode_hz : sat.geometry.rad_mode_hz;
+      return {
+        what: solarWing
+          ? T("How fast each solar wing sways back after a push (its first bending frequency).", "La vitesse à laquelle chaque aile solaire oscille après une poussée (sa première fréquence de flexion).")
+          : T("Same, for each deployable radiator wing.", "Pareil, pour chaque aile de radiateurs déployable."),
+        why: T("A very soft wing sways for minutes after every thruster pulse or attitude move: the controller fights it and can go unstable. Spacecraft keep the first mode above ~0.01 Hz.", "Une aile trop souple oscille des minutes après chaque impulsion ou manœuvre : le contrôle d'attitude lutte contre elle et peut devenir instable. On garde le premier mode au-dessus de ~0,01 Hz."),
+        formula: ["wing length L = √(area per wing × aspect ratio)", `f = f_ref × (L_ref / L)²   (iROSA: ${n(solar.ref_first_mode_hz, 3)} Hz at ${n(solar.ref_wing_length_m, 1)} m)`, `ratio = ${n(L.min_first_mode_hz, 2)} Hz / f`],
+        steps: [
+          S("Area to deploy", "Surface à déployer", solarWing ? `${n(sat.area_m2.solar, 0)} m² of solar wings` : `${n(sat.area_m2.radiators, 0)} m² of radiators`),
+          S("Wings", "Ailes", `${s.solar_wings}`),
+          S("Length of each wing", "Longueur de chaque aile", `${n(len, 1)} m`),
+          S("First mode", "Premier mode", `${n(hz, 4)} Hz`),
+          S("Floor", "Plancher", `${n(L.min_first_mode_hz, 3)} Hz`),
+        ],
+        levers: T("More, shorter wings (stiffness grows as 1/L²: twice the wings, ~2× stiffer), higher-efficiency cells, or assembling a truss with many short wings.", "Plus d'ailes, plus courtes (la rigidité suit 1/L² : deux fois plus d'ailes, ~2× plus rigide), des cellules plus efficaces, ou un assemblage sur poutre avec beaucoup d'ailes courtes."),
+        caveat: T("Scaled from the ISS iROSA wings, not a finite-element model.", "Extrapolé des ailes iROSA de l'ISS, pas un modèle par éléments finis."),
+        sources: sourcesOf(solar.sources, "nasa_irosa", "americaspace_irosa"),
+      };
+    }
+    case "deployed_area":
+      return {
+        what: T("Total area of solar wings and radiators against the largest ever deployed in orbit.", "Surface totale des ailes solaires et des radiateurs face à la plus grande jamais déployée en orbite."),
+        why: T("The ISS arrays (~3,000 m²) are the record. Beyond, nothing has been designed or flown: a heritage limit, not a law of physics.", "Les panneaux de l'ISS (~3 000 m²) sont le record. Au-delà, rien n'a été conçu ni volé : une limite d'expérience, pas une loi physique."),
+        formula: ["solar area = array power / (1,361 W/m² × efficiency × packing)", "radiator area = heat / (faces × (εσT⁴ − absorbed))", "ratio = total / 3,000 m²"],
+        steps: [
+          S("Solar wings", "Ailes solaires", `${n(sat.area_m2.solar, 0)} m² (${n(sat.power.array_bol_kw, 0)} kW, ${n(solar.efficiency * 100, 1)} % × ${n(solar.packing * 100, 0)} %)`),
+          S("Radiators", "Radiateurs", `${n(sat.area_m2.radiators, 0)} m² (${n(sat.thermal.heat_kw, 0)} kW at ${n(s.radiator_temp_k, 0)} K)`),
+          S("Total", "Total", `${n(sat.area_m2.total, 0)} m² (${n(sat.kpi.m2_per_kw, 1)} m²/kW)`),
+          S("ISS arrays", "Panneaux de l'ISS", `${n(L.max_deployed_area_heritage_m2, 0)} m²`),
+        ],
+        levers: T("Hotter radiators (area falls as T⁴), better cells, or accept going beyond heritage.", "Des radiateurs plus chauds (la surface baisse en T⁴), de meilleures cellules, ou accepter de sortir de l'expérience."),
+        sources: sourcesOf(solar.sources, "nasa_irosa"),
+      };
+    case "junction_temp":
+      return {
+        what: T("Temperature of the GPU silicon, against the maximum the chip is rated for.", "Température du silicium des GPU, face au maximum garanti par le fabricant."),
+        why: T("In space heat only leaves by radiation. The chip sits above the radiator by the drop across the cold plate and the coolant loop.", "Dans l'espace, la chaleur ne part que par rayonnement. La puce est plus chaude que le radiateur de l'écart de la plaque froide et de la boucle."),
+        formula: ["T_junction = T_radiator + ΔT(cold plate + loop)", "radiator flux = faces × (εσT⁴ − absorbed)"],
+        steps: [
+          S("Radiator temperature", "Température des radiateurs", `${n(sat.thermal.radiator_temp_k, 0)} K`),
+          S("Cold plate and loop drop", "Écart plaque froide + boucle", `${n(cat.thermal_loop.chip_to_radiator_dt_k, 0)} K`),
+          S("Junction", "Jonction", `${n(sat.thermal.junction_k, 0)} K = ${n(sat.thermal.junction_k - 273.15, 0)} °C`),
+          S(`Maximum for ${gpu.name}`, `Maximum pour ${gpu.name}`, `${n(gpu.t_junction_max_k - 273.15, 0)} °C`),
+          S("Radiator flux at this temperature", "Flux des radiateurs à cette température", `${n(sat.thermal.flux_w_m2, 0)} W/m²`),
+        ],
+        levers: T("Cooler radiators (bigger and heavier), or a better cold plate.", "Des radiateurs plus froids (plus grands et plus lourds), ou une meilleure plaque froide."),
+        sources: sourcesOf(rad.sources, cat.thermal_loop.sources, gpu.sources),
+      };
+    case "propellant":
+      return {
+        what: T("Share of the satellite's mass that is propellant to fight drag over its life.", "Part de la masse du satellite qui est de l'ergol pour compenser la traînée sur sa vie."),
+        why: T("The thin air of low orbit slows big wings down; without reboost the satellite falls. Past ~20 % of the mass, fuel starts to dominate the design.", "L'air raréfié de l'orbite basse freine les grandes ailes ; sans poussée, le satellite retombe. Au-delà de ~20 % de la masse, l'ergol domine le design."),
+        formula: ["drag = ½ ρ v² Cd A_frontal", "Δv per year = drag / mass × seconds per year", "propellant = dry × (e^(Δv / (Isp·g₀)) − 1)"],
+        steps: [
+          S("Altitude", "Altitude", `${n(s.altitude_km, 0)} km`),
+          S("Drag", "Traînée", `${n(sat.propulsion.drag_n * 1000, 2)} mN`),
+          S("Δv per year", "Δv par an", `${n(sat.propulsion.dv_per_year_m_s, 1)} m/s`),
+          S("Over the lifetime", "Sur la durée de vie", `${n(sat.propulsion.dv_total_m_s, 0)} m/s (${s.lifetime_years} years)`),
+          S("Propellant", "Ergol", `${n(sat.propulsion.propellant_kg, 0)} kg = ${n((sat.propulsion.propellant_kg / sat.mass_kg.total) * 100, 1)} %`),
+        ],
+        levers: T("Fly higher (but radiation grows), a higher-Isp thruster, or a shorter mission.", "Voler plus haut (mais les radiations augmentent), un propulseur à plus grand Isp, ou une mission plus courte."),
+        caveat: T("Air density from a mean solar-activity profile.", "Densité de l'air selon un profil d'activité solaire moyen."),
+        sources: sourcesOf(find(cat.thrusters, s.thruster).sources),
+      };
+    case "debris_sat":
+    case "station_debris": {
+      const perYear = id === "station_debris";
+      return {
+        what: perYear
+          ? T("Expected hits per year by debris of 1 to 10 cm on the whole assembled satellite.", "Impacts attendus par an de débris de 1 à 10 cm sur tout le satellite assemblé.")
+          : T("Expected hits over the lifetime by debris of 1 to 10 cm.", "Impacts attendus sur la durée de vie par des débris de 1 à 10 cm."),
+        why: T("Objects under ~10 cm are not tracked, so they cannot be dodged, yet they can break a wing or a radiator line.", "Les objets de moins de ~10 cm ne sont pas suivis, donc impossibles à éviter, mais ils peuvent casser une aile ou une ligne de radiateur."),
+        formula: ["hits = flux(altitude) × area × time"],
+        steps: [
+          S("Area exposed", "Surface exposée", perYear ? `${n(r.node.area_m2, 0)} m²` : `${n(sat.area_m2.total, 0)} m²`),
+          S("Time", "Durée", perYear ? "1 year" : `${s.lifetime_years} years`),
+          S("Expected hits", "Impacts attendus", lim ? n(lim.value, 2) : "—"),
+          S("Accepted", "Accepté", lim ? n(lim.limit, 1) : "—"),
+        ],
+        levers: T("Lower orbit (cleaner), less area, or plan for repairs.", "Une orbite plus basse (plus propre), moins de surface, ou prévoir des réparations."),
+        caveat: T("Flux from a simplified ESA MASTER-like profile.", "Flux d'après un profil simplifié de type ESA MASTER."),
+        sources: sourcesOf("esa_env_2026"),
+      };
+    }
+    case "tid_lifetime": {
+      const rr = sat.radiation;
+      return {
+        what: T("Radiation dose the chips absorb over the mission (with a ×2 design margin), against the dose where commercial memory starts to fail.", "Dose de radiation absorbée par les puces sur la mission (marge ×2), face à la dose où la mémoire commerciale commence à lâcher."),
+        why: T("Trapped protons and electrons slowly damage transistors; HBM is the weakest part (~2 krad in Google's Suncatcher tests).", "Les protons et électrons piégés abîment lentement les transistors ; la HBM est le maillon faible (~2 krad dans les tests Suncatcher de Google)."),
+        formula: ["dose rate = AP8/AE8 belts behind the shielding thickness", `design dose = rate × years × ${n(cat.radiation.design_margin, 0)}`],
+        steps: [
+          S("Shielding", "Blindage", `${n(rr.shield_mm, 1)} mm of aluminium (${n(s.shielding_kg_per_gpu, 1)} kg per GPU)`),
+          S("Design dose", "Dose de conception", `${n(rr.design_krad, 2)} krad`),
+          S("Tolerance", "Tolérance", `${n(rr.tid_tolerance_krad, 1)} krad`),
+        ],
+        levers: T("More shielding, a lower orbit (fewer protons under ~500 km) or a shorter mission.", "Plus de blindage, une orbite plus basse (moins de protons sous ~500 km) ou une mission plus courte."),
+        sources: sourcesOf(cat.radiation.sources),
+      };
+    }
+    case "radiation_restarts": {
+      const rw = r.radiation;
+      const tr = cat.radiation.training;
+      return {
+        what: T("Whether adding GPUs to one synchronous group still adds useful compute, once radiation crashes are counted.", "Si ajouter des GPU à un groupe synchrone ajoute encore du calcul utile, une fois les plantages dus aux radiations comptés."),
+        why: T("A proton can crash a GPU or flip a memory bit. In synchronous training one crash stops the whole group, which reloads its last checkpoint. The bigger the group, the more often it stops: past a size, it loses more than it gains.", "Un proton peut planter un GPU ou basculer un bit de mémoire. En entraînement synchrone, un plantage arrête tout le groupe, qui recharge son dernier point de reprise. Plus le groupe est grand, plus il s'arrête : au-delà d'une taille, il perd plus qu'il ne gagne."),
+        formula: ["λ = GPUs × crashes per GPU-year", "waste = √(2 C λ) + λ R + λ_SDC t_step   (Young's optimal checkpoints)", "marginal = d(useful compute)/dN = 1.5 √(2Cλ) + 2 (λR + λ_SDC t)", "limit: marginal ≤ 1"],
+        steps: [
+          S("GPUs in the synchronous group", "GPU dans le groupe synchrone", n(rw.domain_gpus, 0)),
+          S("Crashes per day in the group", "Plantages par jour dans le groupe", n(rw.interrupts_per_day, 2)),
+          S("Checkpoint, restart", "Point de reprise, redémarrage", `C = ${tr.checkpoint_s} s, R = ${tr.restart_s} s`),
+          S("Time lost", "Temps perdu", `${n(rw.waste * 100, 1)} %`),
+          S("Marginal", "Marginal", n(rw.marginal, 2)),
+        ],
+        range: {
+          low: rw.marginal * 0.3, mid: rw.marginal, high: rw.marginal * 1.5, unit: "",
+          note: T("Low: an uncorrectable HBM error only kills one step instead of the job (the deciding assumption). High: crash rates 50 % above Suncatcher's beam tests.", "Bas : une erreur HBM non corrigible ne tue qu'un pas, pas le travail (l'hypothèse qui tranche). Haut : taux de plantage 50 % au-dessus des tests sous faisceau de Suncatcher."),
+        },
+        levers: T("Fly lower, add shielding, use DiLoCo (each node is its own group), or checkpoint faster.", "Voler plus bas, blinder plus, passer en DiLoCo (chaque nœud est son propre groupe), ou des points de reprise plus rapides."),
+        caveat: T("Crash rates come from ground beam tests (Suncatcher, TPU v6e), calibrated so Llama 3's ground failures give its 90 % goodput.", "Taux de plantage tirés de tests sous faisceau au sol (Suncatcher, TPU v6e), calés pour que les pannes de Llama 3 au sol donnent ses 90 % de temps utile."),
+        sources: sourcesOf(cat.radiation.sources),
+      };
+    }
+    case "isl_bandwidth":
+      return explainGradients(sc, r);
+    case "isl_range":
+      return {
+        what: T("Distance to the nearest node, against how far the laser terminal can hold a link.", "Distance au nœud le plus proche, face à la portée du terminal laser."),
+        why: T("A laser beam spreads with distance: past its range, too few photons reach the receiver for the rated rate.", "Un faisceau laser s'élargit avec la distance : au-delà de sa portée, trop peu de photons atteignent le récepteur pour tenir le débit."),
+        formula: ["neighbour distance from the constellation geometry (planes, satellites per plane, altitude)"],
+        steps: [
+          S("Nearest node", "Nœud le plus proche", `${n(r.fleet.neighbour_km, r.fleet.neighbour_km < 10 ? 2 : 0)} km`),
+          S(`Range of ${isl.name}`, `Portée de ${isl.name}`, `${n(isl.range_km, 0)} km`),
+          S("Light time one way", "Temps de trajet de la lumière", `${n((r.fleet.neighbour_km / 299792) * 1000, 2)} ms`),
+        ],
+        levers: T("More satellites per plane (closer neighbours) or a longer-range terminal.", "Plus de satellites par plan (voisins plus proches) ou un terminal à plus longue portée."),
+        sources: sourcesOf(isl.sources),
+      };
+    case "model_fit": {
+      const minGpus = r.workload.min_gpus_per_replica;
+      return {
+        what: T("Whether one node has enough GPU memory to hold a full training copy of the model.", "Si un nœud a assez de mémoire GPU pour contenir une copie d'entraînement complète du modèle."),
+        why: T("Training keeps the weights, their gradients and the optimiser state in memory: about 12 to 16 bytes per parameter. A node that cannot hold a copy must split the model with other nodes, and splitting a model needs datacenter bandwidth at every step.", "L'entraînement garde en mémoire les poids, leurs gradients et l'état de l'optimiseur : 12 à 16 octets par paramètre. Un nœud qui ne tient pas une copie doit partager le modèle avec d'autres, et partager un modèle demande le débit d'un datacenter à chaque pas."),
+        formula: ["memory = parameters × bytes per parameter", "GPUs needed = memory / HBM per GPU"],
+        steps: [
+          S("Model", "Modèle", `${wl.name}: ${n(wl.params_t, 2)}T parameters`),
+          S("Bytes per parameter", "Octets par paramètre", `${wl.bytes_per_param} (weights + gradients + optimiser)`),
+          S("Memory", "Mémoire", `${n((wl.params_t * wl.bytes_per_param), 1)} TB`),
+          S("HBM per GPU", "HBM par GPU", `${gpu.hbm_gb} GB (${gpu.name})`),
+          S("GPUs needed", "GPU nécessaires", n(minGpus, 0)),
+          S("GPUs in one node", "GPU dans un nœud", n(r.node.gpus, 0)),
+        ],
+        range: {
+          low: Math.ceil((wl.params_t * 1e12 * 8) / (gpu.hbm_gb * 1e9)), mid: minGpus, high: Math.ceil((wl.params_t * 1e12 * 18) / (gpu.hbm_gb * 1e9)), unit: "GPUs",
+          note: T("Low: 8 bytes per parameter (FP8 weights and an 8-bit optimiser). High: 18 (mixed precision with FP32 master weights and Adam).", "Bas : 8 octets par paramètre (poids FP8 et optimiseur 8 bits). Haut : 18 (précision mixte avec poids maîtres FP32 et Adam)."),
+        },
+        levers: T("Bigger nodes (assemble in orbit), GPUs with more HBM, or a smaller model.", "Des nœuds plus gros (assemblés en orbite), des GPU avec plus de HBM, ou un modèle plus petit."),
+        caveat: T("Activations are left out: they add memory that recomputation can trade for compute.", "Les activations sont laissées de côté : elles ajoutent de la mémoire que le recalcul peut échanger contre du calcul."),
+        sources: sourcesOf(wl.sources as string[] | undefined, gpu.sources),
+      };
+    }
+    case "cluster_spacing":
+      return {
+        what: T("Distance between nodes flying in formation, against the safe distance for their size.", "Distance entre nœuds en formation, face à la distance de sécurité pour leur taille."),
+        why: T("Big structures drift and need room to avoid collisions; Suncatcher flies ~100–200 m apart for small satellites.", "Les grandes structures dérivent et ont besoin de place pour éviter les collisions ; Suncatcher vole à ~100–200 m pour de petits satellites."),
+        formula: [`minimum spacing = ${L.min_cluster_spacing_spans} × node span`],
+        steps: [
+          S("Node span", "Envergure d'un nœud", `${n(r.node.span_m, 0)} m`),
+          S("Minimum spacing", "Espacement minimum", lim ? `${n(lim.value, 2)} km` : "—"),
+          S("Chosen spacing", "Espacement choisi", `${n(sc.fleet.cluster_spacing_km, 2)} km`),
+        ],
+        levers: T("Spread the formation (but short-range optics lose range), or smaller nodes.", "Écarter la formation (mais les optiques courte portée perdent en portée), ou des nœuds plus petits."),
+        sources: sourcesOf("suncatcher"),
+      };
+    case "launch_cadence":
+      return {
+        what: T("Years of launches the fleet needs, against the deployment time allowed.", "Années de lancements nécessaires à la flotte, face au temps de déploiement permis."),
+        why: T("Each launcher flies only so many times a year.", "Chaque lanceur ne vole qu'un certain nombre de fois par an."),
+        formula: ["launches = nodes / satellites per launch (or launches per node if assembled)", "years = launches / launches per year"],
+        steps: [
+          S("Launches", "Lancements", n(r.fleet.launches, 0)),
+          S("Per year", "Par an", `${launcher.launches_per_year} (${launcher.name})`),
+          S("Years", "Années", n(r.fleet.launch_years, 1)),
+          S("Allowed", "Permis", `${sc.deploy_years} years`),
+        ],
+        levers: T("Bigger launcher, fewer nodes, or more time.", "Un plus gros lanceur, moins de nœuds, ou plus de temps."),
+        sources: sourcesOf(launcher.sources),
+      };
+    case "budget":
+      return {
+        what: T("Hardware, launches and operations over the lifetime, against the budget.", "Matériel, lancements et opérations sur la durée de vie, face au budget."),
+        why: T("GPUs dominate; launch is priced per kg.", "Les GPU dominent ; le lancement est facturé au kg."),
+        formula: ["capex = GPUs + hosts + solar + bus + launch", "total = capex × (1 + opex share × years)"],
+        steps: [
+          S("GPUs and hosts per satellite", "GPU et hôtes par satellite", `${n((sat.cost_usd.gpus + sat.cost_usd.host) / 1e6, 1)} M USD`),
+          S("Launch per satellite", "Lancement par satellite", `${n(sat.cost_usd.launch / 1e6, 1)} M USD (${n(launcher.usd_per_kg, 0)} USD/kg)`),
+          S("Whole fleet", "Toute la flotte", `${n(r.cost_usd.total / 1e9, 2)} B USD`),
+          S("Budget", "Budget", `${n(sc.budget_usd / 1e9, 1)} B USD`),
+        ],
+        levers: T("Cheaper launch, fewer GPUs, or a longer run with fewer nodes.", "Un lancement moins cher, moins de GPU, ou un entraînement plus long avec moins de nœuds."),
+        sources: sourcesOf(gpu.sources, launcher.sources),
+      };
+    case "station_span":
+      return {
+        what: T("Largest dimension of the assembled satellite, against the span past which the structure gets too soft.", "Plus grande dimension du satellite assemblé, face à la taille au-delà de laquelle la structure devient trop souple."),
+        why: T("Vibration frequencies fall as 1/L²: near ~800 m they drop under ~0.001 Hz and docking shocks or thermal snaps shake the whole structure for hours.", "Les fréquences de vibration baissent en 1/L² : vers ~800 m elles tombent sous ~0,001 Hz et les chocs d'amarrage ou les claquements thermiques font vibrer toute la structure pendant des heures."),
+        formula: ["span ≈ √(area) of the docked sheet", `ratio = span / ${n(cat.limits.station.max_rigid_span_m, 0)} m`],
+        steps: [S("Span", "Envergure", `${n(r.node.span_m, 0)} m`), S("Limit", "Limite", `${n(cat.limits.station.max_rigid_span_m, 0)} m`)],
+        levers: T("Several smaller assembled satellites linked by laser (DiLoCo) instead of one.", "Plusieurs satellites assemblés plus petits reliés par laser (DiLoCo) plutôt qu'un seul."),
+        caveat: T("The engine assumes panels tile without gaps; the 3D view shows the real layout is ~1.5× bigger.", "Le moteur suppose des panneaux jointifs ; la vue 3D montre que la vraie disposition est ~1,5× plus grande."),
+        sources: [],
+      };
+    case "station_mass":
+      return {
+        what: T("Mass assembled in orbit, against the ISS.", "Masse assemblée en orbite, face à l'ISS."),
+        why: T("The ISS (~420 t, 42 flights over 13 years) is the most ever assembled. Beyond it is new territory: a heritage limit, not physics.", "L'ISS (~420 t, 42 vols sur 13 ans) est le plus gros assemblage jamais fait. Au-delà, c'est un territoire nouveau : une limite d'expérience, pas de physique."),
+        formula: ["ratio = assembled mass / 420 t"],
+        steps: [S("Assembled mass", "Masse assemblée", `${n(r.node.mass_kg / 1000, 0)} t`), S("ISS", "ISS", `${n(cat.limits.station.iss_mass_t, 0)} t`)],
+        levers: T("Several smaller assembled satellites, or accept beyond-heritage assembly.", "Plusieurs satellites assemblés plus petits, ou accepter un assemblage hors expérience."),
+        sources: sourcesOf("celestrak_iss"),
+      };
+    case "power_supply":
+    case "battery_energy":
+    case "adcs_momentum":
+    case "body_radiator_area":
+      return lim
+        ? {
+            what: T(lim.label, lim.label),
+            why: T(lim.detail, lim.detail),
+            formula: [],
+            steps: [S("Value", "Valeur", `${n(lim.value, 2)} ${lim.unit}`), S("Limit", "Limite", `${n(lim.limit, 2)} ${lim.unit}`)],
+            levers: T("Switch the part back to Auto, or size it by hand above the need.", "Remettre la pièce en Auto, ou la dimensionner à la main au-dessus du besoin."),
+            sources: [],
+          }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** Gradient exchange between nodes: the sheet behind the laser bandwidth limit. */
+export function explainGradients(sc: Scenario, r: ScenarioResult): Explanation {
+  const cat = catalog;
+  const net = cat.networking;
+  const wl = find(cat.models, sc.workload);
+  const gpu = find(cat.gpus, sc.satellite.gpu);
+  const isl = find(cat.isl_terminals, sc.satellite.isl);
+  const w = r.workload;
+  const nodes = r.fleet.nodes;
+  const pf = trainPflopsPerGpu(gpu, wl);
+  const ring = (2 * (nodes - 1)) / Math.max(1, nodes);
+  const diloco = w.fits_in_node && sc.strategy === "diloco" && nodes > 1;
+  const dp = w.fits_in_node && !diloco && nodes > 1;
+  const terminals = sc.satellite.isl_count * (r.node.type === "station" ? r.node.cells : 1);
+  const lat = (r.fleet.neighbour_km / 299792) * 1000; // ms one way
+  const common = [
+    S("Model", "Modèle", `${wl.name}: ${n(wl.params_t, 2)}T parameters, ${n(wl.params_t * wl.active_fraction * 1000, 0)}B active per token`),
+    S("Batch per step", "Lot par pas", `${n(net.batch_tokens_m, 0)} M tokens`),
+  ];
+  const provided = S("Provided by the lasers", "Fourni par les lasers", `${terminals} × ${isl.name} = ${n(w.provided_gbps_per_node / 1000, 2)} Tbit/s`);
+  const latency = S("Light time to the nearest node", "Temps de lumière jusqu'au voisin", `${n(lat, 2)} ms one way (${n(r.fleet.neighbour_km, 0)} km)`);
+  const sources = sourcesOf("streaming_diloco", "decoupled_diloco", "diloco", "diloco_scaling", "llama3", "deepseek_v3", "starlink_tech", "nasa_tbird", isl.sources);
+  const demonstrated = T(
+    "Demonstrated in orbit: Starlink lasers up to ~200 Gbit/s per link, NASA TBIRD 200 Gbit/s (2023). Short-range optics at 1.6 Tbit/s (Suncatcher) are lab results.",
+    "Démontré en orbite : lasers Starlink jusqu'à ~200 Gbit/s par lien, TBIRD de la NASA à 200 Gbit/s (2023). Les optiques courte portée à 1,6 Tbit/s (Suncatcher) sont des résultats de laboratoire.",
+  );
+  if (diloco) {
+    const t = w.step_s;
+    const mid = w.required_gbps_per_node;
+    return {
+      what: T("Bandwidth each node must send so the DiLoCo replicas stay in step, against what its laser terminals provide.", "Débit que chaque nœud doit envoyer pour que les répliques DiLoCo restent synchronisées, face à ce que fournissent ses terminaux laser."),
+      why: T(
+        "With DiLoCo every node trains its own full copy of the model and only exchanges an 'outer gradient' (how far its weights moved) every so often. The whole model's worth of numbers still has to cross the lasers, quantised to 4 bits, and the latest results (Streaming and Decoupled DiLoCo, 2025–2026) need it through within ~10 training steps to keep ~95 % of the compute busy.",
+        "Avec DiLoCo, chaque nœud entraîne sa propre copie complète du modèle et n'échange qu'un « gradient externe » (de combien ses poids ont bougé) de temps en temps. L'équivalent de tout le modèle doit quand même passer par les lasers, quantifié sur 4 bits, et les derniers résultats (Streaming et Decoupled DiLoCo, 2025–2026) demandent de le faire passer en ~10 pas d'entraînement pour garder ~95 % du calcul occupé.",
+      ),
+      formula: [
+        "t_step = 6 × active params × batch / (GPUs × PFLOPS × MFU)",
+        "volume per sync = 2(M−1)/M × params × 4 bits   (ring all-reduce)",
+        `needed = volume / (${net.diloco_sync_steps} × t_step)`,
+        "ratio = needed / laser bandwidth",
+      ],
+      steps: [
+        ...common,
+        S("GPUs per node", "GPU par nœud", `${n(r.node.gpus, 0)} × ${n(pf, 1)} PFLOPS × MFU ${n(wl.mfu, 2)}`),
+        S("One training step", "Un pas d'entraînement", `${n(t, 2)} s`),
+        S("Replicas", "Répliques", `${nodes}`),
+        S("Volume each node sends per sync", "Volume envoyé par nœud et par synchro", `${n(ring, 2)} × ${n(wl.params_t, 2)}T × 4 bits = ${n(w.sync_gbit / 8000, 2)} TB`),
+        S("Time to get it through", "Temps pour le faire passer", `${net.diloco_sync_steps} × ${n(t, 2)} s = ${n(w.sync_interval_s, 0)} s`),
+        S("Needed", "Nécessaire", `${n(mid / 1000, 2)} Tbit/s`),
+        provided,
+        latency,
+      ],
+      range: {
+        low: mid / 10 / 1000, mid: mid / 1000, high: (mid * 4) / 1000, unit: "Tbit/s",
+        note: T(
+          "Low: the exchange spread over a classic DiLoCo period (100 steps). High: outer gradients sent unquantised in 16 bits. Median: 4 bits within 10 steps, calibrated on Streaming DiLoCo (1.1 vs 390 Gbit/s for data parallel) and Decoupled DiLoCo (0.84 vs 198 Gbit/s).",
+          "Bas : l'échange étalé sur une période DiLoCo classique (100 pas). Haut : gradients externes envoyés non quantifiés sur 16 bits. Médiane : 4 bits en 10 pas, calée sur Streaming DiLoCo (1,1 vs 390 Gbit/s pour le data parallel) et Decoupled DiLoCo (0,84 vs 198 Gbit/s).",
+        ),
+      },
+      levers: T("More laser terminals per node, longer steps (bigger batch per replica), fewer replicas, or a smaller model.", "Plus de terminaux laser par nœud, des pas plus longs (plus gros lot par réplique), moins de répliques, ou un modèle plus petit."),
+      caveat: T(`Latency does not matter here: ${n(lat, 2)} ms against steps of ${n(t, 1)} s. ${demonstrated[0]} DiLoCo also costs some quality as replicas grow: ×${n(1 / (1 + (net.diloco_replica_penalty ?? 0) * Math.log2(Math.max(1, nodes)) ** 2), 2)} at ${nodes} replicas (Charles et al. 2025).`, `La latence ne compte pas ici : ${n(lat, 2)} ms face à des pas de ${n(t, 1)} s. ${demonstrated[1]} DiLoCo coûte aussi un peu de qualité quand les répliques augmentent : ×${n(1 / (1 + (net.diloco_replica_penalty ?? 0) * Math.log2(Math.max(1, nodes)) ** 2), 2)} à ${nodes} répliques (Charles et al. 2025).`),
+      sources,
+    };
+  }
+  if (dp) {
+    const t = w.step_s;
+    const mid = w.required_gbps_per_node;
+    const ringLatency = 2 * (nodes - 1) * lat / 1000; // s per all-reduce, light time only
+    return {
+      what: T("Bandwidth each node must send to average the gradients with all other nodes at every step, against what its lasers provide.", "Débit que chaque nœud doit envoyer pour moyenner ses gradients avec tous les autres à chaque pas, face à ce que fournissent ses lasers."),
+      why: T(
+        "In synchronous data-parallel training every node holds the model and processes part of the batch; after each step all gradients are summed (all-reduce) before anyone can go on. That is the whole model, in 16 bits, every few seconds.",
+        "En entraînement synchrone data parallel, chaque nœud tient le modèle et traite une part du lot ; après chaque pas, tous les gradients sont additionnés (all-reduce) avant que quiconque reparte. C'est tout le modèle, sur 16 bits, toutes les quelques secondes.",
+      ),
+      formula: [
+        "t_step = 6 × active params × batch / (all GPUs × PFLOPS × MFU)",
+        "volume per step = 2(N−1)/N × params × 16 bits",
+        `needed = volume / (${n(net.dp_comm_window, 2)} × t_step)   (share of the step the transfer can take)`,
+        "ring latency = 2(N−1) × light time",
+      ],
+      steps: [
+        ...common,
+        S("GPUs in the whole fleet", "GPU de toute la flotte", n(r.fleet.gpus, 0)),
+        S("One training step", "Un pas d'entraînement", `${n(t, 2)} s`),
+        S("Volume per node per step", "Volume par nœud et par pas", `${n(w.sync_gbit / 8000, 2)} TB`),
+        S("Needed", "Nécessaire", `${n(mid / 1000, 1)} Tbit/s`),
+        provided,
+        latency,
+        S("Light time around the ring", "Temps de lumière sur l'anneau", `${n(ringLatency, 2)} s per step (${n((ringLatency / Math.max(1e-9, t)) * 100, 0)} % of a step, not counted)`),
+      ],
+      range: {
+        low: mid / 4 / 1000, mid: mid / 1000, high: (mid * 2) / 1000, unit: "Tbit/s",
+        note: T("Low: 4-bit gradients with error feedback. High: transfer limited to 7 % of the step (less overlap with compute).", "Bas : gradients sur 4 bits avec rétroaction d'erreur. Haut : transfert limité à 7 % du pas (moins de recouvrement avec le calcul)."),
+      },
+      levers: T("Switch to DiLoCo (far less traffic), fly closer (short-range optics), or fewer, bigger nodes.", "Passer en DiLoCo (beaucoup moins de trafic), voler plus près (optiques courte portée), ou des nœuds moins nombreux et plus gros."),
+      caveat: T(`Data parallel on the ground uses ~400 Gbit/s per GPU (Llama 3: 16k H100 on RoCE). ${demonstrated[0]}`, `Au sol, le data parallel utilise ~400 Gbit/s par GPU (Llama 3 : 16 000 H100 en RoCE). ${demonstrated[1]}`),
+      sources,
+    };
+  }
+  // Model split across nodes.
+  const mid = w.required_gbps_per_node;
+  return {
+    what: T("Bandwidth each node needs when the model is split across several nodes, against what its lasers provide.", "Débit nécessaire à chaque nœud quand le modèle est découpé entre plusieurs nœuds, face à ce que fournissent ses lasers."),
+    why: T(
+      "A node too small to hold the model must share layers or experts with others (pipeline, tensor or expert parallelism): activations and expert tokens cross between nodes many times per step. On the ground this runs over the datacenter's scale-out network.",
+      "Un nœud trop petit pour tenir le modèle doit partager des couches ou des experts avec d'autres (parallélisme pipeline, tenseur ou experts) : activations et jetons d'experts passent entre nœuds de nombreuses fois par pas. Au sol, cela passe par le réseau scale-out du datacenter.",
+    ),
+    formula: ["needed = GPUs per node × scale-out bandwidth per GPU", `scale-out per GPU = ${n(net.sync_gbps_per_gpu, 0)} Gbit/s (two thirds of an 800G NIC)`],
+    steps: [
+      S("Model", "Modèle", `${wl.name}: needs ${n(w.min_gpus_per_replica, 0)} GPUs to hold one copy`),
+      S("GPUs per node", "GPU par nœud", n(r.node.gpus, 0)),
+      S("Needed", "Nécessaire", `${n(mid / 1000, 1)} Tbit/s`),
+      provided,
+      latency,
+    ],
+    range: {
+      low: (mid * 0.4) / 1000, mid: mid / 1000, high: (mid * 1.5) / 1000, unit: "Tbit/s",
+      note: T("Low: DeepSeek-V3-style expert parallelism with heavy overlap (~200 Gbit/s per GPU over InfiniBand). High: 800 Gbit/s per GPU, a full Rubin-generation NIC.", "Bas : parallélisme d'experts à la DeepSeek-V3, très recouvert (~200 Gbit/s par GPU en InfiniBand). Haut : 800 Gbit/s par GPU, une carte réseau complète de génération Rubin."),
+    },
+    levers: T("Bigger nodes that each hold a full copy (assemble in orbit), then DiLoCo between them.", "Des nœuds plus gros qui tiennent chacun une copie complète (assemblés en orbite), puis DiLoCo entre eux."),
+    caveat: demonstrated,
+    sources,
+  };
+}
+
+/** Explanation of one check of an assembled satellite. */
+export function explainCheck(c: Check, a: Assembly, r: AssemblyResult): Explanation {
+  const cat = catalog;
+  const truss = cat.assembly.trusses.find((t) => t.id === a.truss) ?? cat.assembly.trusses[0];
+  const launcher = find(cat.launchers, a.launcher);
+  const base = { what: c.label as Txt, why: c.detail as Txt, sources: sourcesOf(cat.assembly.sources) };
+  const vs = (v: number, d = 2) => `${n(v, d)} ${c.unit}`;
+  switch (c.id) {
+    case "power_balance":
+      return { ...base, formula: ["demand = compute + housekeeping + cable losses + line pumps", "supply = Σ power modules (end of life, eclipse averaged)"],
+        steps: [S("Compute", "Calcul", `${n(r.power.compute_kw, 0)} kW`), S("Cable losses", "Pertes des câbles", `${n(r.power.cable_loss_kw, 0)} kW`), S("Line pumps", "Pompes des lignes", `${n(r.power.pump_kw, 1)} kW`), S("Demand", "Demande", vs(c.value, 0)), S("Supply", "Production", vs(c.limit, 0))],
+        levers: T("Sized automatically: the builder adds wing area until supply covers demand with 3 % margin.", "Dimensionné tout seul : le constructeur ajoute des ailes jusqu'à couvrir la demande avec 3 % de marge."), };
+    case "heat_balance":
+      return { ...base, formula: ["heat = every watt used", "rejected = radiator area × faces × (εσT⁴ − absorbed)"],
+        steps: [S("Heat", "Chaleur", vs(c.value, 0)), S("Rejected", "Évacuée", vs(c.limit, 0)), S("Radiator temperature", "Température des radiateurs", `${a.radiator_temp_k} K`)],
+        levers: T("Sized automatically: radiator segments grow until they reject the heat.", "Dimensionné tout seul : les segments radiateurs grandissent jusqu'à évacuer la chaleur."), };
+    case "junction":
+      return { ...base, formula: ["T_junction = T_radiator + ΔT(cold plate) + ½ ΔT(line)"],
+        steps: [S("Radiators", "Radiateurs", `${a.radiator_temp_k} K`), S("Cold plate", "Plaque froide", `${cat.thermal_loop.chip_to_radiator_dt_k} K`), S("Junction", "Jonction", vs(c.value, 0)), S("Maximum", "Maximum", vs(c.limit, 0))],
+        levers: T("Cooler radiators: bigger and heavier.", "Des radiateurs plus froids : plus grands et plus lourds."), };
+    case "truss_mode":
+      return { ...base,
+        formula: ["EI = E × 4A × (w/2)²   (four longerons)", "f₁ ≈ (1/2π) √(K / M_eff)   (Rayleigh, mode shape 1 − cos(πx/2a))", "each half cantilevered from the core, modules as point masses"],
+        steps: [S("Truss", "Poutre", `${truss.name}, ${n(r.length_m, 0)} m, ${n(r.truss.kg_per_m, 1)} kg/m`), S("Bending stiffness EI", "Rigidité en flexion EI", `${n(r.truss.ei_n_m2 / 1e9, 2)} GN·m²`), S("Mass on the truss", "Masse sur la poutre", `${n(r.mass.total / 1000, 0)} t`), S("First mode", "Premier mode", `${n(c.value * 1000, 2)} mHz`), S("Floor", "Plancher", `${n(c.limit * 1000, 1)} mHz`)],
+        levers: T("Shorter trusses (spread the modules over parallel trusses), heavy modules near the core, or a stiffer truss.", "Des poutres plus courtes (répartir les modules sur des poutres parallèles), les modules lourds près du cœur, ou une poutre plus rigide."), sources: sourcesOf(cat.assembly.sources, "iss_eps") };
+    case "wing_mode":
+      return { ...base, formula: ["f = f_ref × (L_ref / L)²   (iROSA-calibrated)"], steps: [S("Softest wing", "Aile la plus souple", vs(c.value, 4)), S("Floor", "Plancher", vs(c.limit, 3))],
+        levers: T("Sized automatically: each wing is split into more pairs until it clears the floor.", "Dimensionné tout seul : chaque aile est découpée en plus de paires jusqu'au plancher."), sources: sourcesOf("nasa_irosa") };
+    case "docking_moment":
+      return { ...base, formula: ["F = m v² / (2 × 0.15 m)   (attenuator stroke)", "M = F × distance to the centre of mass built so far", "capacity = 2 w × min(yield, Euler buckling over one bay) × A"],
+        steps: [S("Worst module", "Module le plus défavorable", r.docking.worst_module ?? "—"), S("Force", "Force", `${n(r.docking.worst_force_n, 0)} N`), S("Moment", "Moment", vs(c.value, 1)), S("Truss capacity", "Capacité de la poutre", vs(c.limit, 1))],
+        levers: T("Robotic berthing at 1 cm/s instead of docking at 0.1 m/s (100× less force), or dock heavy modules first.", "Accostage robotisé à 1 cm/s au lieu d'amarrage à 0,1 m/s (100× moins de force), ou amarrer les modules lourds d'abord."), sources: sourcesOf("idss_idd") };
+    case "docking_momentum":
+      return { ...base, formula: ["H = m v × lever arm to the centre of mass", "capacity = CMGs installed × momentum per CMG"],
+        steps: [S("Worst spin", "Pire rotation", vs(c.value, 0)), S("Gyroscopes", "Gyroscopes", `${n(r.cmg_installed, 0)} × ${n(r.cmg_unit_nms, 0)} N·m·s`), S("Capacity", "Capacité", vs(c.limit, 0))],
+        levers: T("Gyroscopes are sized automatically for the worst docking.", "Les gyroscopes sont dimensionnés tout seuls pour le pire amarrage."), sources: sourcesOf("honeywell_cmg") };
+    case "attitude":
+      return { ...base, formula: ["torque = (drag + light pressure) × offset of centre of pressure + gravity gradient", "momentum = torque × quarter orbit × margin", "CMGs = momentum / momentum per CMG"],
+        steps: [S("Disturbance torque", "Couple perturbateur", `${n(r.disturbance_torque_n_m, 3)} N·m`), S("Gravity gradient", "Gradient de gravité", `${n(r.gg_torque_n_m, 3)} N·m`), S("CMGs needed", "CMG nécessaires", n(r.cmg_needed, 1)), S("Installed", "Installés", n(r.cmg_installed, 0))],
+        levers: T("Fly the truss pointing at the Earth on a dawn-dusk orbit: the gravity gradient then holds it for free.", "Faire voler la poutre pointée vers la Terre en orbite aube-crépuscule : le gradient de gravité la tient alors gratuitement."), sources: sourcesOf("honeywell_cmg") };
+    case "reboost":
+      return { ...base, formula: ["drag = ½ ρ v² Cd × (wings edge-on + truss)", "thrust = Σ Hall thrusters"],
+        steps: [S("Drag", "Traînée", `${n(r.drag_n * 1000, 1)} mN`), S("Thrust", "Poussée", `${n(r.thrust_n * 1000, 0)} mN`), S("Altitude", "Altitude", `${a.altitude_km} km`)],
+        levers: T("Sized automatically: the core gets enough thrusters with 10 % margin.", "Dimensionné tout seul : le cœur reçoit assez de propulseurs avec 10 % de marge."), sources: sourcesOf("busek_bht6000") };
+    case "module_launch":
+      return { ...base, formula: ["each module ≤ launcher payload"], steps: [S("Heaviest module", "Module le plus lourd", vs(c.value, 1)), S(launcher.name, launcher.name, vs(c.limit, 0)), S("Launches in all", "Lancements au total", n(r.launch.launches, 0))],
+        levers: T("The builder picks the biggest compute module that still fits one launch.", "Le constructeur choisit le plus gros module de calcul qui tient encore dans un lancement."), sources: sourcesOf(launcher.sources) };
+    case "module_length":
+      return { ...base, formula: ["stowed length ≤ fairing height"], steps: [S("Longest module", "Module le plus long", vs(c.value, 1)), S("Fairing", "Coiffe", vs(c.limit, 1))],
+        levers: T("Fewer GPUs per compute module (racks lie radially).", "Moins de GPU par module de calcul (les baies sont couchées)."), sources: sourcesOf(launcher.sources) };
+    case "station_mass":
+      return { ...base, formula: ["ratio = assembled mass / 420 t (ISS)"], steps: [S("Truss and modules", "Poutre et modules", vs(c.value, 0)), S("ISS", "ISS", vs(c.limit, 0))],
+        levers: T("A heritage limit: past it, assembly at this scale has never been done.", "Une limite d'expérience : au-delà, un assemblage de cette taille n'a jamais été fait."), sources: sourcesOf("celestrak_iss") };
+    case "station_span":
+      return { ...base, formula: ["span = longest dimension (truss length, parallel trusses or wings)"], steps: [S("Span", "Envergure", vs(c.value, 0)), S("Limit", "Limite", vs(c.limit, 0))],
+        levers: T("More parallel trusses, or several assembled satellites linked by laser.", "Plus de poutres parallèles, ou plusieurs satellites assemblés reliés par laser."), };
+    case "station_debris":
+      return { ...base, formula: ["hits per year = flux(altitude) × area"], steps: [S("Hits per year", "Impacts par an", vs(c.value, 2)), S("Accepted", "Accepté", vs(c.limit, 0))],
+        levers: T("Less area or a lower orbit.", "Moins de surface ou une orbite plus basse."), sources: sourcesOf("esa_env_2026") };
+    default:
+      return { ...base, formula: [], steps: [S("Value", "Valeur", vs(c.value)), S("Limit", "Limite", vs(c.limit))], levers: T("", "") };
+  }
+}
+
+/** The training run of the Orbit tab: time, and what it depends on. */
+export function explainTraining(sc: Scenario, r: ScenarioResult, days: number | null, gpus = r.fleet.gpus): Explanation {
+  const cat = catalog;
+  const wl = find(cat.models, sc.workload);
+  const gpu = find(cat.gpus, sc.satellite.gpu);
+  const pf = trainPflopsPerGpu(gpu, wl);
+  const w = r.workload;
+  const ideal = w.flops / (gpus * pf * 1e15 * wl.mfu * cat.economics.availability) / 86400;
+  return {
+    what: T("Days to train the chosen model with every group of this orbit.", "Jours pour entraîner le modèle choisi avec tous les groupes de cette orbite."),
+    why: T("Training cost is fixed by the model; the fleet's useful compute sets the time.", "Le coût d'entraînement est fixé par le modèle ; le calcul utile de la flotte fixe la durée."),
+    formula: ["FLOPs = 6 × active params × tokens", "rate = GPUs × PFLOPS × MFU × DiLoCo factor × link factor × radiation goodput × availability", "days = FLOPs / rate / 86,400"],
+    steps: [
+      S("Model", "Modèle", `${wl.name}, ${n(wl.tokens_t, 0)}T tokens`),
+      S("Training FLOPs", "FLOP d'entraînement", `${n(w.flops / 1e27, 2)} × 10²⁷`),
+      S("GPUs", "GPU", `${n(gpus, 0)} × ${n(pf, 1)} PFLOPS`),
+      S("Days with perfect links and no radiation", "Jours avec liens parfaits et sans radiations", n(ideal, 0)),
+      S("Efficiency kept", "Efficacité conservée", days === null ? "—" : `${n((ideal / days) * 100, 0)} %`),
+      S("Days", "Jours", days === null ? "—" : n(days, 0)),
+    ],
+    range: days === null ? undefined : {
+      low: days * 0.75, mid: days, high: days * 1.5, unit: "days",
+      note: T("MFU 0.4 (best ground runs) to 0.2 (first runs on new hardware in orbit); the engine uses 0.3.", "MFU de 0,4 (meilleurs entraînements au sol) à 0,2 (premiers entraînements sur du matériel neuf en orbite) ; le moteur prend 0,3."),
+    },
+    levers: T("More GPUs, fewer and bigger replicas, more laser bandwidth, lower orbit.", "Plus de GPU, des répliques moins nombreuses et plus grosses, plus de débit laser, une orbite plus basse."),
+    sources: sourcesOf("llama3", "deepseek_v3", wl.sources as string[] | undefined),
+  };
+}

@@ -198,7 +198,8 @@ const en = {
     lasers: "laser links",
     massNote: (n: number, launcher: string, binding: string, ecl: string, per: string, bat: string, dv: string) =>
       `${n} per ${launcher} launch (${binding === "mass" ? "mass" : "volume"}-limited). Eclipse ${ecl} of ${per} min, battery ${bat} kWh, Δv ${dv} m/s.`,
-    limitsIntro: "Every physical check, tightest first. The tick marks the limit. Hover a line for the physics.",
+    details: "Details",
+    limitsIntro: "Every physical check, tightest first. The tick marks the limit. Click a line for the full calculation.",
     heritage: "heritage",
     approx: "approx.",
     growthIntro: (unit: string) => `Keep adding ${unit}: the power at which each wall stops this design. Log scale.`,
@@ -271,7 +272,7 @@ const en = {
     yAxis: "Total cost over 5 years (log)",
     frontTitle: "What the front says",
     heritageNotes: [
-      "Every winning design is a set of **assembled satellites of 6–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline only sets how many: about 6 for six months, 11 for 100 days, 18 for two months. The ISS mass and the ISS array area bind together, and the radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
+      "Every winning design is a set of **assembled satellites of 5–6 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: about 6 for six months, 11 for 100 days, 25 smaller ones for two months, where the lasers start to bind (each node must send ~1.4 Tbit/s of 4-bit outer gradients). The ISS mass and the ISS array area bind together, and the radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
       "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~70× the laser bandwidth available.",
       "**Radiation pulls every design down to ~490–555 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW satellite, under 10 % at 420 km).",
       "Cost per MW hardly changes along the front (~$0.8 B per MW over 20 years, ~3× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.",

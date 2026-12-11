@@ -149,7 +149,7 @@ export interface Catalog {
   adcs_model: { cp_cg_offset_fraction: number; srp_n_m2: number; margin: number; gg_error_deg: number } & Sourced;
   structure: { factor_on_rest: number; l_per_kw_compute: number; stowed_fill_factor: number } & Sourced;
   networking: {
-    sync_gbps_per_gpu: number; diloco_gbps_per_node: number;
+    sync_gbps_per_gpu: number; batch_tokens_m: number; diloco_sync_steps: number; diloco_bits: number; grad_bits: number; dp_comm_window: number;
     inference_gbps_per_gpu: number; diloco_efficiency: number; diloco_replica_penalty?: number;
   } & Sourced;
   economics: {
