@@ -6,6 +6,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
 import { CMG, CPU_PLATE, GPU_PLATE, GPUS_PER_TRAY, HALL, RACK, RAD_SEGMENT, TRAY, U, rackHeight, rackSlots, type Slot } from "./dims";
 import { useMat, useScope, type LOOKS } from "./kit";
+import { Model } from "./models";
 
 type V3 = [number, number, number];
 
@@ -185,9 +186,21 @@ export function Rack({ gpus, perRack, pull = false, extra }: { gpus: number; per
 /** One compute tray slid 60 cm out, lid off: 4 GPU cold plates, 2 CPUs, coolant lines. */
 function PulledTray({ y }: { y: number }) {
   const z0 = 0.6 + 0.04;
-  const gpuXs = [-0.17, -0.05, 0.07, 0.19].slice(0, GPUS_PER_TRAY);
   return (
     <group position={[0, y, z0]}>
+      <Model
+        name="gputray"
+        extra={{ compute: "1U compute tray, 4 GPUs at real size", host: "Host CPUs", thermal_loop: "Cold-plate loop", pmad: "Busbar clip" }}
+        fallback={<PulledTrayPrim />}
+      />
+    </group>
+  );
+}
+
+function PulledTrayPrim() {
+  const gpuXs = [-0.17, -0.05, 0.07, 0.19].slice(0, GPUS_PER_TRAY);
+  return (
+    <group>
       <Hov k="compute" extra="1U compute tray, 4 GPUs at real size">
         <Box k="compute" look="aluminium" size={[TRAY.w, 0.004, TRAY.d]} position={[0, -U * 0.45, 0]} />
         <Box k="compute" look="trayCompute" size={[TRAY.w, U * 0.94, 0.012]} position={[0, 0, TRAY.d / 2]} />
@@ -245,8 +258,13 @@ export function SolarWing({ length, width, extra }: { length: number; width: num
   );
 }
 
-/** Solar array drive (SADA): turns a wing about its root axis to track the sun. Along +Z. */
+/** Sada modelled in Blender (see models.tsx); primitives on Low and while loading. */
 export function Sada({ r = 0.22 }: { r?: number }) {
+  return <Model name="sada" extra={{ solar: "Solar array drive" }} scale={[r / 0.22, r / 0.22, 1]} fallback={<SadaPrim r={r} />} />;
+}
+
+/** Solar array drive (SADA): turns a wing about its root axis to track the sun. Along +Z. */
+function SadaPrim({ r = 0.22 }: { r?: number }) {
   return (
     <Hov k="solar" extra="Solar array drive">
       <Cyl k="solar" look="aluminium" r={r} h={0.3} rotation={[Math.PI / 2, 0, 0]} />
@@ -269,8 +287,13 @@ export function PowerBox({ size, extra }: { size: V3; extra: string }) {
   );
 }
 
-/** Battery ORU (ISS Li-ion format): case, two handles, gold connectors. Face +Z. */
+/** BatteryOru modelled in Blender (see models.tsx); primitives on Low and while loading. */
 export function BatteryOru({ size, extra }: { size: V3; extra: string }) {
+  return <Model name="battery" extra={{ battery: extra }} scale={[size[0] / 0.94, size[1] / 0.53, size[2] / 1.04]} fallback={<BatteryOruPrim size={size} extra={extra} />} />;
+}
+
+/** Battery ORU (ISS Li-ion format): case, two handles, gold connectors. Face +Z. */
+function BatteryOruPrim({ size, extra }: { size: V3; extra: string }) {
   const [w, h, d] = size;
   return (
     <Hov k="battery" extra={extra}>
@@ -332,8 +355,13 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
   );
 }
 
-/** Pump package: two pumps, an accumulator and valves on a cold plate. */
+/** PumpPackage modelled in Blender (see models.tsx); primitives on Low and while loading. */
 export function PumpPackage({ extra }: { extra: string }) {
+  return <Model name="pump" extra={{ thermal_loop: extra }} fallback={<PumpPackagePrim extra={extra} />} />;
+}
+
+/** Pump package: two pumps, an accumulator and valves on a cold plate. */
+function PumpPackagePrim({ extra }: { extra: string }) {
   return (
     <Hov k="thermal_loop" extra={extra}>
       <Box k="thermal_loop" look="whitePaint" size={[1.1, 0.12, 0.8]} />
@@ -348,8 +376,27 @@ export function PumpPackage({ extra }: { extra: string }) {
 
 /** Hall thruster: magnetic circuit, boron-nitride channel, centre pole, cathode. Fires along +Y. */
 export function HallThruster({ extra, firing = true }: { extra: string; firing?: boolean }) {
-  const ring = useMat("propulsion", "ceramic");
   const plume = useMat("propulsion", "plume");
+  return (
+    <>
+      <Model name="hall" extra={{ propulsion: extra }} fallback={<HallPrim extra={extra} />} />
+      {firing ? (
+        <Hov k="propulsion" extra={extra}>
+          {/* Ion beam: widens from the channel and fades out (alpha falloff along the beam). */}
+          <mesh position={[0, 0.6, 0]} material={plume}>
+            <cylinderGeometry args={[0.42, 0.125, 1.2, 32, 1, true]} />
+          </mesh>
+          <mesh position={[0, 0.35, 0]} material={plume}>
+            <cylinderGeometry args={[0.2, 0.075, 0.7, 32, 1, true]} />
+          </mesh>
+        </Hov>
+      ) : null}
+    </>
+  );
+}
+
+function HallPrim({ extra }: { extra: string }) {
+  const ring = useMat("propulsion", "ceramic");
   return (
     <Hov k="propulsion" extra={extra}>
       <Cyl k="propulsion" look="steel" r={HALL.r} h={HALL.l} position={[0, -HALL.l / 2, 0]} seg={28} />
@@ -363,11 +410,6 @@ export function HallThruster({ extra, firing = true }: { extra: string; firing?:
       })}
       <Cyl k="propulsion" look="steel" r={0.018} h={0.2} position={[HALL.r + 0.04, -0.02, 0]} rotation={[0, 0, 0.35]} />
       <Box k="propulsion" look="anodised" size={[0.3, 0.05, 0.3]} position={[0, -HALL.l - 0.03, 0]} />
-      {firing ? (
-        <mesh position={[0, 0.55, 0]} material={plume}>
-          <coneGeometry args={[0.45, 1.1, 28, 1, true]} />
-        </mesh>
-      ) : null}
     </Hov>
   );
 }
@@ -393,11 +435,16 @@ export function Copv({ d, l, extra }: { d: number; l: number; extra: string }) {
 
 // ---------- links, attitude, avionics ----------
 
+/** LaserTerminal modelled in Blender (see models.tsx); primitives on Low and while loading. */
+export function LaserTerminal({ dims, extra }: { dims: [number, number, number]; extra: string }) {
+  return <Model name="laser" extra={{ isl: extra }} scale={[dims[0] / 0.31, dims[2] / 0.47, dims[1] / 0.29]} fallback={<LaserTerminalPrim dims={dims} extra={extra} />} />;
+}
+
 /**
  * Optical terminal (Tesat SCOT80 class): base, two-axis gimbal, telescope with sunshade.
  * dims = [w, d, h] from the catalogue; telescope points along +Z.
  */
-export function LaserTerminal({ dims, extra }: { dims: [number, number, number]; extra: string }) {
+function LaserTerminalPrim({ dims, extra }: { dims: [number, number, number]; extra: string }) {
   const [w, d, h] = dims;
   const baseH = h * 0.35;
   const tr = Math.min(w, d) * 0.27;
@@ -422,6 +469,13 @@ export function LaserTerminal({ dims, extra }: { dims: [number, number, number];
 
 /** Control moment gyroscope (ISS class) or reaction wheel, on a base plate, axis +Y. */
 export function Gyro({ kind, extra }: { kind: "cmg" | "wheel" | "small"; extra: string }) {
+  const k = kind === "wheel" ? 1 : 0.055 / 0.21;
+  return kind === "cmg"
+    ? <Model name="cmg" extra={{ adcs: extra }} fallback={<GyroPrim kind={kind} extra={extra} />} />
+    : <Model name="wheel" extra={{ adcs: extra }} scale={[k, k, k]} fallback={<GyroPrim kind={kind} extra={extra} />} />;
+}
+
+function GyroPrim({ kind, extra }: { kind: "cmg" | "wheel" | "small"; extra: string }) {
   if (kind === "cmg") {
     return (
       <Hov k="adcs" extra={extra}>
@@ -462,6 +516,11 @@ export function Avionics({ size, extra }: { size: V3; extra: string }) {
 
 /** Parabolic dish on a short mast, pointing -Y (nadir). */
 export function Dish({ d, extra }: { d: number; extra: string }) {
+  const k = d / 0.9;
+  return <Model name="dish" extra={{ downlink: extra }} scale={[k, k, k]} fallback={<DishPrim d={d} extra={extra} />} />;
+}
+
+function DishPrim({ d, extra }: { d: number; extra: string }) {
   const m = useMat("downlink", "whitePaint");
   const geo = useMemo(() => {
     const R = d / 2, f = d * 0.4;

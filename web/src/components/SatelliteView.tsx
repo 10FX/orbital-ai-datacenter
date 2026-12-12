@@ -21,6 +21,7 @@ import { HoverProvider, type HoverApi } from "./hardware/parts";
 import { SatelliteHardware, satLayout } from "./hardware/Satellite";
 import { StationCells, stationGrid } from "./hardware/Station";
 import { RACK } from "./hardware/dims";
+import { ALL_PARTS, usePreloadParts } from "./hardware/models";
 import { Astronaut, CameraKeeper, EarthBelow, Lights, ScaleRefs, SunDisc, earthDistance } from "./hardware/scene";
 
 interface Props {
@@ -55,6 +56,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
   const packedL = gpu && host ? (gpu.stowed_l + host.l_per_gpu) * gpu.gpus_per_rack : 0;
   const rackRatio = packedL > 0 ? (RACK.w * RACK.h * RACK.d * 1000) / packedL : 1;
   const D = earthDistance(size);
+  usePreloadParts(ALL_PARTS);
 
   return (
     <>

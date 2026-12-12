@@ -8,6 +8,7 @@ import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
 import { makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "../earth";
 import { useGraphics } from "../graphics";
+import { Model } from "./models";
 
 
 // Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
@@ -153,6 +154,14 @@ export function ScaleRefs({ y, x = 0, z = 0, upright = false }: { y: number; x?:
 export function Astronaut({ position }: { position: [number, number, number] }) {
   return (
     <group position={position} rotation={[0, -0.6, 0.15]}>
+      <Model name="astronaut" fallback={<AstronautPrim />} />
+    </group>
+  );
+}
+
+function AstronautPrim() {
+  return (
+    <group>
       <mesh position={[0, 0.05, 0]}>
         <capsuleGeometry args={[0.2, 0.75, 4, 12]} />
         <meshStandardMaterial color="#f2f2f0" roughness={0.8} />
