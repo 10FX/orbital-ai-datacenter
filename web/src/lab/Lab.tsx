@@ -121,6 +121,8 @@ export default function Lab() {
   const deferredResult = useMemo(() => evaluateScenario(deferred, catalog), [deferred]);
   const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
   const assembling = view === "satellite" && !!reason && !!built;
+  // Stable between renders, so hovering the station does not rebuild its 3D tree.
+  const builtMore = useMemo(() => (built ? built.trusses.slice(1).map((a, i) => ({ a, r: built.results[i + 1] })) : []), [built]);
   const why = reason
     ? reason.id === "launch_mass" || reason.id === "launch_volume"
       ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
@@ -178,7 +180,7 @@ export default function Lab() {
       <Station3D
         a={built.trusses[0]}
         r={built.results[0]}
-        more={built.trusses.slice(1).map((a, i) => ({ a, r: built.results[i + 1] }))}
+        more={builtMore}
         pitch={built.pitch_m}
         hover={asmHover}
         onHover={setAsmHover}

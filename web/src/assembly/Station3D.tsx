@@ -376,7 +376,9 @@ const coreYOf = (r: AssemblyResult) => {
   return core ? r.com.x - core.x_m : 0;
 };
 
-export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, height = 560, fill = false, caption }: {
+const NO_MORE: { a: Assembly; r: AssemblyResult }[] = [];
+
+export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHover, height = 560, fill = false, caption }: {
   a: Assembly; r: AssemblyResult; hover: string | null; onHover: (uid: string | null) => void; height?: number; fill?: boolean;
   /** Further parallel trusses (same frame, side by side along the wings' axis) and their spacing. */
   more?: { a: Assembly; r: AssemblyResult }[]; pitch?: number;
@@ -391,7 +393,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
   const { gfx } = useGraphics();
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
   const comX = r.com.x;
-  const items = [{ a, r }, ...more];
+  const items = useMemo(() => [{ a, r }, ...more], [a, r, more]);
   const n = items.length;
   const zOf = (i: number) => (i - (n - 1) / 2) * pitch;
   const reach = Math.max(10, ...r.modules.map((m) => m.wing_len_m + 2 * m.body_radius_m + truss.width_m)) + ((n - 1) * pitch) / 2;
@@ -409,19 +411,9 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
     enter: (_k, extra, e, scope) => { setTip({ extra, scope, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }); onHover(scope); },
     leave: () => { setTip(null); onHover(null); },
   }), [onHover]);
-  const tipModule = tip?.scope ? items.flatMap((x) => x.r.modules).find((m) => m.uid === tip.scope) : null;
-  return (
-    <div className={`as-3d ${fill ? "fill" : ""}`} style={{ height: fill ? "100%" : height }}>
-      <Canvas camera={{ fov: 40, position: [200, 80, 300] }} shadows gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
-        <Lights size={size} target={target} />
-        <Stars key={gfx.stars} radius={D * 2.5} depth={D * 0.5} count={Math.round((mobile ? 2000 : 4000) * gfx.stars)} factor={D * 0.09} saturation={0.2} fade />
-        <SunDisc size={size} />
-        <Suspense fallback={null}>
-          <EarthBelow size={size} altitudeKm={a.altitude_km} periodMin={period} />
-        </Suspense>
-        <KitProvider value={kit}>
-          <HoverProvider value={api}>
-            <Batch enter={api.enter} leave={api.leave}>
+  // The hardware tree is built once per design: hovering (tooltip, highlight) must not re-render
+  // tens of thousands of pieces.
+  const body = useMemo(() => (
             <group rotation={inertial ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
             {items.map((it, i) => (
               <group key={i} position={[0, -coreYOf(it.r), zOf(i)]}>
@@ -436,6 +428,21 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
               </Hov>
             ) : null}
             </group>
+  ), [items, n, pitch, truss, inertial]);
+  const tipModule = tip?.scope ? items.flatMap((x) => x.r.modules).find((m) => m.uid === tip.scope) : null;
+  return (
+    <div className={`as-3d ${fill ? "fill" : ""}`} style={{ height: fill ? "100%" : height }}>
+      <Canvas camera={{ fov: 40, position: [200, 80, 300] }} shadows gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
+        <Lights size={size} target={target} />
+        <Stars key={gfx.stars} radius={D * 2.5} depth={D * 0.5} count={Math.round((mobile ? 2000 : 4000) * gfx.stars)} factor={D * 0.09} saturation={0.2} fade />
+        <SunDisc size={size} />
+        <Suspense fallback={null}>
+          <EarthBelow size={size} altitudeKm={a.altitude_km} periodMin={period} />
+        </Suspense>
+        <KitProvider value={kit}>
+          <HoverProvider value={api}>
+            <Batch enter={api.enter} leave={api.leave}>
+            {body}
             </Batch>
           </HoverProvider>
         </KitProvider>
