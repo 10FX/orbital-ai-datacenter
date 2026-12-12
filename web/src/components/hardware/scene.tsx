@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
-import { makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "../earth";
+import { makeAtmosphereMaterial, makeEarthMaterial, useCompiled, useEarthTextures, useGlowTexture } from "../earth";
 import { useGraphics } from "../graphics";
 import { Model } from "./models";
 
@@ -73,6 +73,7 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
     m.uniforms.orbitView.value = 1;
     return m;
   }, [tex]);
+  const shown = useCompiled(earthMat);
   const atmoMat = useMemo(() => makeAtmosphereMaterial(SUN_DIR, center, radius, 0.006, 2.2), [center, radius]);
   const spin = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
@@ -82,7 +83,7 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
   return (
     <group position={center}>
       <group ref={spin} rotation={[0.35, 0, Math.PI / 2]}>
-        <mesh material={earthMat} scale={radius}>
+        <mesh material={earthMat} scale={radius} visible={shown}>
           <sphereGeometry args={[1, gfx.earthSeg[0], gfx.earthSeg[1]]} />
         </mesh>
       </group>
