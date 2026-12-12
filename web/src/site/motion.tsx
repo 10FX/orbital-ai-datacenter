@@ -7,7 +7,7 @@ import { animate, motion, useInView, useMotionValue, useReducedMotion, useScroll
 export const ease = [0.22, 1, 0.36, 1] as const;
 
 /** Splits a string into words that rise out of a mask, one after the other. */
-export function Words({ text, delay = 0, stagger = 0.045, now = false, className }: { text: string; delay?: number; stagger?: number; now?: boolean; className?: string }) {
+export function Words({ text, delay = 0, stagger = 0.045, now = false, show = true, className }: { text: string; delay?: number; stagger?: number; now?: boolean; show?: boolean; className?: string }) {
   const words = text.split(/(\s+)/);
   let i = 0;
   return (
@@ -20,7 +20,7 @@ export function Words({ text, delay = 0, stagger = 0.045, now = false, className
             <motion.span
               className="word-in"
               initial={{ y: "105%" }}
-              {...(now ? { animate: { y: "0%" } } : { whileInView: { y: "0%" }, viewport: { once: true, margin: "-8% 0px" } })}
+              {...(now ? { animate: { y: show ? "0%" : "105%" } } : { whileInView: { y: "0%" }, viewport: { once: true, margin: "-8% 0px" } })}
               transition={{ duration: 0.9, ease, delay: delay + stagger * i++ }}
             >
               {w}
@@ -33,18 +33,18 @@ export function Words({ text, delay = 0, stagger = 0.045, now = false, className
 }
 
 /** A number that counts up from zero the first time it is seen. */
-export function CountUp({ value, format, duration = 1.6, delay = 0 }: { value: number; format: (v: number) => string; duration?: number; delay?: number }) {
+export function CountUp({ value, format, duration = 1.6, delay = 0, hold = false }: { value: number; format: (v: number) => string; duration?: number; delay?: number; hold?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const seen = useInView(ref, { once: true, margin: "-5% 0px" });
   const reduce = useReducedMotion();
   const mv = useMotionValue(reduce ? value : 0);
   const text = useTransform(mv, (v) => format(v));
   useEffect(() => {
-    if (!seen || !Number.isFinite(value)) return;
+    if (!seen || hold || !Number.isFinite(value)) return;
     if (reduce) return void mv.set(value);
     const c = animate(mv, value, { duration, ease, delay });
     return () => c.stop();
-  }, [seen, value, duration, delay, reduce, mv]);
+  }, [seen, hold, value, duration, delay, reduce, mv]);
   return (
     <motion.span ref={ref} className="num">
       {Number.isFinite(value) ? text : "–"}

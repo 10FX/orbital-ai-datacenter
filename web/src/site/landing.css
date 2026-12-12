@@ -14,6 +14,7 @@
 /* Hero */
 .hero { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 96px 0 0; isolation: isolate; }
 .hero-globe { position: absolute; z-index: -2; top: 0; bottom: 0; right: -12vw; width: 78vw; pointer-events: none; }
+.hero-globe-in { position: absolute; inset: 0; }
 .hero-fallback { position: absolute; inset: 0; background: radial-gradient(circle at 62% 50%, rgba(90, 140, 255, 0.28), transparent 45%); }
 .hero-shade { position: absolute; z-index: -1; inset: 0; pointer-events: none;
   background:

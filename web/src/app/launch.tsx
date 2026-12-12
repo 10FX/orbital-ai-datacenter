@@ -1,7 +1,7 @@
 // Everything on this site is a satellite. The only distinction shown is how it gets to orbit:
 // in one launch, or in several launches and assembled there. The engines still model the
 // assembled kind as a "station" of docked modules; the site never uses that word.
-import type { ScenarioResult } from "../engine/scenario";
+import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import { assemblyReason, stationFromScenario } from "../assembly/fromScenario";
 import { catalog } from "../engine/catalog";
@@ -20,7 +20,39 @@ export function flatten(sc: Scenario): Scenario {
   return {
     ...sc,
     node: { type: "satellite", cells: 1 },
-    satellite: { ...s, gpu_count: s.gpu_count * cells, solar_kw: times(s.solar_kw), radiator_m2: times(s.radiator_m2), battery_kwh: times(s.battery_kwh) },
+    // Every module brings its own laser terminals and thrusters: the merged satellite keeps them all.
+    satellite: {
+      ...s, gpu_count: s.gpu_count * cells, solar_kw: times(s.solar_kw), radiator_m2: times(s.radiator_m2), battery_kwh: times(s.battery_kwh),
+      isl_count: s.isl_count * cells, thruster_count: s.thruster_count * cells,
+    },
+  };
+}
+
+/** GPUs in one ~100 kW module of the engines' assembled model (35 Rubin GPUs, like ref_100kw). */
+const CELL_KW = 100;
+
+/**
+ * The reverse of flatten, for the fleet engines (Orbit): a satellite too big for one launch is
+ * evaluated as what it is, ~100 kW self-contained modules docked together, instead of one giant
+ * satellite with one launch's lasers and wings. Designs that fit one launch are returned as they are.
+ */
+export function asAssembled(sc: Scenario): Scenario {
+  if (sc.node.type === "station") return sc;
+  const r = evaluateScenario(sc, catalog);
+  if (!assemblyReason(r, sc.satellite.solar_wings)) return sc;
+  const s = sc.satellite;
+  const kwPerGpu = r.node.power_kw / Math.max(1, s.gpu_count);
+  const perCell = Math.max(1, Math.floor(CELL_KW / Math.max(1e-6, kwPerGpu)));
+  const cells = Math.max(2, Math.round(s.gpu_count / perCell));
+  const per = (v: number | null | undefined) => (v == null ? v : v / cells);
+  const each = (n: number) => Math.max(1, Math.round(n / cells));
+  return {
+    ...sc,
+    node: { type: "station", cells },
+    satellite: {
+      ...s, gpu_count: Math.max(1, Math.round(s.gpu_count / cells)), solar_kw: per(s.solar_kw), radiator_m2: per(s.radiator_m2), battery_kwh: per(s.battery_kwh),
+      isl_count: s.isl_count > 0 ? each(s.isl_count) : 0, thruster_count: s.thruster_count > 0 ? each(s.thruster_count) : 0,
+    },
   };
 }
 

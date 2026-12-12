@@ -275,12 +275,23 @@ const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
 const CAM_TO = new THREE.Vector3(0.4, 1.25, 3.9);
 const CAM_HERO = new THREE.Vector3(1.6, 1.25, 3.9);
 
-export default function GlobeView({ scenario, result, variant = "full", speed: speedProp }: {
+/** Calls back once the Earth's textures are on the GPU and a few frames have been drawn. */
+function Ready({ onReady }: { onReady?: () => void }) {
+  const n = useRef(0);
+  useFrame(() => {
+    if (n.current++ === 3) onReady?.();
+  });
+  return null;
+}
+
+export default function GlobeView({ scenario, result, variant = "full", speed: speedProp, onReady }: {
   scenario: Scenario;
   result: ScenarioResult;
   /** "hero": decorative, no overlays or controls, neutral link colour. "bare": no overlays (embeds, renders). */
   variant?: "full" | "hero" | "bare";
   speed?: number;
+  /** Fired when the globe is fully drawn (the landing page waits for it before animating its text). */
+  onReady?: () => void;
 }) {
   const [speedState, setSpeed] = useState(60);
   const speed = speedProp ?? speedState;
@@ -310,6 +321,7 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
         <Sun />
         <Suspense fallback={null}>
           <Earth timeRef={timeRef} />
+          <Ready onReady={onReady} />
         </Suspense>
         <Atmosphere />
         <OrbitLines slots={slots} />

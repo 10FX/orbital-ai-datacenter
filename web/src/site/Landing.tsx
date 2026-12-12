@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MotionConfig, motion, useInView, useScroll, useSpring, useTransform } from "motion/react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MotionConfig, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
@@ -12,11 +12,13 @@ import { tr } from "../i18n/tr";
 import { itemName } from "../i18n/domain";
 import { STATUS_LABEL } from "../i18n/projects";
 import { flatten, launchKind } from "../app/launch";
+import { useGraphics } from "../components/graphics";
 import { CATEGORIES } from "../pages/componentSpecs";
 import { CountUp, Marquee, Reveal, RevealImg, ScrollText, Words, ease } from "./motion";
 import "./landing.css";
 
-const GlobeView = lazy(() => import("../components/GlobeView"));
+const loadGlobe = () => import("../components/GlobeView");
+const GlobeView = lazy(loadGlobe);
 const GITHUB = "https://github.com/10FX/orbital-ai-datacenter";
 const near = (x: number, step: number) => fmt(Math.round(x / step) * step, 0);
 const preset = (id: string) => presets.find((p) => p.id === id)!;
@@ -147,50 +149,93 @@ function Nav() {
   );
 }
 
-function HeroGlobe() {
+/** Earth textures the hero globe will ask for at the current graphics level, fetched as early as possible. */
+function usePreloadEarth() {
+  const { gfx } = useGraphics();
+  useState(() => {
+    const n = gfx.earthRes;
+    const files = n === 2048 ? ["earth_atmos_2048.jpg", "earth_lights_2048.png", "earth_clouds_1024.jpg", "earth_specular_2048.jpg", "earth_normal_2048.jpg"] : [`earth_day_${n}.webp`, `earth_night_${n}.webp`, `earth_relief_${n}.webp`];
+    for (const f of files) new Image().src = `${import.meta.env.BASE_URL}textures/${f}`;
+    void loadGlobe();
+    return true;
+  });
+}
+
+function HeroGlobe({ onReady }: { onReady: () => void }) {
   const sc = useMemo(() => preset("constellation_sync"), []);
   const r = useMemo(() => evaluateScenario(sc, catalog), [sc]);
   const [ok] = useState(hasWebGL);
+  useEffect(() => {
+    if (!ok) onReady();
+  }, [ok, onReady]);
   if (!ok) return <div className="hero-fallback" />;
   return (
     <Suspense fallback={null}>
-      <GlobeView scenario={sc} result={r} variant="hero" speed={40} />
+      <GlobeView scenario={sc} result={r} variant="hero" speed={40} onReady={onReady} />
     </Suspense>
   );
 }
 
+/** Uploading the Earth to the GPU stalls the page for a moment. The hero text and figures play first;
+ *  the globe is only mounted once they have settled (or at once with reduced motion), so the stall lands
+ *  on a still page, then the globe fades in. */
+function useGlobeStage() {
+  const reduce = useReducedMotion();
+  const [mount, setMount] = useState(false);
+  const [ready, setReady] = useState(false);
+  const done = useCallback(() => setReady(true), []);
+  useEffect(() => {
+    const id = setTimeout(() => setMount(true), reduce ? 0 : 2100);
+    return () => clearTimeout(id);
+  }, [reduce]);
+  useEffect(() => {
+    if (!mount) return;
+    const id = setTimeout(done, 3000);
+    return () => clearTimeout(id);
+  }, [mount, done]);
+  return { mount, ready, done };
+}
+
 function Hero({ f, a }: { f: Figures; a: Answer }) {
   const ref = useRef<HTMLElement>(null);
+  const globe = useGlobeStage();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const globeY = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
   const globeS = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
   const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
   const textY = useTransform(scrollYProgress, [0, 1], ["0%", "-30%"]);
+  const rise = (delay: number, blur = 0) => ({
+    initial: { opacity: 0, y: 20, filter: `blur(${blur}px)` },
+    animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+    transition: { duration: 1, ease, delay },
+  });
   const strip: [ReactNode, string][] = [
-    [<><CountUp value={f.kgPerKw} format={(v) => fmt(v, 0)} delay={0.9} /> kg</>, t.hero.strip[0]],
-    [<><CountUp value={f.satWallKw} format={(v) => fmt(v, 0)} delay={1} /> kW</>, t.hero.strip[1]],
-    [<>~<CountUp value={f.ceilingMw} format={(v) => near(v, 10)} delay={1.1} /> MW</>, t.hero.strip[2]],
-    [<>{a ? <CountUp value={a.days} format={(v) => fmt(v, 0)} delay={0.2} /> : "–"} {t.hero.days}</>, t.hero.strip[3]],
+    [<><CountUp value={f.kgPerKw} format={(v) => fmt(v, 0)} delay={0.7} duration={1.1} /> kg</>, t.hero.strip[0]],
+    [<><CountUp value={f.satWallKw} format={(v) => fmt(v, 0)} delay={0.8} duration={1.1} /> kW</>, t.hero.strip[1]],
+    [<>~<CountUp value={f.ceilingMw} format={(v) => near(v, 10)} delay={0.9} duration={1.1} /> MW</>, t.hero.strip[2]],
+    [<>{a ? <CountUp value={a.days} format={(v) => fmt(v, 0)} delay={1} duration={1.1} /> : "–"} {t.hero.days}</>, t.hero.strip[3]],
   ];
   return (
     <section className="hero" ref={ref}>
-      <motion.div className="hero-globe" style={{ y: globeY, scale: globeS, opacity: fade }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 2.4, ease }}>
-        <HeroGlobe />
+      <motion.div className="hero-globe" style={{ y: globeY, scale: globeS, opacity: fade }}>
+        <motion.div className="hero-globe-in" initial={{ opacity: 0, scale: 0.96 }} animate={globe.ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }} transition={{ duration: 1.8, ease }}>
+          {globe.mount && <HeroGlobe onReady={globe.done} />}
+        </motion.div>
       </motion.div>
       <div className="hero-shade" />
       <motion.div className="wrap hero-in" style={{ y: textY, opacity: fade }}>
-        <motion.div className="eyebrow-pill" initial={{ opacity: 0, y: 12, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.9, ease, delay: 0.1 }}>
+        <motion.div className="eyebrow-pill" {...rise(0.05, 6)}>
           <span className="live" /> {t.hero.pill}
         </motion.div>
         <h1>
-          <Words text={t.hero.title1} now delay={0.2} stagger={0.07} />
+          <Words text={t.hero.title1} now delay={0.15} stagger={0.07} />
           <br />
-          <Words className="dim" text={t.hero.title2} now delay={0.45} stagger={0.07} />
+          <Words className="dim" text={t.hero.title2} now delay={0.4} stagger={0.07} />
         </h1>
-        <motion.p className="lede" initial={{ opacity: 0, y: 20, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 1.1, ease, delay: 0.7 }}>
+        <motion.p className="lede" {...rise(0.6, 8)}>
           {t.hero.lede}
         </motion.p>
-        <motion.div className="cta-row" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.85 }}>
+        <motion.div className="cta-row" {...rise(0.75)}>
           <a className="btn btn-primary" href="/station">
             {t.common.openTheSimulator} <span className="arrow">→</span>
           </a>
@@ -201,7 +246,7 @@ function Hero({ f, a }: { f: Figures; a: Answer }) {
       </motion.div>
       <div className="hero-strip wrap">
         {strip.map(([v, l], i) => (
-          <motion.div key={i} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease, delay: 0.9 + 0.08 * i }}>
+          <motion.div key={i} {...rise(0.8 + 0.08 * i)}>
             <b className="num">{v}</b>
             <span>{l}</span>
           </motion.div>
@@ -674,6 +719,7 @@ function Closing() {
 }
 
 export default function Landing() {
+  usePreloadEarth();
   const f = useFigures();
   const a = useAnswer();
   useEffect(() => {
