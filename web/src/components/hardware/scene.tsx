@@ -8,6 +8,7 @@ import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
 import { makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "../earth";
 import { useGraphics } from "../graphics";
+import { Model } from "./models";
 
 
 // Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
@@ -69,9 +70,10 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
     const m = makeEarthMaterial(tex, SUN_DIR);
     m.uniforms.nightGain.value = 3;
     m.uniforms.hazeGain.value = 0.3;
+    m.uniforms.orbitView.value = 1;
     return m;
   }, [tex]);
-  const atmoMat = useMemo(() => makeAtmosphereMaterial(SUN_DIR, center, radius, 0.012, 1.8), [center, radius]);
+  const atmoMat = useMemo(() => makeAtmosphereMaterial(SUN_DIR, center, radius, 0.006, 2.2), [center, radius]);
   const spin = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     // Ground track runs along Z: rotate about the orbit normal (X) at the orbital rate.
@@ -153,6 +155,14 @@ export function ScaleRefs({ y, x = 0, z = 0, upright = false }: { y: number; x?:
 export function Astronaut({ position }: { position: [number, number, number] }) {
   return (
     <group position={position} rotation={[0, -0.6, 0.15]}>
+      <Model name="astronaut" fallback={<AstronautPrim />} />
+    </group>
+  );
+}
+
+function AstronautPrim() {
+  return (
+    <group>
       <mesh position={[0, 0.05, 0]}>
         <capsuleGeometry args={[0.2, 0.75, 4, 12]} />
         <meshStandardMaterial color="#f2f2f0" roughness={0.8} />

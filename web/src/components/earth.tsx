@@ -66,6 +66,8 @@ const surfaceFragment = /* glsl */ `
   uniform float nightGain;
   uniform float hazeGain;
   uniform float texRes;
+  // 1 in the orbital views (Earth seen from a few hundred km): cloud cells, aerial perspective.
+  uniform float orbitView;
   varying vec2 vUv;
   varying vec3 vN, vT, vB;
   varying vec3 vWorldPos;
@@ -114,29 +116,50 @@ const surfaceFragment = /* glsl */ `
     float dn = dot(N, sunDir);
     float clouds = cloudAt(vUv + vec2(cloudShift, 0.0));
     vec3 albedo = texture2D(dayMap, vUv).rgb;
+    // Coverage from the map (≈10 km pixels); thickness drives how white a cloud looks.
+    float cover = clouds;
+    // Relief inside a cloud (cauliflower tops catch more light than the hollows between them).
+    float puff = 0.5;
     #ifdef HD
     float fade = detailFade();
     if (fade > 0.0) {
       float d1 = fbm(vObj * 900.0);
-      float d2 = fbm(vObj * 520.0 + 7.3);
       albedo *= mix(1.0, 0.82 + 0.36 * d1, fade);
+      // Cloud cells: the map's coverage sets a threshold on warped noise, so a half-covered
+      // pixel becomes separate cells with clear gaps instead of a grey veil.
+      vec3 p = vObj * 650.0;
+      vec3 w = vec3(fbm(vObj * 160.0), fbm(vObj * 160.0 + 5.2), fbm(vObj * 160.0 + 9.7)) * 2.2;
+      float n = fbm(p + w);
+      puff = n;
+      float cells = smoothstep(0.36, 0.7, n + cover - 0.5);
       float ff = fineFade();
       if (ff > 0.0) {
-        float d3 = fbm(vObj * 4200.0 + 3.1);
-        albedo *= mix(1.0, 0.86 + 0.28 * d3, ff);
-        clouds = clamp(clouds + (d3 - 0.5) * 0.6 * clouds * (1.0 - clouds) * 4.0 * ff, 0.0, 1.0);
+        float d3 = fbm(vObj * 4200.0 + w * 3.0);
+        albedo *= mix(1.0, 0.88 + 0.24 * d3, ff);
+        cells = mix(cells, smoothstep(0.38, 0.64, n * 0.65 + d3 * 0.35 + cover - 0.5), ff);
+        puff = d3;
       }
-      // Break up cloud edges into smaller cells.
-      clouds = clamp(clouds + (d2 - 0.5) * 0.9 * clouds * (1.0 - clouds) * 4.0 * fade, 0.0, 1.0);
+      clouds = mix(clouds, cells, fade * mix(0.6, 1.0, orbitView));
     }
     #endif
     clouds = smoothstep(0.08, 0.9, clouds);
+    if (orbitView > 0.5) {
+      // Blue Marble is a dark, flat mosaic: lift it toward what astronauts' photos show.
+      albedo = pow(albedo, vec3(0.88)) * 1.12;
+      float l = dot(albedo, vec3(0.299, 0.587, 0.114));
+      albedo = mix(vec3(l), albedo, 1.15);
+      // Open ocean reads deep navy from orbit, not teal.
+      albedo = mix(albedo, albedo * vec3(0.7, 0.9, 1.35), oceanAt(vUv));
+    }
 
     float light = clamp(dn, 0.0, 1.0);
     vec3 day = albedo * (0.02 + 1.15 * light);
     // Clouds: bright on the day side, with a soft shadow under them.
     day *= 1.0 - 0.35 * cloudAt(vUv + vec2(cloudShift + 0.002, 0.001)) * light;
-    day = mix(day, vec3(1.0) * (0.03 + 1.05 * clamp(dg, 0.0, 1.0)), clouds * 0.9);
+    // Thick clouds are bright white, thin edges greyer and see-through.
+    vec3 cloudCol = mix(vec3(0.66, 0.7, 0.76), vec3(1.0), smoothstep(0.25, 0.95, cover));
+    cloudCol *= mix(1.0, 0.72 + 0.5 * puff, orbitView);
+    day = mix(day, cloudCol * (0.03 + 1.05 * clamp(dg, 0.0, 1.0)), clouds * 0.92);
 
     // Sun glint on the oceans.
     float ocean = oceanAt(vUv);
@@ -157,7 +180,18 @@ const surfaceFragment = /* glsl */ `
     // Atmospheric haze toward the limb, blue on the day side, orange at sunset.
     float fres = pow(1.0 - max(dot(Ng, V), 0.0), 3.0);
     vec3 sky = mix(vec3(1.0, 0.45, 0.2), vec3(0.35, 0.62, 1.0), smoothstep(-0.05, 0.35, dg));
-    col += sky * fres * smoothstep(-0.12, 0.3, dg) * hazeGain;
+    if (orbitView > 0.5) {
+      // Aerial perspective: light crosses more air toward the limb (air mass ~ 1/cos), which
+      // dims and blues the ground; straight down the view stays sharp and contrasted.
+      float mu = max(dot(Ng, V), 0.03);
+      float air = min(0.09 / mu, 4.0);
+      float T = exp(-air);
+      vec3 inscatter = vec3(0.3, 0.52, 1.0) * (1.0 - T) * smoothstep(-0.1, 0.3, dg) * 0.85
+                     + vec3(1.0, 0.5, 0.25) * (1.0 - T) * twilight * 0.4;
+      col = col * T + inscatter * hazeGain * 2.4;
+    } else {
+      col += sky * fres * smoothstep(-0.12, 0.3, dg) * hazeGain;
+    }
 
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
@@ -181,6 +215,7 @@ export function makeEarthMaterial(tex: THREE.Texture[], sunDir: THREE.Vector3) {
       nightGain: { value: 2.2 },
       hazeGain: { value: 0.9 },
       texRes: { value: (day.userData.res as number) || 4096 },
+      orbitView: { value: 0 },
     },
     vertexShader: surfaceVertex,
     fragmentShader: surfaceFragment,

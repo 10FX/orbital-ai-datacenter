@@ -266,3 +266,18 @@ export const radiatorHeight = () =>
       g.fillRect(x - 6, 0, 12, s);
     }
   }, false);
+
+/**
+ * Thruster plume falloff along the beam (alpha map, v = 0 at the exit, 1 at the far end):
+ * dense at the exit, fading out as the ions spread.
+ */
+export const plumeFalloff = () =>
+  make("plume", 64, (g, s) => {
+    const grad = g.createLinearGradient(0, 0, 0, s);
+    grad.addColorStop(0, "#000");
+    grad.addColorStop(0.55, "#333");
+    grad.addColorStop(0.85, "#999");
+    grad.addColorStop(1, "#fff");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, s, s);
+  }, false);

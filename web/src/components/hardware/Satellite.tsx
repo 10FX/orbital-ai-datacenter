@@ -9,7 +9,7 @@ import { fmt, mass } from "../../format";
 import { t } from "../../i18n";
 import { itemName } from "../../i18n/domain";
 import { BATTERY_ORU, DISH, RACK, boxesFor, packWall, rackHeight, tankSet, type WallItem } from "./dims";
-import { Avionics, BatteryOru, Box, Copv, Dish, Gyro, HallThruster, Hov, LaserTerminal, Pipe, PowerBox, PumpPackage, RadiatorWing, Rack, Rod, Sada, SolarWing } from "./parts";
+import { Avionics, BatteryOru, Box, Copv, Dish, Gyro, HallThruster, Hov, LaserTerminal, Pipe, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, RodField, Sada, SolarWing } from "./parts";
 
 type V3 = [number, number, number];
 
@@ -115,6 +115,22 @@ export function SatelliteHardware({ s, design }: { s: SatelliteResult; design: S
   const xL = -hx + 0.25;
   const xR = (cols - 1) / 2 * pitchX + RACK.w / 2 - 0.07;
 
+  const { fieldRacks, fieldIdx } = useMemo(() => {
+    const idx = rackPos.map((_, i) => i).filter((i) => i !== 0 && rackGpus(i) === perRack);
+    return { fieldIdx: idx, fieldRacks: idx.map((i) => ({ p: rackPos[i] })) };
+  }, [rackPos.length, perRack, gpus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const risers = useMemo(() => {
+    const cold: [V3, V3][] = [], hot: [V3, V3][] = [];
+    rowZs.forEach((z) => {
+      for (let c = 0; c < cols; c++) {
+        const x = (c - (cols - 1) / 2) * pitchX;
+        cold.push([[x - RACK.w / 2 + 0.07, floor + L.maxH - 0.08, z - 0.08], [x - RACK.w / 2 + 0.07, headerY, z - 0.12]]);
+        hot.push([[x + RACK.w / 2 - 0.07, floor + L.maxH - 0.08, z - 0.08], [x + RACK.w / 2 - 0.07, headerY + 0.12, z - 0.2]]);
+      }
+    });
+    return { cold, hot };
+  }, [rows, cols, floor, L.maxH, headerY]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const extraWing = (k: number) => t.views.wing(k + 1, wings, `${fmt(g.wing_length_m, 1)} × ${fmt(g.wing_width_m, 1)}`, fmt(g.wing_mode_hz, 3));
   const extraRad = (k: number) => t.views.panel(k + 1, wings, `${fmt(g.rad_length_m, 1)} × ${fmt(g.rad_width_m, 1)}`, fmt(s.thermal.junction_k - catalog.thermal_loop.chip_to_radiator_dt_k, 0));
 
@@ -131,11 +147,14 @@ export function SatelliteHardware({ s, design }: { s: SatelliteResult; design: S
       </Hov>
 
       {/* ---------- compute ---------- */}
-      {rackPos.map((p, i) => (
+      {/* Rack 1 (tray pulled out) and a partly filled last rack are drawn one by one; every
+          other rack is a full one, drawn instanced (a few draw calls for hundreds of racks). */}
+      {rackPos.map((p, i) => (i === 0 || rackGpus(i) !== perRack ? (
         <group key={i} position={p}>
           <Rack gpus={rackGpus(i)} perRack={perRack} pull={i === 0} extra={rackExtra(i)} />
         </group>
-      ))}
+      ) : null))}
+      <RackField racks={fieldRacks} gpus={perRack} perRack={perRack} extra={(n) => rackExtra(fieldIdx[n])} />
 
       {/* ---------- coolant loop ---------- */}
       <Hov k="thermal_loop" extra={t.views.manifold}>
@@ -143,17 +162,11 @@ export function SatelliteHardware({ s, design }: { s: SatelliteResult; design: S
           <group key={r}>
             <Pipe k="thermal_loop" look="coldBlue" r={0.035} points={[[xR + 0.1, headerY, z - 0.12], [xL, headerY, z - 0.12], [xL, hy - 0.15, z - 0.12], [xL, hy - 0.15, -0.15]]} />
             <Pipe k="thermal_loop" look="hotRed" r={0.035} points={[[xR + 0.1, headerY + 0.12, z - 0.2], [xL + 0.14, headerY + 0.12, z - 0.2], [xL + 0.14, hy - 0.28, z - 0.2], [xL + 0.14, hy - 0.28, 0.15]]} />
-            {Array.from({ length: cols }, (_, c) => {
-              const x = (c - (cols - 1) / 2) * pitchX;
-              return (
-                <group key={c}>
-                  <Rod k="thermal_loop" look="coldBlue" a={[x - RACK.w / 2 + 0.07, floor + L.maxH - 0.08, z - 0.08]} b={[x - RACK.w / 2 + 0.07, headerY, z - 0.12]} r={0.02} />
-                  <Rod k="thermal_loop" look="hotRed" a={[x + RACK.w / 2 - 0.07, floor + L.maxH - 0.08, z - 0.08]} b={[x + RACK.w / 2 - 0.07, headerY + 0.12, z - 0.2]} r={0.02} />
-                </group>
-              );
-            })}
           </group>
         ))}
+        {/* risers from every rack to its row's headers, instanced */}
+        <RodField k="thermal_loop" look="coldBlue" r={0.02} extra={t.views.manifold} rods={risers.cold} />
+        <RodField k="thermal_loop" look="hotRed" r={0.02} extra={t.views.manifold} rods={risers.hot} />
         {/* trunks to the radiators below the floor */}
         <Pipe k="thermal_loop" look="coldBlue" r={0.035} points={[[xL - 0.12, hy - 0.15, -0.15], [xL - 0.12, -hy + 0.1, -0.15]]} />
         <Pipe k="thermal_loop" look="hotRed" r={0.035} points={[[xL + 0.02, hy - 0.28, 0.15], [xL + 0.02, -hy + 0.1, 0.15]]} />

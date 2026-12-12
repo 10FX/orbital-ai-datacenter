@@ -3,7 +3,7 @@
 // pieces at once, and dims the rest, without rebuilding any geometry.
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { brushedRoughness, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
+import { brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
 
 export interface MatDef {
   color?: string;
@@ -12,6 +12,8 @@ export interface MatDef {
   map?: () => THREE.Texture;
   roughnessMap?: () => THREE.Texture;
   emissiveMap?: () => THREE.Texture;
+  /** Transparency falloff (unlit materials: thruster plume). */
+  alphaMap?: () => THREE.Texture;
   /** Relief from a greyscale texture (wrinkled blankets, coolant tubes, cell gaps). */
   bumpMap?: () => THREE.Texture;
   bumpScale?: number;
@@ -56,6 +58,7 @@ export class Kit {
     if (d.basic) {
       m = new THREE.MeshBasicMaterial({
         color: new THREE.Color(...((Array.isArray(d.emissive) ? d.emissive : [1, 1, 1]) as [number, number, number])),
+        alphaMap: tex(d.alphaMap),
         toneMapped: false,
         transparent: d.opacity !== undefined || d.additive,
         opacity: d.opacity ?? 1,
@@ -116,6 +119,7 @@ export class Kit {
     this.entries.forEach(({ m }) => {
       const s = m as THREE.MeshStandardMaterial;
       s.map?.dispose();
+      s.alphaMap?.dispose();
       s.roughnessMap?.dispose();
       s.emissiveMap?.dispose();
       s.bumpMap?.dispose();
@@ -176,5 +180,5 @@ export const LOOKS = {
   ledBlue: { basic: true, emissive: [0.3, 1.4, 3] },
   ledGreen: { basic: true, emissive: [0.3, 2.4, 1.1] },
   laser: { basic: true, emissive: [3, 0.6, 1.4] },
-  plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.32 },
+  plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.5, alphaMap: plumeFalloff },
 } satisfies Record<string, MatDef & { repeat?: [number, number] }>;
