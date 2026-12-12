@@ -77,7 +77,7 @@ const en = {
     title2: "Every number, open.",
     items: (parts: number) =>
       [
-        ["Real hardware", `${parts} catalogued components, from GPUs and solar cells to laser terminals and launchers. Every figure carries its source.`],
+        ["Real hardware", `${parts} catalogued parts and models, from GPUs and solar cells to laser terminals, launchers and the models to train. Every figure carries its source.`],
         ["First-order physics", "Power, heat, structure, orbit, debris, radiation, links and launch, each checked against a hard limit or against what has flown."],
         ["Twin engines", "A Python engine and a TypeScript one run the same model and must agree to one part in a million, checked on every commit."],
         ["Two searches", "In the browser, a grid tries every combination of catalogue parts for each way to fly a cluster. Offline, an NSGA-II optimiser keeps only the designs no other beats on cost, time and margin."],

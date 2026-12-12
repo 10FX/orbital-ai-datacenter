@@ -50,7 +50,7 @@ function Root() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Suspense fallback={<div style={{ height: "100vh", background: "#000" }} />}>
+    <Suspense fallback={<div className="boot" aria-label="Loading"><span /></div>}>
       <Root />
     </Suspense>
   </StrictMode>,

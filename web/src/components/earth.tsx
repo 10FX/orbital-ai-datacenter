@@ -24,7 +24,23 @@ const HD = (n: number) => [`${BASE}textures/earth_day_${n}.webp`, `${BASE}textur
 export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048) {
   const max = useThree((s) => s.gl.capabilities.maxTextureSize);
   const n = res === 8192 && max < 8192 ? 4096 : res;
-  const tex = useLoader(THREE.TextureLoader, n === 2048 ? SD : HD(n));
+  // The NASA sets are big WebP files: decoding them as <img> blocks the page for about a second when
+  // they reach the GPU. ImageBitmapLoader decodes them off the main thread instead.
+  const bitmaps = useLoader(
+    THREE.ImageBitmapLoader,
+    n === 2048 ? [] : HD(n),
+    (l) => (l as THREE.ImageBitmapLoader).setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }),
+  ) as ImageBitmap[];
+  const sd = useLoader(THREE.TextureLoader, n === 2048 ? SD : []);
+  const tex = useMemo(() => {
+    if (n === 2048) return sd;
+    return bitmaps.map((b) => {
+      const t = new THREE.Texture(b);
+      t.flipY = false;
+      t.needsUpdate = true;
+      return t;
+    });
+  }, [n, sd, bitmaps]);
   const [day, night] = tex;
   day.colorSpace = THREE.SRGBColorSpace;
   night.colorSpace = THREE.SRGBColorSpace;

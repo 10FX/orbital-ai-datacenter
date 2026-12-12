@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateSatellite } from "../engine/satellite";
+import type { ScenarioResult } from "../engine/scenario";
 import type { SatelliteDesign, Scenario } from "../engine/types";
 import { Select, Slider } from "../components/ConfigPanel";
 import { listDesigns } from "../app/designs";
@@ -16,7 +17,7 @@ import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
 import ConstellationGlobe, { type FleetLook, type MissionClock } from "./ConstellationGlobe";
 import GraphicsHud from "../components/GraphicsHud";
-import { LaunchBadge, launchKind } from "../app/launch";
+import { LaunchBadge, asAssembled, launchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
 import { EVENT, YEAR_S, lifeOf, spanYears, stateAt } from "./missionState";
 import { simulateOrbit } from "../mission/simulate";
@@ -112,35 +113,112 @@ function sources(current: Scenario) {
   ];
 }
 
-function Settings({ g, onChange }: { g: Group; onChange: (g: Group) => void }) {
+/** How many satellites, and how they share the sky: the one choice most people come to make. */
+function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioResult; rangeKm: number; onChange: (f: Scenario["fleet"]) => void }) {
+  const f = sc.fleet;
+  const spread = f.layout === "walker";
+  const total = f.planes * f.per_plane;
+  const setTotal = (n: number) => {
+    const t = Math.max(1, Math.round(n));
+    if (!spread) return onChange({ ...f, planes: 1, per_plane: t });
+    const planes = Math.min(f.planes, t);
+    onChange({ ...f, planes, per_plane: Math.ceil(t / planes) });
+  };
+  const setPlanes = (p: number) => {
+    const planes = Math.max(1, Math.min(total, Math.round(p)));
+    onChange({ ...f, planes, per_plane: Math.ceil(total / planes), phasing: Math.min(f.phasing, planes - 1) });
+  };
+  const nodes = r?.fleet.nodes ?? total;
+  const gap = r?.fleet.neighbour_km ?? 0;
+  const linked = nodes <= 1 || (rangeKm > 0 && gap <= rangeKm);
+  const PICKS: { l: string; f: Partial<Scenario["fleet"]> }[] = [
+    { l: tr("One", "Un seul"), f: { layout: "walker", planes: 1, per_plane: 1 } },
+    { l: tr("Ring of 12", "Anneau de 12"), f: { layout: "walker", planes: 1, per_plane: 12 } },
+    { l: "6 × 10", f: { layout: "walker", planes: 6, per_plane: 10 } },
+    { l: "10 × 20", f: { layout: "walker", planes: 10, per_plane: 20 } },
+    { l: tr("Formation of 6", "Formation de 6"), f: { layout: "cluster", planes: 1, per_plane: 6, cluster_spacing_km: 100 } },
+  ];
+  return (
+    <div className="og-fleet">
+      <div className="field">
+        <label className="field-label">{tr("How many satellites", "Combien de satellites")}</label>
+        <div className="og-picks">
+          {PICKS.map((p) => {
+            const on = p.f.layout === f.layout && p.f.planes === f.planes && p.f.per_plane === f.per_plane;
+            return (
+              <button key={p.l} className={`chip sm ${on ? "on" : ""}`} onClick={() => onChange({ ...f, phasing: 1, ...p.f })}>
+                {p.l}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="field">
+        <div className="og-mode">
+          <button className={spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "walker", planes: Math.min(f.planes, total) || 1 })}>
+            {tr("Spread around the Earth", "Répartis autour de la Terre")}
+          </button>
+          <button className={!spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "cluster", planes: 1, per_plane: total })}>
+            {tr("Flying together", "En formation")}
+          </button>
+        </div>
+      </div>
+      <Slider label={tr("Satellites", "Satellites")} value={total} min={1} max={2000} log onChange={setTotal} />
+      {spread ? (
+        <Slider
+          label={tr("Orbital planes", "Plans orbitaux")}
+          value={f.planes}
+          min={1}
+          max={Math.max(2, Math.min(40, total))}
+          onChange={setPlanes}
+          hint={tr("Planes are rings at different angles around the Earth. More planes cover more of the sky; fewer keep neighbours close enough for their lasers.", "Les plans sont des anneaux inclinés différemment autour de la Terre. Plus de plans couvrent plus de ciel ; moins de plans gardent les voisins à portée de laser.")}
+        />
+      ) : (
+        <Slider label={t.config.spacing} unit="km" value={f.cluster_spacing_km} min={0.1} max={500} step={0.1} onChange={(v) => onChange({ ...f, cluster_spacing_km: v })} hint={tr("Distance between neighbours in the formation.", "Distance entre voisins dans la formation.")} />
+      )}
+      <div className={`og-fleet-sum ${linked ? "ok" : "bad"}`}>
+        <b className="num">
+          {fmt(nodes, 0)} {nodes > 1 ? tr("satellites", "satellites") : tr("satellite", "satellite")}
+        </b>
+        <span>
+          {spread && f.planes > 1 ? tr(`${f.planes} planes of ${f.per_plane}`, `${f.planes} plans de ${f.per_plane}`) : spread ? tr("one ring", "un anneau") : tr("in formation", "en formation")}
+          {nodes > 1 ? tr(`, nearest neighbour ${fmt(gap, gap < 10 ? 1 : 0)} km`, `, voisin le plus proche à ${fmt(gap, gap < 10 ? 1 : 0)} km`) : ""}
+        </span>
+        {nodes > 1 ? (
+          <span className="og-fleet-link">
+            {rangeKm <= 0
+              ? tr("No laser terminal: they cannot talk to each other.", "Pas de terminal laser : ils ne peuvent pas se parler.")
+              : linked
+                ? tr(`Lasers reach ${fmt(rangeKm, 0)} km: neighbours are linked.`, `Les lasers portent à ${fmt(rangeKm, 0)} km : les voisins sont reliés.`)
+                : tr(`Lasers reach only ${fmt(rangeKm, 0)} km: neighbours are out of range. Add satellites or fewer planes.`, `Les lasers ne portent qu'à ${fmt(rangeKm, 0)} km : les voisins sont hors de portée. Ajoutez des satellites ou réduisez les plans.`)}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Settings({ g, r, onChange }: { g: Group; r?: ScenarioResult; onChange: (g: Group) => void }) {
   const sc = g.scenario;
   const s = sc.satellite;
   const set = (p: Partial<Scenario>) => onChange({ ...g, scenario: { ...sc, ...p } });
   const sat = <K extends keyof SatelliteDesign>(k: K, v: SatelliteDesign[K]) => set({ satellite: { ...s, [k]: v } });
+  const rangeKm = s.isl_count > 0 ? (catalog.isl_terminals.find((x) => x.id === s.isl)?.range_km ?? 0) : 0;
   return (
     <div className="og-set">
       <div className="field">
         <label className="field-label">{tr("Name", "Nom")}</label>
         <input className="og-name" value={g.name} onChange={(e) => onChange({ ...g, name: e.target.value, auto: false })} />
       </div>
+      <FleetPicker sc={sc} r={r} rangeKm={rangeKm} onChange={(fleet) => set({ fleet })} />
+      <div className="og-set-h">{tr("Orbit", "Orbite")}</div>
       <Select label={t.config.orbit} value={s.orbit} options={[{ id: "sso_dawn_dusk", name: t.config.sso }, { id: "inclined", name: t.config.inclined }]} onChange={(v) => sat("orbit", v as SatelliteDesign["orbit"])} />
       <Slider label={t.config.altitude} unit="km" value={s.altitude_km} min={350} max={1500} step={10} onChange={(v) => sat("altitude_km", v)} />
       {s.orbit === "inclined" ? <Slider label={t.config.inclination} unit="°" value={s.inclination_deg} min={0} max={120} onChange={(v) => sat("inclination_deg", v)} /> : null}
-      <Select label={t.config.layout} value={sc.fleet.layout} options={[{ id: "walker", name: t.config.walker }, { id: "cluster", name: t.config.cluster }]} onChange={(v) => set({ fleet: { ...sc.fleet, layout: v as "walker" | "cluster" } })} />
-      {sc.fleet.layout === "walker" ? (
-        <>
-          <Slider label={t.config.planes} value={sc.fleet.planes} min={1} max={40} onChange={(v) => set({ fleet: { ...sc.fleet, planes: Math.max(1, Math.round(v)) } })} />
-          <Slider label={t.config.perPlane} value={sc.fleet.per_plane} min={1} max={100} onChange={(v) => set({ fleet: { ...sc.fleet, per_plane: Math.max(1, Math.round(v)) } })} />
-        </>
-      ) : (
-        <>
-          <Slider label={t.config.nodesLabel} value={sc.fleet.per_plane} min={1} max={200} onChange={(v) => set({ fleet: { ...sc.fleet, planes: 1, per_plane: Math.max(1, Math.round(v)) } })} />
-          <Slider label={t.config.spacing} unit="km" value={sc.fleet.cluster_spacing_km} min={0.1} max={500} step={0.1} onChange={(v) => set({ fleet: { ...sc.fleet, cluster_spacing_km: v } })} />
-        </>
-      )}
+      <Select label={t.config.laser} value={s.isl} options={items(catalog.isl_terminals)} onChange={(v) => sat("isl", v)} />
+      <div className="og-set-h">{tr("Position against the other groups", "Position face aux autres groupes")}</div>
       <Slider label={tr("Along the orbit", "Le long de l'orbite")} unit="°" value={g.phaseDeg} min={0} max={359} onChange={(v) => onChange({ ...g, phaseDeg: v })} />
       <Slider label={tr("Plane rotation", "Rotation du plan")} unit="°" value={g.raanOffsetDeg} min={-180} max={180} onChange={(v) => onChange({ ...g, raanOffsetDeg: v })} />
-      <Select label={t.config.laser} value={s.isl} options={items(catalog.isl_terminals)} onChange={(v) => sat("isl", v)} />
       <a className="og-open" href={`/station#s=${enc(sc)}`}>{tr("Open in Satellites", "Ouvrir dans Satellites")} →</a>
     </div>
   );
@@ -168,7 +246,8 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   /** Group the camera rides along with (close-up), by key. */
   const [near, setNear] = useState<string | null>(null);
 
-  const groups = useMemo(() => st.groups.map((g) => ({ ...g, scenario: { ...g.scenario, workload: st.model } })), [st]);
+  // Designs past one launch fly as what they are: modules assembled in orbit, each with its own lasers.
+  const groups = useMemo(() => st.groups.map((g) => ({ ...g, scenario: asAssembled({ ...g.scenario, workload: st.model }) })), [st]);
   const nearIdx = near ? groups.findIndex((g) => g.key === near) : -1;
   const deferred = useDeferredValue(groups);
   const cs = useMemo(() => contacts(deferred), [deferred]);
@@ -349,10 +428,16 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
                       </button>
                     </div>
+                    {on && editing !== g.key ? (
+                      <button className="og-edit" onClick={() => setEditing(g.key)}>
+                        {tr("Number of satellites, orbit, lasers", "Nombre de satellites, orbite, lasers")}
+                        <span aria-hidden>›</span>
+                      </button>
+                    ) : null}
                     {editing === g.key ? (
                       <div className="og-item-body">
-                        {k ? <div className="field"><LaunchBadge k={k} /></div> : null}
-                        <Settings g={st.groups[i]} onChange={(ng) => setGroup(g.key, ng)} />
+                        {k ? <div className="field" style={{ marginBottom: 10 }}><LaunchBadge k={k} /></div> : null}
+                        <Settings g={st.groups[i]} r={r} onChange={(ng) => setGroup(g.key, ng)} />
                       </div>
                     ) : null}
                   </div>

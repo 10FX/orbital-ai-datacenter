@@ -13,6 +13,7 @@ import StationGallery from "../pages/StationGallery";
 import OrbitPage from "../orbit/OrbitPage";
 import { isSavedId, saveDesign } from "../app/designs";
 import { tr } from "../i18n/tr";
+import { presetName } from "../i18n/domain";
 import "../pages/station.css";
 import { t } from "../i18n";
 import "../app/app.css";
@@ -57,6 +58,12 @@ function fromHash(): Scenario | null {
 }
 
 
+/** A catalogue preset, named in the page language (the raw names still say "station"). */
+function fromPreset(id: string | null): Scenario {
+  const sc = structuredClone(presets.find((p) => p.id === id) ?? presets[0]);
+  return { ...sc, name: presetName(sc) };
+}
+
 function launcherName(sc: Scenario): string {
   return catalog.launchers.find((l) => l.id === sc.satellite.launcher)?.name ?? "Starship";
 }
@@ -65,7 +72,7 @@ export default function Lab() {
   const params = new URLSearchParams(window.location.search);
   const embed = params.get("embed") === "1";
   const [scenario, setScenario] = useState<Scenario>(
-    () => flatten(fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : structuredClone(presets.find((p) => p.id === params.get("preset")) ?? presets[0]))),
+    () => flatten(fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : fromPreset(params.get("preset")))),
   );
   const [view, setView] = useState<View>(() => {
     const v = params.get("view");

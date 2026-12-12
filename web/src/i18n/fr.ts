@@ -77,7 +77,7 @@ const fr: Dict = {
     title1: "Fait pour être vérifié.",
     title2: "Chaque chiffre, ouvert.",
     items: (parts) => [
-      ["Du vrai matériel", `${parts} composants catalogués, des GPU et cellules solaires aux terminaux laser et lanceurs. Chaque chiffre a sa source.`],
+      ["Du vrai matériel", `${parts} pièces et modèles catalogués, des GPU et cellules solaires aux terminaux laser, aux lanceurs et aux modèles à entraîner. Chaque chiffre a sa source.`],
       ["Physique de premier ordre", "Énergie, chaleur, structure, orbite, débris, radiations, liaisons et lancement, chacun comparé à une limite dure ou à ce qui a déjà volé."],
       ["Deux moteurs jumeaux", "Un moteur Python et un moteur TypeScript calculent le même modèle et doivent concorder à un millionième près, vérifié à chaque commit."],
       ["Deux recherches", "Dans le navigateur, une grille essaie toutes les combinaisons de pièces du catalogue pour chaque façon de faire voler un cluster. Hors ligne, un optimiseur NSGA-II ne garde que les designs qu'aucun autre ne bat sur le coût, le délai et la marge."],

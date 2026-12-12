@@ -1,22 +1,30 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { motion, useInView, useScroll, useTransform } from "motion/react";
-import { catalog, presets } from "../engine/catalog";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MotionConfig, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
+import type { Scenario } from "../engine/types";
 import { busd, fmt } from "../format";
 import { designScenario, loadPareto, type ParetoData } from "../components/pareto";
 import Seg from "../ui/Seg";
 import Logo from "../ui/Logo";
 import { LangSwitch, rich, t } from "../i18n";
-import "./landing.css";
 import { tr } from "../i18n/tr";
+import { itemName } from "../i18n/domain";
+import { STATUS_LABEL } from "../i18n/projects";
+import { flatten, launchKind } from "../app/launch";
+import { useGraphics } from "../components/graphics";
+import { CATEGORIES } from "../pages/componentSpecs";
+import { CountUp, Marquee, Reveal, RevealImg, ScrollText, Words, ease } from "./motion";
+import "./landing.css";
 
-const GlobeView = lazy(() => import("../components/GlobeView"));
+const loadGlobe = () => import("../components/GlobeView");
+const GlobeView = lazy(loadGlobe);
 const GITHUB = "https://github.com/10FX/orbital-ai-datacenter";
-const ease = [0.22, 1, 0.36, 1] as const;
 const near = (x: number, step: number) => fmt(Math.round(x / step) * step, 0);
 const preset = (id: string) => presets.find((p) => p.id === id)!;
 const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
 const LOW_KM = 420;
+const HILITE = new Set(["frontier_closed_2026", "fable_5_class"]);
 
 function hasWebGL(): boolean {
   try {
@@ -45,6 +53,11 @@ function useFigures() {
     const walls = { high: stationAt(high), low: stationAt(LOW_KM) };
     const get = (k: "high" | "low", id: string) => walls[k].find((w) => w.id === id)!.mw;
     const cs = evaluateScenario(preset("constellation_sync"), catalog);
+    // The two ways to reach orbit, on two real designs: an AI1-class satellite and one hybrid node.
+    const one = preset("ai1_150kw");
+    const oneR = evaluateScenario(one, catalog);
+    const asm = flatten(structuredClone(preset("hybrid_diloco")));
+    const asmR = evaluateScenario(asm, catalog);
     return {
       kgPerKw: refR.sat.kpi.kg_per_kw,
       wingShare: (refR.sat.mass_kg.solar + refR.sat.mass_kg.radiators) / refR.sat.mass_kg.total,
@@ -54,17 +67,19 @@ function useFigures() {
       issMw: get("high", "station_mass"),
       radHighMw: get("high", "radiation_restarts"),
       radLowMw: get("low", "radiation_restarts"),
-      // Biggest single station: the lowest physical wall (not assembly experience) in a low orbit.
+      // Biggest single satellite: the lowest physical wall (not assembly experience) in a low orbit.
       ceilingMw: Math.min(get("low", "radiation_restarts"), get("low", "station_span"), get("low", "station_debris")),
       stationSpan: stR.limits.find((l) => l.id === "station_span")?.limit ?? stR.node.span_m,
       needTbps: cs.workload.required_gbps_per_node / 1000,
       haveTbps: cs.workload.provided_gbps_per_node / 1000,
       csNodes: cs.fleet.nodes,
-      gpus: catalog.gpus.length,
-      parts: catalog.gpus.length + catalog.solar.length + catalog.radiators.length + catalog.batteries.length + catalog.isl_terminals.length + catalog.thrusters.length + catalog.launchers.length,
+      parts: CATEGORIES.reduce((n, c) => n + c.items().length, 0),
+      one: { kw: oneR.node.power_kw, kgPerKw: oneR.sat.kpi.kg_per_kw, tonnes: oneR.sat.mass_kg.total / 1000, kind: launchKind(oneR, one) },
+      asm: { mw: asmR.node.power_kw / 1000, tonnes: asmR.sat.mass_kg.total / 1000, kind: launchKind(asmR, asm) },
     };
   }, []);
 }
+type Figures = ReturnType<typeof useFigures>;
 
 /** The optimiser's pick for a 60-day run (heritage mode), re-evaluated live. */
 function useAnswer() {
@@ -85,6 +100,7 @@ function answerFigures(d: ParetoData) {
   const sc = designScenario(d, m.designs[pick.index]);
   const r = evaluateScenario(sc, catalog);
   return {
+    sc,
     href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(sc)))}`,
     nodes: r.fleet.nodes,
     nodeMw: r.node.power_kw / 1000,
@@ -97,23 +113,12 @@ function answerFigures(d: ParetoData) {
     spacingKm: r.fleet.neighbour_km,
   };
 }
-
-function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 28 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-12% 0px" }}
-      transition={{ duration: 0.9, ease, delay }}
-    >
-      {children}
-    </motion.div>
-  );
-}
+type Answer = ReturnType<typeof answerFigures> | null;
 
 function Nav() {
   const [solid, setSolid] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 220, damping: 40, restDelta: 0.001 });
   useEffect(() => {
     const on = () => setSolid(window.scrollY > 24);
     on();
@@ -128,11 +133,10 @@ function Nav() {
         </a>
         <nav className="nav-links">
           <a href="#findings">{t.nav.findings}</a>
+          <a href="#models">{tr("Models", "Modèles")}</a>
+          <a href="#tools">{tr("Tools", "Outils")}</a>
           <a href="#method">{t.nav.method}</a>
-          <a href="/components">{tr("Components", "Composants")}</a>
-          <a href="/station">Station</a>
-          <a href="/orbit">{tr("Orbit", "Orbite")}</a>
-          <a href="/optimiser">{t.nav.optimiser}</a>
+          <a href="/validation">Validation</a>
           <a href={GITHUB} target="_blank" rel="noreferrer">{t.common.github}</a>
         </nav>
         <LangSwitch />
@@ -140,46 +144,98 @@ function Nav() {
           {t.common.openSimulator}
         </a>
       </div>
+      <motion.div className="nav-progress" style={{ scaleX: progress }} />
     </header>
   );
 }
 
-function HeroGlobe() {
+/** Earth textures the hero globe will ask for at the current graphics level, fetched as early as possible. */
+function usePreloadEarth() {
+  const { gfx } = useGraphics();
+  useState(() => {
+    const n = gfx.earthRes;
+    const files = n === 2048 ? ["earth_atmos_2048.jpg", "earth_lights_2048.png", "earth_clouds_1024.jpg", "earth_specular_2048.jpg", "earth_normal_2048.jpg"] : [`earth_day_${n}.webp`, `earth_night_${n}.webp`, `earth_relief_${n}.webp`];
+    for (const f of files) new Image().src = `${import.meta.env.BASE_URL}textures/${f}`;
+    void loadGlobe();
+    return true;
+  });
+}
+
+function HeroGlobe({ onReady }: { onReady: () => void }) {
   const sc = useMemo(() => preset("constellation_sync"), []);
   const r = useMemo(() => evaluateScenario(sc, catalog), [sc]);
   const [ok] = useState(hasWebGL);
+  useEffect(() => {
+    if (!ok) onReady();
+  }, [ok, onReady]);
   if (!ok) return <div className="hero-fallback" />;
   return (
     <Suspense fallback={null}>
-      <GlobeView scenario={sc} result={r} variant="hero" speed={40} />
+      <GlobeView scenario={sc} result={r} variant="hero" speed={40} onReady={onReady} />
     </Suspense>
   );
 }
 
-function Hero({ f, a }: { f: ReturnType<typeof useFigures>; a: Answer }) {
+/** Uploading the Earth to the GPU stalls the page for a moment. The hero text and figures play first;
+ *  the globe is only mounted once they have settled (or at once with reduced motion), so the stall lands
+ *  on a still page, then the globe fades in. */
+function useGlobeStage() {
+  const reduce = useReducedMotion();
+  const [mount, setMount] = useState(false);
+  const [ready, setReady] = useState(false);
+  const done = useCallback(() => setReady(true), []);
+  useEffect(() => {
+    const id = setTimeout(() => setMount(true), reduce ? 0 : 2100);
+    return () => clearTimeout(id);
+  }, [reduce]);
+  useEffect(() => {
+    if (!mount) return;
+    const id = setTimeout(done, 3000);
+    return () => clearTimeout(id);
+  }, [mount, done]);
+  return { mount, ready, done };
+}
+
+function Hero({ f, a }: { f: Figures; a: Answer }) {
   const ref = useRef<HTMLElement>(null);
+  const globe = useGlobeStage();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const globeY = useTransform(scrollYProgress, [0, 1], ["0%", "18%"]);
+  const globeS = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
   const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  const textY = useTransform(scrollYProgress, [0, 1], ["0%", "-30%"]);
+  const rise = (delay: number, blur = 0) => ({
+    initial: { opacity: 0, y: 20, filter: `blur(${blur}px)` },
+    animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+    transition: { duration: 1, ease, delay },
+  });
+  const strip: [ReactNode, string][] = [
+    [<><CountUp value={f.kgPerKw} format={(v) => fmt(v, 0)} delay={0.7} duration={1.1} /> kg</>, t.hero.strip[0]],
+    [<><CountUp value={f.satWallKw} format={(v) => fmt(v, 0)} delay={0.8} duration={1.1} /> kW</>, t.hero.strip[1]],
+    [<>~<CountUp value={f.ceilingMw} format={(v) => near(v, 10)} delay={0.9} duration={1.1} /> MW</>, t.hero.strip[2]],
+    [<>{a ? <CountUp value={a.days} format={(v) => fmt(v, 0)} delay={1} duration={1.1} /> : "–"} {t.hero.days}</>, t.hero.strip[3]],
+  ];
   return (
     <section className="hero" ref={ref}>
-      <motion.div className="hero-globe" style={{ y: globeY, opacity: fade }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 2.2, ease }}>
-        <HeroGlobe />
+      <motion.div className="hero-globe" style={{ y: globeY, scale: globeS, opacity: fade }}>
+        <motion.div className="hero-globe-in" initial={{ opacity: 0, scale: 0.96 }} animate={globe.ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }} transition={{ duration: 1.8, ease }}>
+          {globe.mount && <HeroGlobe onReady={globe.done} />}
+        </motion.div>
       </motion.div>
       <div className="hero-shade" />
-      <div className="wrap hero-in">
-        <motion.div className="eyebrow-pill" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease, delay: 0.1 }}>
+      <motion.div className="wrap hero-in" style={{ y: textY, opacity: fade }}>
+        <motion.div className="eyebrow-pill" {...rise(0.05, 6)}>
           <span className="live" /> {t.hero.pill}
         </motion.div>
-        <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.2 }}>
-          {t.hero.title1}
+        <h1>
+          <Words text={t.hero.title1} now delay={0.15} stagger={0.07} />
           <br />
-          <span className="dim">{t.hero.title2}</span>
-        </motion.h1>
-        <motion.p className="lede" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.35 }}>
+          <Words className="dim" text={t.hero.title2} now delay={0.4} stagger={0.07} />
+        </h1>
+        <motion.p className="lede" {...rise(0.6, 8)}>
           {t.hero.lede}
         </motion.p>
-        <motion.div className="cta-row" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 0.5 }}>
+        <motion.div className="cta-row" {...rise(0.75)}>
           <a className="btn btn-primary" href="/station">
             {t.common.openTheSimulator} <span className="arrow">→</span>
           </a>
@@ -187,50 +243,90 @@ function Hero({ f, a }: { f: ReturnType<typeof useFigures>; a: Answer }) {
             {t.hero.readFindings}
           </a>
         </motion.div>
-      </div>
-      <motion.div className="hero-strip wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 0.8 }}>
-        <div>
-          <b className="num">{fmt(f.kgPerKw, 0)} kg</b>
-          <span>{t.hero.strip[0]}</span>
-        </div>
-        <div>
-          <b className="num">{fmt(f.satWallKw, 0)} kW</b>
-          <span>{t.hero.strip[1]}</span>
-        </div>
-        <div>
-          <b className="num">~{near(f.ceilingMw, 10)} MW</b>
-          <span>{t.hero.strip[2]}</span>
-        </div>
-        <div>
-          <b className="num">{a ? fmt(a.days, 0) : "–"} {t.hero.days}</b>
-          <span>{t.hero.strip[3]}</span>
-        </div>
       </motion.div>
+      <div className="hero-strip wrap">
+        {strip.map(([v, l], i) => (
+          <motion.div key={i} {...rise(0.8 + 0.08 * i)}>
+            <b className="num">{v}</b>
+            <span>{l}</span>
+          </motion.div>
+        ))}
+      </div>
     </section>
   );
 }
 
 function Problem() {
   return (
-    <section className="section">
+    <section className="section" id="question">
       <div className="wrap">
         <Reveal>
           <div className="kicker">{t.problem.kicker}</div>
         </Reveal>
-        <Reveal delay={0.05}>
-          <p className="statement">
-            {t.problem.lead1}
-            <em>{t.problem.leadEm}</em>
-            {t.problem.lead2}
-            <span className="dim">{t.problem.leadDim}</span>
-          </p>
-        </Reveal>
+        <ScrollText className="statement">
+          {t.problem.lead1}
+          <em>{t.problem.leadEm}</em>
+          {t.problem.lead2}
+          {t.problem.leadDim}
+        </ScrollText>
         <div className="cards3">
           {t.problem.cards.map(([title, d], i) => (
             <Reveal key={title} delay={0.08 * i} className="card">
               <div className="card-n num">0{i + 1}</div>
               <h3>{title}</h3>
               <p>{d}</p>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The site's one rule: everything is a satellite, launched whole or assembled in orbit. */
+function TwoWays({ f }: { f: Figures }) {
+  const cards = [
+    {
+      img: "/img/sat-one.webp",
+      tag: tr("One launch", "Un seul lancement"),
+      cls: "lb-one",
+      title: tr("Small enough to fly whole.", "Assez petit pour partir entier."),
+      body: tr(
+        `An AI1-class satellite: ${fmt(f.one.kw, 0)} kW of compute, ${fmt(f.one.tonnes, 1)} t, folded into one Starship and unfolded in orbit.`,
+        `Un satellite classe AI1 : ${fmt(f.one.kw, 0)} kW de calcul, ${fmt(f.one.tonnes, 1)} t, replié dans un Starship et déplié en orbite.`,
+      ),
+    },
+    {
+      img: "/img/sat-assembled.webp",
+      tag: tr(`Assembled in orbit · ${fmt(f.asm.kind.launches, 0)} launches`, `Assemblé en orbite · ${fmt(f.asm.kind.launches, 0)} lancements`),
+      cls: "lb-asm",
+      title: tr("Too big for one rocket.", "Trop gros pour une fusée."),
+      body: tr(
+        `${fmt(f.asm.mw, 1)} MW and ${fmt(f.asm.tonnes, 0)} t: the same design, split into modules that each fit one launch, docked on parallel trusses.`,
+        `${fmt(f.asm.mw, 1)} MW et ${fmt(f.asm.tonnes, 0)} t : le même design, découpé en modules qui tiennent chacun dans un lancement, amarrés sur des poutres parallèles.`,
+      ),
+    },
+  ];
+  return (
+    <section className="section">
+      <div className="wrap">
+        <Reveal>
+          <div className="kicker">{tr("One word for all of it", "Un seul mot pour tout")}</div>
+          <h2 className="h2">
+            <Words text={tr("Everything is a satellite.", "Tout est un satellite.")} />
+            <br />
+            <Words className="dim" text={tr("Only the launch changes.", "Seul le lancement change.")} delay={0.2} />
+          </h2>
+        </Reveal>
+        <div className="ways">
+          {cards.map((c, i) => (
+            <Reveal key={c.img} delay={0.1 * i} className="way">
+              <RevealImg src={c.img} alt={c.title} ratio="16 / 11" />
+              <div className="way-text">
+                <span className={`lb ${c.cls}`}>{c.tag}</span>
+                <h3>{c.title}</h3>
+                <p>{c.body}</p>
+              </div>
             </Reveal>
           ))}
         </div>
@@ -256,16 +352,16 @@ function Finding({ n, kicker, title, children, media, flip }: { n: string; kicke
   );
 }
 
-function Img({ src, alt, caption }: { src: string; alt: string; caption: string }) {
+function Shot({ src, alt, caption }: { src: string; alt: string; caption: string }) {
   return (
     <figure className="shot">
-      <img src={src} alt={alt} loading="lazy" decoding="async" />
+      <RevealImg src={src} alt={alt} ratio="4 / 3" />
       <figcaption>{caption}</figcaption>
     </figure>
   );
 }
 
-function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
+function Findings({ f }: { f: Figures }) {
   const [orbit, setOrbit] = useState<"high" | "low">("high");
   const maxWall = Math.max(...f.walls.high.map((w) => w.mw), ...f.walls.low.map((w) => w.mw));
   const ws = [...f.walls[orbit]].sort((x, y) => x.mw - y.mw);
@@ -278,9 +374,9 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
         <Reveal>
           <div className="kicker">{t.findings.kicker}</div>
           <h2 className="h2">
-            {t.findings.title1}
+            <Words text={t.findings.title1} />
             <br />
-            <span className="dim">{t.findings.title2}</span>
+            <Words className="dim" text={t.findings.title2} delay={0.15} />
           </h2>
         </Reveal>
 
@@ -289,10 +385,14 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
           kicker={t.findings.f1Kicker}
           title={
             <>
-              {t.findings.f1Title}<span className="hl num">{fmt(f.satWallKw, 0)} kW</span>.
+              {t.findings.f1Title}
+              <span className="hl">
+                <CountUp value={f.satWallKw} format={(v) => fmt(v, 0)} /> kW
+              </span>
+              .
             </>
           }
-          media={<Img src="/img/satellite.webp" alt={t.findings.f1Alt} caption={t.findings.f1Caption} />}
+          media={<Shot src="/img/sat-one.webp" alt={t.findings.f1Alt} caption={tr("An AI1-class satellite, drawn at real scale over a dawn-dusk orbit. Rendered live by the simulator.", "Un satellite classe AI1, dessiné à l'échelle sur une orbite aube-crépuscule. Rendu en direct par le simulateur.")} />}
         >
           <p>{rich(t.findings.f1Body(fmt(f.kgPerKw, 0), fmt(f.wingShare * 100, 0)))}</p>
         </Finding>
@@ -313,17 +413,15 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
                 </div>
                 <div className="viz-row">
                   <span>{t.findings.available}</span>
-                  <motion.div
-                    className="viz-bar have"
-                    initial={{ width: 0 }}
-                    whileInView={{ width: `${Math.max(0.8, 100 / ratio)}%` }}
-                    viewport={{ once: true }}
-                    transition={{ duration: 1.4, ease, delay: 0.2 }}
-                  />
+                  <motion.div className="viz-bar have" initial={{ width: 0 }} whileInView={{ width: `${Math.max(0.8, 100 / ratio)}%` }} viewport={{ once: true }} transition={{ duration: 1.4, ease, delay: 0.2 }} />
                   <b className="num">{fmt(f.haveTbps, 1)} Tbit/s</b>
                 </div>
               </div>
-              <div className="viz-big num">{fmt(ratio, 0)}{t.findings.short}</div>
+              <div className="viz-big">
+                <CountUp value={ratio} format={(v) => fmt(v, 0)} duration={2} />
+                {t.findings.short}
+              </div>
+              <RevealImg className="viz-img" src="/img/swarm.webp" alt={tr("200 satellites in 10 orbital planes; their laser links glow red when they are overloaded", "200 satellites sur 10 plans orbitaux ; leurs liens laser rougissent quand ils sont saturés")} ratio="16 / 9" />
             </div>
           }
         >
@@ -336,7 +434,9 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
           title={
             <>
               {t.findings.f3Title1}
-              <span className="hl num">~{near(f.ceilingMw, 10)} MW</span>
+              <span className="hl">
+                ~<CountUp value={f.ceilingMw} format={(v) => near(v, 10)} /> MW
+              </span>
               {t.findings.f3Title2}
             </>
           }
@@ -369,7 +469,7 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
                   </motion.div>
                 ))}
               </div>
-              <img className="viz-img" src="/img/station.webp" alt={t.findings.f3Alt} loading="lazy" />
+              <RevealImg className="viz-img" src="/img/sat-100mw.webp" alt={t.findings.f3Alt} ratio="16 / 9" />
             </div>
           }
         >
@@ -380,10 +480,14 @@ function Findings({ f }: { f: ReturnType<typeof useFigures> }) {
   );
 }
 
-type Answer = ReturnType<typeof answerFigures> | null;
-
-function Answer({ a }: { a: Answer }) {
+function AnswerSection({ a }: { a: Answer }) {
   if (!a) return <section className="section answer" id="answer" style={{ minHeight: "80vh" }} />;
+  const stats: [ReactNode, string][] = [
+    [<><CountUp value={a.days} format={(v) => fmt(v, 0)} /> {t.hero.days}</>, t.answer.stats[0]],
+    [<><CountUp value={a.fleetMw} format={(v) => fmt(v, 0)} /> MW</>, `${fmt(a.gpus / 1000, 0)}k ${t.answer.stats[1]}`],
+    [<CountUp value={a.costB} format={(v) => busd(v)} />, t.answer.stats[2]],
+    [<><CountUp value={a.vsGround} format={(v) => fmt(v, 1)} />×</>, t.answer.stats[3]],
+  ];
   return (
     <section className="section answer" id="answer">
       <div className="wrap">
@@ -392,34 +496,22 @@ function Answer({ a }: { a: Answer }) {
             <span className="num">04</span> · {t.answer.kicker}
           </div>
           <h2 className="h2">
-            {t.answer.title1(a.nodes, fmt(a.nodeMw, 1))}
+            <Words text={t.answer.title1(a.nodes, fmt(a.nodeMw, 1))} />
             <br />
-            <span className="dim">{t.answer.title2}</span>
+            <Words className="dim" text={t.answer.title2} delay={0.2} />
           </h2>
           <p className="lede narrow">{t.answer.lede(String(a.altKm), near(a.spacingKm, 5))}</p>
         </Reveal>
         <Reveal delay={0.1}>
           <div className="answer-card">
-            <img src="/img/hybrid.webp" alt={t.answer.alt} loading="lazy" />
+            <RevealImg src="/img/sat-assembled.webp" alt={t.answer.alt} className="answer-img" parallax={8} />
             <div className="answer-stats">
-              <div>
-                <b className="num">{fmt(a.days, 0)} {t.hero.days}</b>
-                <span>{t.answer.stats[0]}</span>
-              </div>
-              <div>
-                <b className="num">{fmt(a.fleetMw, 0)} MW</b>
-                <span>
-                  {fmt(a.gpus / 1000, 0)}k {t.answer.stats[1]}
-                </span>
-              </div>
-              <div>
-                <b className="num">{busd(a.costB)}</b>
-                <span>{t.answer.stats[2]}</span>
-              </div>
-              <div>
-                <b className="num">{fmt(a.vsGround, 1)}×</b>
-                <span>{t.answer.stats[3]}</span>
-              </div>
+              {stats.map(([v, l], i) => (
+                <div key={i}>
+                  <b className="num">{v}</b>
+                  <span>{l}</span>
+                </div>
+              ))}
             </div>
           </div>
         </Reveal>
@@ -436,7 +528,141 @@ function Answer({ a }: { a: Answer }) {
   );
 }
 
-function Method({ f }: { f: ReturnType<typeof useFigures> }) {
+/** Every catalogued model, trained on the recommended fleet: how many days each one takes. */
+function Models({ a }: { a: Answer }) {
+  const rows = useMemo(() => {
+    if (!a) return [];
+    return catalog.models
+      .map((m) => {
+        const sc: Scenario = { ...a.sc, workload: m.id };
+        const r = evaluateScenario(sc, catalog);
+        return { id: m.id, name: itemName(m), dev: m.developer.replace(/\s*\(.*\)$/, ""), params: m.params_t, active: m.params_t * m.active_fraction, days: r.workload.train_days, open: m.open_weights };
+      })
+      .sort((x, y) => (x.days ?? Infinity) - (y.days ?? Infinity));
+  }, [a]);
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, margin: "-10% 0px" });
+  if (!a) return null;
+  const finite = rows.map((r) => r.days).filter((d): d is number => d !== null && Number.isFinite(d));
+  const lo = Math.log10(Math.max(0.1, Math.min(...finite) / 2));
+  const hi = Math.log10(Math.max(...finite));
+  const w = (d: number) => `${Math.max(2, ((Math.log10(Math.max(d, 0.1)) - lo) / (hi - lo)) * 100)}%`;
+  const days = (d: number) => (d < 1 ? tr(`${fmt(d * 24, 0)} h`, `${fmt(d * 24, 0)} h`) : d >= 730 ? tr(`${fmt(d / 365, 1)} years`, `${fmt(d / 365, 1)} ans`) : `${fmt(d, 0)} ${t.hero.days}`);
+  return (
+    <section className="section" id="models">
+      <div className="wrap">
+        <Reveal>
+          <div className="kicker">
+            <span className="num">05</span> · {tr("Models of December 2026", "Modèles de décembre 2026")}
+          </div>
+          <h2 className="h2">
+            <Words text={tr(`${rows.length} models, one fleet.`, `${rows.length} modèles, une flotte.`)} />
+            <br />
+            <Words className="dim" text={tr("From hours to years.", "De quelques heures à des années.")} delay={0.15} />
+          </h2>
+          <p className="lede narrow">
+            {tr(
+              `How long the same ${a.nodes} × ${fmt(a.nodeMw, 1)} MW fleet takes to train each model in the catalogue, from open-weight releases to estimated frontier classes. Computed now, in your browser.`,
+              `Le temps que met la même flotte de ${a.nodes} × ${fmt(a.nodeMw, 1)} MW pour entraîner chaque modèle du catalogue, des modèles ouverts aux classes de pointe estimées. Calculé maintenant, dans votre navigateur.`,
+            )}
+          </p>
+        </Reveal>
+        <div className="models" ref={ref}>
+          {rows.map((r, i) => (
+            <motion.div
+              key={r.id}
+              className={`model-row${HILITE.has(r.id) ? " hi" : ""}`}
+              initial={{ opacity: 0, x: -12 }}
+              animate={seen ? { opacity: 1, x: 0 } : undefined}
+              transition={{ duration: 0.6, ease, delay: 0.035 * i }}
+            >
+              <div className="model-name">
+                <b>{r.name}</b>
+                <span>
+                  {r.dev} · {fmt(r.params < 1 ? r.params * 1000 : r.params, r.params < 1 ? 0 : 1)}
+                  {r.params < 1 ? "B" : "T"} · {r.open ? tr("open weights", "poids ouverts") : tr("closed, estimated", "fermé, estimé")}
+                </span>
+              </div>
+              <div className="model-track">
+                {r.days !== null ? (
+                  <motion.div className="model-bar" initial={{ width: 0 }} animate={{ width: seen ? w(r.days) : 0 }} transition={{ duration: 1.2, ease, delay: 0.2 + 0.035 * i }} />
+                ) : null}
+              </div>
+              <b className="model-days num">{r.days !== null ? days(r.days) : tr("does not fit", "ne tient pas")}</b>
+            </motion.div>
+          ))}
+        </div>
+        <Reveal className="cta-row">
+          <a className="btn btn-ghost" href="/optimiser">
+            {tr("Find the fastest fleet for each model", "Trouver la flotte la plus rapide pour chaque modèle")} <span className="arrow">→</span>
+          </a>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+const TOOLS = [
+  { href: "/components", img: "/img/app-components.webp", en: ["Components", "Every part, with its numbers and its source: chips, wings, radiators, lasers, launchers and the models to train."], fr: ["Composants", "Chaque pièce, avec ses chiffres et sa source : puces, ailes, radiateurs, lasers, lanceurs et modèles à entraîner."] },
+  { href: "/station", img: "/img/app-builder.webp", en: ["Satellites", "Build a satellite part by part in 3D. Past one launch it is assembled in orbit, and every limit says why."], fr: ["Satellites", "Construisez un satellite pièce par pièce en 3D. Au-delà d'un lancement il est assemblé en orbite, et chaque limite dit pourquoi."] },
+  { href: "/orbit", img: "/img/app-orbit.webp", en: ["Orbit", "Send designs to orbit and run time forward: radiation, debris, propellant and training, day after day."], fr: ["Orbite", "Envoyez vos designs en orbite et faites avancer le temps : radiations, débris, ergols et entraînement, jour après jour."] },
+  { href: "/optimiser", img: "/img/app-optimiser.webp", en: ["Optimiser", "Thousands of designs checked against every wall, and the ones no other design beats on cost, time and margin."], fr: ["Optimiseur", "Des milliers de designs confrontés à chaque mur, et ceux qu'aucun autre ne bat en coût, en temps et en marge."] },
+] as const;
+
+function Tools() {
+  const fr = tr("en", "fr") === "fr";
+  return (
+    <section className="section" id="tools">
+      <div className="wrap">
+        <Reveal>
+          <div className="kicker">{tr("The simulator", "Le simulateur")}</div>
+          <h2 className="h2">
+            <Words text={tr("Four tools.", "Quatre outils.")} />
+            <br />
+            <Words className="dim" text={tr("One engine underneath.", "Un seul moteur dessous.")} delay={0.15} />
+          </h2>
+        </Reveal>
+      </div>
+      <Reveal className="projects-band">
+        <div className="wrap projects-head">
+          <span>{tr(`${projects.length} announced projects, rebuilt from catalogue parts`, `${projects.length} projets annoncés, reconstruits avec les pièces du catalogue`)}</span>
+          <a href="/station">{tr("See them all", "Tous les voir")} →</a>
+        </div>
+        <Marquee seconds={55}>
+          {projects.map((p) => (
+            <a className="proj" key={p.id} href="/station">
+              <span className="proj-co">{p.company}</span>
+              <b>{p.name}</b>
+              <i className={`proj-st st-${p.status}`}>{tr(...STATUS_LABEL[p.status])}</i>
+            </a>
+          ))}
+        </Marquee>
+      </Reveal>
+      <div className="wrap tools">
+        {TOOLS.map((x, i) => {
+          const [name, body] = fr ? x.fr : x.en;
+          return (
+            <Reveal key={x.href} delay={0.06 * (i % 2)} className={`tool tool-${i}`}>
+              <a href={x.href}>
+                <div className="tool-text">
+                  <h3>
+                    {name} <span className="arrow">→</span>
+                  </h3>
+                  <p>{body}</p>
+                </div>
+                <div className="tool-frame">
+                  <img src={x.img} alt={name} loading="lazy" decoding="async" />
+                </div>
+              </a>
+            </Reveal>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Method({ f }: { f: Figures }) {
   const items = t.method.items(f.parts);
   return (
     <section className="section" id="method">
@@ -444,9 +670,9 @@ function Method({ f }: { f: ReturnType<typeof useFigures> }) {
         <Reveal>
           <div className="kicker">{t.method.kicker}</div>
           <h2 className="h2">
-            {t.method.title1}
+            <Words text={t.method.title1} />
             <br />
-            <span className="dim">{t.method.title2}</span>
+            <Words className="dim" text={t.method.title2} delay={0.15} />
           </h2>
         </Reveal>
         <div className="grid4">
@@ -457,6 +683,11 @@ function Method({ f }: { f: ReturnType<typeof useFigures> }) {
             </Reveal>
           ))}
         </div>
+        <Reveal className="method-link">
+          <a href="/validation">
+            {tr("See how the engine compares with spacecraft that fly and training runs that happened", "Voir comment le moteur se compare aux engins qui volent et aux entraînements réels")} <span className="arrow">→</span>
+          </a>
+        </Reveal>
       </div>
     </section>
   );
@@ -465,12 +696,13 @@ function Method({ f }: { f: ReturnType<typeof useFigures> }) {
 function Closing() {
   return (
     <section className="closing">
+      <div className="closing-glow" aria-hidden />
       <div className="wrap">
         <Reveal>
           <h2 className="h1-like">
-            {t.closing.title1}
+            <Words text={t.closing.title1} />
             <br />
-            <span className="dim">{t.closing.title2}</span>
+            <Words className="dim" text={t.closing.title2} delay={0.15} />
           </h2>
           <div className="cta-row center">
             <a className="btn btn-primary" href="/station">
@@ -487,29 +719,42 @@ function Closing() {
 }
 
 export default function Landing() {
+  usePreloadEarth();
   const f = useFigures();
   const a = useAnswer();
   useEffect(() => {
     document.title = t.meta.landingTitle;
   }, []);
   return (
-    <div className="site">
-      <Nav />
-      <Hero f={f} a={a} />
-      <Problem />
-      <Findings f={f} />
-      <Answer a={a} />
-      <Method f={f} />
-      <Closing />
-      <footer className="foot">
-        <div className="wrap foot-in">
-          <Logo size={18} />
-          <span>{t.footer}</span>
-          <a href={GITHUB} target="_blank" rel="noreferrer">
-            {t.common.github}
-          </a>
-        </div>
-      </footer>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="site">
+        <Nav />
+        <Hero f={f} a={a} />
+        <Problem />
+        <TwoWays f={f} />
+        <Findings f={f} />
+        <AnswerSection a={a} />
+        <Models a={a} />
+        <Tools />
+        <Method f={f} />
+        <Closing />
+        <footer className="foot">
+          <div className="wrap foot-in">
+            <Logo size={18} />
+            <span>{t.footer}</span>
+            <nav>
+              <a href="/components">{tr("Components", "Composants")}</a>
+              <a href="/station">Satellites</a>
+              <a href="/orbit">{tr("Orbit", "Orbite")}</a>
+              <a href="/optimiser">{t.nav.optimiser}</a>
+              <a href="/validation">Validation</a>
+              <a href={GITHUB} target="_blank" rel="noreferrer">
+                {t.common.github}
+              </a>
+            </nav>
+          </div>
+        </footer>
+      </div>
+    </MotionConfig>
   );
 }
