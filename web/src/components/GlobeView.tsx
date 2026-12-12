@@ -22,7 +22,7 @@ const MAX_DRAWN = 6000;
 
 export function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
   const { gfx } = useGraphics();
-  const tex = useEarthTextures(gfx.earthHd);
+  const tex = useEarthTextures(gfx.earthRes);
   const mesh = useRef<THREE.Mesh>(null);
   const material = useMemo(() => makeEarthMaterial(tex, SUN), [tex]);
   useFrame(() => {

@@ -60,7 +60,7 @@ export const earthDistance = (size: number) => Math.max(30000, size * 400);
 /** The Earth below, at the angular size it has from the orbit's altitude, turning at orbital rate. */
 export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; altitudeKm: number; periodMin: number }) {
   const { gfx } = useGraphics();
-  const tex = useEarthTextures(gfx.earthHd);
+  const tex = useEarthTextures(gfx.earthRes);
   const D = earthDistance(size);
   const Re = catalog.physics.earth_radius_km;
   const radius = (D * Re) / (Re + altitudeKm);

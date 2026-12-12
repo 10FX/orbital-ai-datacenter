@@ -3,7 +3,7 @@
 // pieces at once, and dims the rest, without rebuilding any geometry.
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { mliTexture, radiatorTexture, solarRoughness, solarTexture, trayTexture } from "../textures";
+import { brushedRoughness, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
 
 export interface MatDef {
   color?: string;
@@ -148,10 +148,10 @@ export function useMat(k: string, id: keyof typeof LOOKS, repeat?: [number, numb
 
 /** Looks of real flight and datacenter hardware. */
 export const LOOKS = {
-  aluminium: { color: "#b9bfc8", metalness: 0.85, roughness: 0.32 },
-  anodised: { color: "#3a3f48", metalness: 0.6, roughness: 0.45 },
-  darkMetal: { color: "#1d2026", metalness: 0.7, roughness: 0.4 },
-  steel: { color: "#8b929e", metalness: 0.9, roughness: 0.3 },
+  aluminium: { color: "#b9bfc8", metalness: 0.85, roughness: 0.42, roughnessMap: brushedRoughness },
+  anodised: { color: "#3a3f48", metalness: 0.6, roughness: 0.58, roughnessMap: brushedRoughness },
+  darkMetal: { color: "#1d2026", metalness: 0.7, roughness: 0.52, roughnessMap: brushedRoughness },
+  steel: { color: "#8b929e", metalness: 0.9, roughness: 0.4, roughnessMap: brushedRoughness },
   copper: { color: "#c77b4a", metalness: 1, roughness: 0.28 },
   gold: { color: "#d4a640", metalness: 1, roughness: 0.25 },
   whitePaint: { color: "#eef1f5", metalness: 0.02, roughness: 0.6 },
@@ -165,11 +165,11 @@ export const LOOKS = {
   harnessOrange: { color: "#d97a2b", metalness: 0.1, roughness: 0.7 },
   glass: { color: "#1a2333", metalness: 0.9, roughness: 0.08 },
   batteryCase: { color: "#5a616d", metalness: 0.55, roughness: 0.5 },
-  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarRoughness, bumpScale: 0.4, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0.35, roughness: 1, color: "#8da3d6", front: true },
+  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0.35, roughness: 1, color: "#8da3d6", front: true },
   solarBack: { color: "#d9dce2", metalness: 0.1, roughness: 0.8, front: true },
-  radiatorPanel: { map: radiatorTexture, bumpMap: radiatorTexture, bumpScale: 1.5, metalness: 0.05, roughness: 0.55, color: "#ffffff", front: true },
-  mli: { map: mliTexture, bumpMap: mliTexture, bumpScale: 3, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
-  mliSilver: { map: mliTexture, bumpMap: mliTexture, bumpScale: 3, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
+  radiatorPanel: { map: radiatorTexture, bumpMap: radiatorHeight, bumpScale: 2, metalness: 0.05, roughness: 0.55, color: "#ffffff", front: true },
+  mli: { map: mliTexture, bumpMap: mliHeight, bumpScale: 2.5, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
+  mliSilver: { map: mliTexture, bumpMap: mliHeight, bumpScale: 2.5, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
   trayCompute: { map: () => trayTexture("compute"), emissiveMap: () => trayTexture("compute", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   traySwitch: { map: () => trayTexture("switch"), emissiveMap: () => trayTexture("switch", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   trayPower: { map: () => trayTexture("power"), emissiveMap: () => trayTexture("power", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },

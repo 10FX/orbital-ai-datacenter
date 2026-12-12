@@ -174,3 +174,95 @@ export const trayTexture = (kind: "compute" | "switch" | "power", emissive = fal
       }
     }
   });
+
+/** Value noise in [0, 1] on a tiling grid of `cells` cells (seeded). */
+function tileNoise(size: number, cells: number, seed: number) {
+  const r = rand(seed);
+  const grid = Array.from({ length: cells * cells }, () => r());
+  const at = (i: number, j: number) => grid[((j % cells + cells) % cells) * cells + ((i % cells + cells) % cells)];
+  const out = new Float32Array(size * size);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * cells, v = (y / size) * cells;
+      const i = Math.floor(u), j = Math.floor(v);
+      let fx = u - i, fy = v - j;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      const a = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
+      const b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
+      out[y * size + x] = a + (b - a) * fy;
+    }
+  return out;
+}
+
+function putGrey(g: CanvasRenderingContext2D, s: number, v: (i: number) => number) {
+  const img = g.createImageData(s, s);
+  for (let i = 0; i < s * s; i++) {
+    const c = Math.max(0, Math.min(255, v(i) * 255));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = c;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+/**
+ * Brushed-metal roughness: fine streaks along one direction with a few scuffs, around mid grey,
+ * so a material's own roughness value still sets the overall sheen (the map multiplies it).
+ */
+export const brushedRoughness = () =>
+  make("brushed", 512, (g, s) => {
+    const r = rand(21);
+    const row = new Float32Array(s).map(() => r());
+    const blot = tileNoise(s, 6, 22);
+    putGrey(g, s, (i) => {
+      const y = Math.floor(i / s);
+      return 0.72 + 0.22 * (row[y] - 0.5) + 0.28 * (blot[i] - 0.5);
+    });
+  }, false);
+
+/**
+ * Crinkle relief of multi-layer insulation: sharp creases (ridged noise at three scales)
+ * plus a few broad folds, so the light breaks into the facets real blankets show.
+ */
+export const mliHeight = () =>
+  make("mli-h", 1024, (g, s) => {
+    const n1 = tileNoise(s, 8, 31), n2 = tileNoise(s, 23, 32), n3 = tileNoise(s, 61, 33);
+    putGrey(g, s, (i) => {
+      const ridge = (n: number) => 1 - Math.abs(2 * n - 1);
+      return 0.35 * n1[i] + 0.4 * ridge(n2[i]) + 0.25 * ridge(n3[i]);
+    });
+  }, false);
+
+/** Relief of the solar blanket: cells sit proud of the gaps, busbars and fingers proud of the cells. */
+export const solarHeight = () =>
+  make("solar-h", 1024, (g, s) => {
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, s, s);
+    const p = s / 8;
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 8; j++) {
+        const x = i * p + 4, y = j * p + 4, w = p - 8;
+        g.fillStyle = "#808080";
+        g.fillRect(x, y, w, w);
+        g.fillStyle = "#c8c8c8";
+        for (let b = 1; b < 4; b++) g.fillRect(x + (b * w) / 4 - 1, y, 2, w);
+        g.fillStyle = "#9a9a9a";
+        for (let b = 1; b < 24; b++) g.fillRect(x, y + (b * w) / 24, w, 1);
+      }
+  }, false);
+
+/** Relief of a radiator panel: raised coolant tubes over a flat face sheet. */
+export const radiatorHeight = () =>
+  make("radiator-h", 256, (g, s) => {
+    g.fillStyle = "#202020";
+    g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 4; i++) {
+      const x = (i + 0.5) * (s / 4);
+      const grd = g.createLinearGradient(x - 6, 0, x + 6, 0);
+      grd.addColorStop(0, "#202020");
+      grd.addColorStop(0.5, "#ffffff");
+      grd.addColorStop(1, "#202020");
+      g.fillStyle = grd;
+      g.fillRect(x - 6, 0, 12, s);
+    }
+  }, false);

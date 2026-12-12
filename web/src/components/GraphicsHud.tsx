@@ -28,8 +28,8 @@ export default function GraphicsHud({ fly = false }: { fly?: boolean }) {
   return (
     <div className="gfx-hud">
       {fly ? (
-        <span className="kbd-hint" aria-label={tr("Hold the right button and use W A S D (Z Q S D on AZERTY) to fly, Q / E down and up, Shift faster. Left drag turns, middle drag moves, wheel zooms to the cursor, double-click centres on a part.", "Maintiens le clic droit et Z Q S D (W A S D en QWERTY) pour voler, A / E descendre et monter, Maj plus vite. Clic gauche glissé : tourner, clic molette : déplacer, molette : zoom vers le curseur, double-clic : centrer sur une pièce.")}>
-          <kbd>{tr("Right click", "Clic droit")}</kbd>+<kbd>{tr("WASD", "ZQSD")}</kbd>
+        <span className="kbd-hint" aria-label={tr("W / S (Z / S on AZERTY) move up and down, A / D (Q / D on AZERTY) left and right, the wheel goes forward and back, Shift faster. Hold the right button to aim with the mouse. Left drag turns, middle drag moves, double-click centres on a part.", "Z / S : monter et descendre, Q / D : gauche et droite, molette : avancer et reculer, Maj plus vite. Maintiens le clic droit pour viser à la souris. Clic gauche glissé : tourner, clic molette : déplacer, double-clic : centrer sur une pièce.")}>
+          <kbd>{tr("WASD", "ZQSD")}</kbd>+<kbd>{tr("Wheel", "Molette")}</kbd>
         </span>
       ) : null}
       <span className="gfx-fps" aria-label={tr("Frames per second", "Images par seconde")}>
