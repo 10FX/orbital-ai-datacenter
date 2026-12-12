@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { catalog } from "../engine/catalog";
 import { customVersion, removeCustom, subscribeCustom } from "../engine/custom";
 import CustomEditor, { type Editing } from "./CustomEditor";
@@ -144,6 +144,13 @@ export default function Components() {
     for (const cat of CATEGORIES) c[cat.group] = (c[cat.group] ?? 0) + cat.items().length;
     return c;
   }, [version]);
+  // A chip picked from deep in the list brings the list back to its start, under the chips.
+  const chipsAt = useRef<HTMLDivElement>(null);
+  const pick = (g: typeof group) => {
+    setGroup(g);
+    const y = (chipsAt.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 64;
+    if (window.scrollY > y + 1) window.scrollTo({ top: y, behavior: "smooth" });
+  };
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const readiness = useMemo(() => {
     const parts = [...CATEGORIES.flatMap((c) => c.items()), ...SYSTEMS().map((x) => x.data)].map((it) => it.evidence).filter((e): e is Evidence => !!e);
@@ -177,13 +184,14 @@ export default function Components() {
             </a>
           </div>
         </div>
+        <div ref={chipsAt} aria-hidden />
         <div className="chips" role="tablist">
-          <button className={`chip ${group === "all" ? "on" : ""}`} onClick={() => setGroup("all")}>
+          <button className={`chip ${group === "all" ? "on" : ""}`} onClick={() => pick("all")}>
             {tr("All", "Tout")}
             <span className="n">{total}</span>
           </button>
           {GROUPS.map((g) => (
-            <button key={g.id} className={`chip ${group === g.id ? "on" : ""}`} onClick={() => setGroup(g.id)}>
+            <button key={g.id} className={`chip ${group === g.id ? "on" : ""}`} onClick={() => pick(g.id)}>
               {g.label()}
               <span className="n">{counts[g.id] ?? 0}</span>
             </button>

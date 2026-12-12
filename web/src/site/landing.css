@@ -156,7 +156,8 @@
 .marquee:hover .marquee-track { animation-play-state: paused; }
 .marquee-set { display: flex; gap: 12px; padding-right: 12px; }
 @keyframes marquee { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } .proj { display: flex; flex-direction: column; gap: 4px; min-width: 210px; padding: 16px 20px; border-radius: 18px; background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow 0.25s, background 0.25s; }
+@media (prefers-reduced-motion: reduce) { .marquee-track { animation: none; } }
+.proj { display: flex; flex-direction: column; gap: 4px; min-width: 210px; padding: 16px 20px; border-radius: 18px; background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow 0.25s, background 0.25s; }
 .proj:hover { background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line-2); }
 .proj-co { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
 .proj b { font-size: 15px; font-weight: 550; letter-spacing: -0.015em; white-space: nowrap; }
