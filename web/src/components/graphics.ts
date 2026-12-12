@@ -22,8 +22,8 @@ export interface Gfx {
   msaa: number;
   /** Multiplier on the star count. */
   stars: number;
-  /** 4096 px Earth (day, night, clouds, relief) instead of 2048 px. */
-  earthHd: boolean;
+  /** Earth texture width: 2048 (light set), 4096 or 8192 (NASA Blue Marble, Black Marble, GEBCO relief). */
+  earthRes: 2048 | 4096 | 8192;
   /** Earth sphere segments (width, height). */
   earthSeg: [number, number];
   /** Sun shadow map size in pixels (0 = no shadows). */
@@ -33,10 +33,10 @@ export interface Gfx {
 }
 
 const TABLE: Record<Level, Gfx> = {
-  low: { dpr: [0.75, 1], ss: 0.75, post: "none", bloomLevels: 0, msaa: 0, stars: 0.35, earthHd: false, earthSeg: [64, 48], shadows: 0, env: 32 },
-  mid: { dpr: [1, 1.25], ss: 1, post: "lite", bloomLevels: 5, msaa: 0, stars: 0.6, earthHd: false, earthSeg: [112, 84], shadows: 0, env: 64 },
-  high: { dpr: [1, 2], ss: 1, post: "full", bloomLevels: 7, msaa: 0, stars: 1, earthHd: true, earthSeg: [160, 120], shadows: 2048, env: 128 },
-  ultra: { dpr: [1.5, 3], ss: 1.5, post: "full", bloomLevels: 8, msaa: 4, stars: 1.6, earthHd: true, earthSeg: [256, 192], shadows: 4096, env: 256 },
+  low: { dpr: [0.75, 1], ss: 0.75, post: "none", bloomLevels: 0, msaa: 0, stars: 0.35, earthRes: 2048, earthSeg: [64, 48], shadows: 0, env: 32 },
+  mid: { dpr: [1, 1.25], ss: 1, post: "lite", bloomLevels: 5, msaa: 0, stars: 0.6, earthRes: 2048, earthSeg: [112, 84], shadows: 0, env: 64 },
+  high: { dpr: [1, 2], ss: 1, post: "full", bloomLevels: 7, msaa: 0, stars: 1, earthRes: 4096, earthSeg: [160, 120], shadows: 2048, env: 128 },
+  ultra: { dpr: [1.5, 3], ss: 1.5, post: "full", bloomLevels: 8, msaa: 4, stars: 1.6, earthRes: 8192, earthSeg: [256, 192], shadows: 4096, env: 256 },
 };
 
 const KEY = "orbital.graphics";

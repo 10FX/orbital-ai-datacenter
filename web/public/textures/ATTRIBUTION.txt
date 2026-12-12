@@ -1,5 +1,12 @@
-Earth textures (day, night lights, clouds, ocean specular and normal maps) from the three.js examples
-(MIT licence, https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets),
-derived from NASA Visible Earth imagery (public domain). The cloud map was converted from its alpha channel to a greyscale JPEG.
-The 4096 px set used on high and ultra graphics (earth_day_4096, earth_night_4096, earth_bump_roughness_clouds_4096:
-relief in R, roughness in G, clouds in B) comes from the same three.js examples folder, same licence and origin.
+Earth textures
+
+Light set (earth_*_2048 / earth_clouds_1024, used on low and mid graphics): from the three.js examples
+(MIT licence, https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets), derived from NASA
+Visible Earth imagery (public domain). The cloud map was converted from its alpha channel to a greyscale JPEG.
+
+NASA set (earth_day_N, earth_night_N, earth_relief_N for N = 4096 on high and 8192 on ultra), WebP,
+built by web/scripts/make_earth_textures.py from NASA Earth Observatory originals (public domain):
+- day: Blue Marble Next Generation, June 2004 (Reto Stockli, NASA Earth Observatory)
+- night: Black Marble 2016, Suomi NPP VIIRS (NASA Earth Observatory / Miguel Roman, NASA GSFC)
+- relief and ocean mask: GEBCO 08 elevation and bathymetry as distributed with Blue Marble NG
+- clouds (blue channel of earth_relief_N): NASA Blue Marble cloud map, via the three.js examples set

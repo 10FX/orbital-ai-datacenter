@@ -2,7 +2,7 @@
 // city lights, and an atmosphere shell lit by the sun. Used by the globe view
 // (Earth of radius 1 at the origin) and as the backdrop of the satellite view
 // (Earth far below, at the angular size it has from the satellite's altitude).
-import { useLoader } from "@react-three/fiber";
+import { useLoader, useThree } from "@react-three/fiber";
 import { useMemo } from "react";
 import * as THREE from "three";
 
@@ -15,16 +15,23 @@ const SD = [
   `${BASE}textures/earth_specular_2048.jpg`,
   `${BASE}textures/earth_normal_2048.jpg`,
 ];
-// 4096 px set: day, night, and one map packing relief (R), roughness (G, low on the oceans) and clouds (B).
-const HD = [`${BASE}textures/earth_day_4096.jpg`, `${BASE}textures/earth_night_4096.jpg`, `${BASE}textures/earth_bump_roughness_clouds_4096.jpg`];
+// NASA sets (4096 px on high, 8192 px on ultra), WebP: Blue Marble Next Generation day colour,
+// Black Marble 2016 city lights, and one map packing GEBCO relief (R), roughness (G, low on the
+// oceans) and clouds (B). Built by web/scripts/make_earth_textures.py.
+const HD = (n: number) => [`${BASE}textures/earth_day_${n}.webp`, `${BASE}textures/earth_night_${n}.webp`, `${BASE}textures/earth_relief_${n}.webp`];
 
-/** Earth textures: the 2048 px set, or the 4096 px set on high and ultra graphics. */
-export function useEarthTextures(hd = false) {
-  const tex = useLoader(THREE.TextureLoader, hd ? HD : SD);
+/** Earth textures: the light 2048 px set, or the NASA set at 4096 or 8192 px (8192 only where the GPU takes it). */
+export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048) {
+  const max = useThree((s) => s.gl.capabilities.maxTextureSize);
+  const n = res === 8192 && max < 8192 ? 4096 : res;
+  const tex = useLoader(THREE.TextureLoader, n === 2048 ? SD : HD(n));
   const [day, night] = tex;
   day.colorSpace = THREE.SRGBColorSpace;
   night.colorSpace = THREE.SRGBColorSpace;
-  for (const t of tex) t.anisotropy = hd ? 16 : 4;
+  for (const t of tex) {
+    t.anisotropy = n > 2048 ? 16 : 4;
+    t.userData.res = n;
+  }
   return tex;
 }
 
@@ -58,6 +65,7 @@ const surfaceFragment = /* glsl */ `
   uniform float cloudShift;
   uniform float nightGain;
   uniform float hazeGain;
+  uniform float texRes;
   varying vec2 vUv;
   varying vec3 vN, vT, vB;
   varying vec3 vWorldPos;
@@ -79,10 +87,11 @@ const surfaceFragment = /* glsl */ `
   float fineFade() { return 1.0 - smoothstep(0.25, 1.0, length(fwidth(vObj)) * 4200.0); }
   float oceanAt(vec2 uv) { return smoothstep(0.35, 0.12, texture2D(specMap, uv).g); }
   vec2 slope(vec2 uv) {
-    vec2 px = vec2(1.0 / 4096.0, 1.0 / 2048.0);
+    vec2 px = vec2(1.0 / texRes, 2.0 / texRes);
     float hx = texture2D(normalMap, uv + vec2(px.x, 0.0)).r - texture2D(normalMap, uv - vec2(px.x, 0.0)).r;
     float hy = texture2D(normalMap, uv + vec2(0.0, px.y)).r - texture2D(normalMap, uv - vec2(0.0, px.y)).r;
-    return vec2(hx, hy) * 2.2;
+    // Same slope whatever the resolution: finer pixels see smaller height steps.
+    return vec2(hx, hy) * 2.2 * (texRes / 4096.0);
   }
   #else
   float cloudAt(vec2 uv) { return texture2D(cloudMap, uv).r; }
@@ -171,6 +180,7 @@ export function makeEarthMaterial(tex: THREE.Texture[], sunDir: THREE.Vector3) {
       cloudShift: { value: 0 },
       nightGain: { value: 2.2 },
       hazeGain: { value: 0.9 },
+      texRes: { value: (day.userData.res as number) || 4096 },
     },
     vertexShader: surfaceVertex,
     fragmentShader: surfaceFragment,

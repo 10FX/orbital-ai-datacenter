@@ -1,9 +1,10 @@
 // Mouse and keyboard together, like a 3D editor:
 // - left drag turns around the model, middle drag (or Shift + left) moves sideways, the wheel
 //   zooms toward the cursor (set on OrbitControls, see NAV_BUTTONS);
-// - hold the right button to fly: the mouse aims the view and W A S D (Z Q S D on AZERTY, read by
-//   physical key) move along it, Q / E (A / E on AZERTY) go down and up, Shift goes faster.
-//   The keys also work without the right button;
+// - hold the right button to aim: the mouse turns the view, the wheel moves forward and back;
+// - Z / S (W / S on QWERTY, read by physical key) move up and down, Q / D (A / D on QWERTY)
+//   move left and right, Shift goes faster. The keys work with or without the right button,
+//   depth stays on the wheel;
 // - double-click a part to centre the view on it.
 // Camera and orbit target always move together, so letting go of the right button leaves
 // the mouse turning around the point in front of you.
@@ -11,13 +12,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
+// [right, up, forward]: Z/S (KeyW/KeyS) on the vertical axis, Q/D (KeyA/KeyD) on the horizontal one.
 const MOVE: Record<string, [number, number, number]> = {
-  KeyW: [0, 0, 1], ArrowUp: [0, 0, 1],
-  KeyS: [0, 0, -1], ArrowDown: [0, 0, -1],
+  KeyW: [0, 1, 0], ArrowUp: [0, 1, 0], Space: [0, 1, 0],
+  KeyS: [0, -1, 0], ArrowDown: [0, -1, 0],
   KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0],
   KeyD: [1, 0, 0], ArrowRight: [1, 0, 0],
-  KeyE: [0, 1, 0], KeyR: [0, 1, 0], Space: [0, 1, 0],
-  KeyQ: [0, -1, 0], KeyF: [0, -1, 0],
 };
 
 /** OrbitControls buttons: left turns, middle moves; right is left free for flying. */
@@ -25,13 +25,14 @@ export const NAV_BUTTONS = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, 
 
 const typing = (el: Element | null) => !!el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || (el as HTMLElement).isContentEditable);
 
-type Controls = { target: THREE.Vector3; update: () => void; autoRotate?: boolean; enabled: boolean };
+type Controls = { target: THREE.Vector3; update: () => void; autoRotate?: boolean; enabled: boolean; enableZoom?: boolean };
 
 /** `scale`: scene size used to set the speed (half the model's largest extent). */
 export default function KeyFly({ scale }: { scale: number }) {
   const keys = useRef(new Set<string>());
   const flying = useRef(false);
   const look = useRef({ dx: 0, dy: 0 });
+  const push = useRef(0);
   const glide = useRef<{ from: THREE.Vector3; to: THREE.Vector3; camFrom: THREE.Vector3; camTo: THREE.Vector3; t: number } | null>(null);
   const { camera, gl, scene } = useThree();
   const controls = useThree((st) => st.controls) as unknown as Controls | null;
@@ -63,6 +64,7 @@ export default function KeyFly({ scale }: { scale: number }) {
     const pdown = (e: PointerEvent) => {
       if (e.button !== 2) return;
       flying.current = true;
+      if (controls) controls.enableZoom = false;
       glide.current = null;
       look.current.dx = look.current.dy = 0;
       if (controls?.autoRotate) controls.autoRotate = false;
@@ -72,12 +74,25 @@ export default function KeyFly({ scale }: { scale: number }) {
       look.current.dx += e.movementX;
       look.current.dy += e.movementY;
     };
-    const pup = (e: PointerEvent) => { if (e.button === 2) flying.current = false; };
+    const pup = (e: PointerEvent) => {
+      if (e.button !== 2) return;
+      flying.current = false;
+      if (controls) controls.enableZoom = true;
+    };
+    // Right button held: the wheel moves the camera and its target forward or back together,
+    // so you can fly through the model instead of stopping at the orbit point.
+    const wheel = (e: WheelEvent) => {
+      if (!flying.current || !controls) return;
+      e.preventDefault();
+      push.current += -Math.sign(e.deltaY);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("contextmenu", menu);
     el.addEventListener("pointerdown", pdown);
     window.addEventListener("pointermove", pmove);
     window.addEventListener("pointerup", pup);
     return () => {
+      el.removeEventListener("wheel", wheel);
       el.removeEventListener("contextmenu", menu);
       el.removeEventListener("pointerdown", pdown);
       window.removeEventListener("pointermove", pmove);
@@ -143,6 +158,20 @@ export default function KeyFly({ scale }: { scale: number }) {
       controls.update();
     }
     const ks = keys.current;
+    // Speed follows the zoom: close up you creep along a rack, far out you cross the station.
+    const dist = camera.position.distanceTo(controls.target);
+    const speed = Math.max(0.5, Math.min(dist, scale * 3)) * 0.9 * (ks.has("ShiftLeft") || ks.has("ShiftRight") ? 4 : 1);
+    if (push.current) {
+      // Each wheel notch while flying moves a tenth of the speed's reach, eased over a few frames.
+      const n = push.current;
+      const take = Math.abs(n) < 0.05 ? n : n * Math.min(1, d * 12);
+      push.current = n - take;
+      camera.getWorldDirection(fwd.current);
+      const mv = fwd.current.multiplyScalar(take * speed * 0.35);
+      camera.position.add(mv);
+      controls.target.add(mv);
+      controls.update();
+    }
     if (![...ks].some((c) => MOVE[c])) return;
     if (controls.autoRotate) controls.autoRotate = false;
     camera.getWorldDirection(fwd.current);
@@ -154,9 +183,6 @@ export default function KeyFly({ scale }: { scale: number }) {
       s.addScaledVector(right.current, m[0]).addScaledVector(camera.up, m[1]).addScaledVector(fwd.current, m[2]);
     }
     if (s.lengthSq() === 0) return;
-    // Speed follows the zoom: close up you creep along a rack, far out you cross the station.
-    const dist = camera.position.distanceTo(controls.target);
-    const speed = Math.max(0.5, Math.min(dist, scale * 3)) * 0.9 * (ks.has("ShiftLeft") || ks.has("ShiftRight") ? 4 : 1);
     s.normalize().multiplyScalar(speed * d);
     camera.position.add(s);
     controls.target.add(s);
