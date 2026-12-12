@@ -16,6 +16,8 @@ interface Props {
   result?: ScenarioResult;
   /** Replaces the "start from" list (the Station tab puts the design's name and actions here). */
   top?: ReactNode;
+  /** When the design is assembled in orbit: solar wings on each power segment, and the fewest that stay stiff. */
+  segmentWings?: { wings: number; needed: number };
 }
 
 /** A quantity sized by the engine ("Auto") or set by hand. */
@@ -144,7 +146,7 @@ export function Group({ title, summary, open, onToggle, children }: { title: str
 
 const short = (name: string) => name.replace(/\s*\(.*\)\s*/g, " ").trim();
 
-export default function ConfigPanel({ scenario: sc, onChange, result, top }: Props) {
+export default function ConfigPanel({ scenario: sc, onChange, result, top, segmentWings: sw }: Props) {
   const [open, setOpen] = useState<string | null>("compute");
   const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
   const s = sc.satellite;
@@ -199,10 +201,25 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top }: Pro
           <Slider label={t.config.shielding} unit="kg" value={s.shielding_kg_per_gpu} min={0} max={10} step={0.5} onChange={(v) => sat("shielding_kg_per_gpu", v)} />
         </Group>
 
-        <Group title={t.config.power} summary={t.config.wings(s.solar_wings)} open={open === "power"} onToggle={() => toggle("power")}>
+        <Group title={t.config.power} summary={t.config.wings(sw ? sw.wings : s.solar_wings)} open={open === "power"} onToggle={() => toggle("power")}>
           <Select label={t.config.solarCells} value={s.solar} options={items(catalog.solar)} onChange={(v) => sat("solar", v)} />
-          <Slider label={t.config.solarWings} value={s.solar_wings} min={1} max={16} onChange={(v) => sat("solar_wings", Math.max(1, Math.round(v)))}
-            hint={t.config.wingsHint} />
+          {sw ? (
+            <Slider
+              label={tr("Solar wings per power segment", "Ailes solaires par segment énergie")}
+              value={sw.wings}
+              min={sw.needed}
+              max={Math.max(sw.needed * 3, sw.needed + 24)}
+              step={2}
+              onChange={(v) => sat("solar_wings", Math.max(sw.needed, Math.round(v)))}
+              hint={tr(
+                `Assembled in orbit: each power segment needs at least ${sw.needed} wings to stay stiff. More wings are shorter and stiffer.`,
+                `Assemblé en orbite : chaque segment énergie a besoin d'au moins ${sw.needed} ailes pour rester rigide. Plus d'ailes, ce sont des ailes plus courtes et plus rigides.`,
+              )}
+            />
+          ) : (
+            <Slider label={t.config.solarWings} value={s.solar_wings} min={1} max={16} onChange={(v) => sat("solar_wings", Math.max(1, Math.round(v)))}
+              hint={t.config.wingsHint} />
+          )}
           <AutoNum label={tr("Solar array (start of life)", "Panneaux (début de vie)")} unit="kW" value={s.solar_kw} auto={z?.solar_kw.required ?? 0} onChange={(v) => sat("solar_kw", v)}
             hint={z && !z.solar_kw.auto ? tr(`Needs ${fmt(z.solar_kw.required, 0)} kW.`, `Il en faut ${fmt(z.solar_kw.required, 0)} kW.`) : undefined} />
           <Select label={t.config.battery} value={s.battery} options={items(catalog.batteries)} onChange={(v) => sat("battery", v)} />

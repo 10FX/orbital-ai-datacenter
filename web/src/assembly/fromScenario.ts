@@ -18,8 +18,10 @@ export const MAX_WINGS = 8;
 export function assemblyReason(r: ScenarioResult, wings = 2) {
   if (r.node.type !== "satellite") return null;
   const stiff = (id: string) => id === "solar_wing_stiffness" || id === "radiator_stiffness";
-  // Stiffness the design would still miss with the most wings it could carry.
-  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? (l.ratio * wings) / Math.max(wings, MAX_WINGS) : l.ratio);
+  // Stiffness the design would still miss with the most wings one satellite can carry (wing
+  // stiffness goes as 1/L², so the ratio scales with the wing count). Judged at MAX_WINGS whatever
+  // the count, so raising the wings of an assembled design never turns it back into one satellite.
+  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? (l.ratio * Math.max(1, wings)) / MAX_WINGS : l.ratio);
   return r.limits.filter((l) => (ASSEMBLE_WHEN as readonly string[]).includes(l.id) && at(l) > 1).sort((a, b) => at(b) - at(a))[0] ?? null;
 }
 
@@ -31,6 +33,9 @@ export interface BuiltStation {
   pitch_m: number;
   gpusPerModule: number;
   computeModules: number;
+  /** Solar wings on each power segment, and the fewest that keep them stiff enough. */
+  wings: number;
+  wingsNeeded: number;
 }
 
 const MAX_TRUSSES = 12;
@@ -51,10 +56,12 @@ const ratioOf = (r: AssemblyResult, id: string) => r.checks.find((c) => c.id ===
 export function stationFromScenario(sc: Scenario, cat: Catalog): BuiltStation {
   const base = baseOf(sc);
   const total = Math.max(1, Math.round(sc.satellite.gpu_count));
+  // The builder's wing count is the wings of each power segment, if that keeps them stiff enough.
+  const wing_pairs = Math.max(1, Math.ceil(sc.satellite.solar_wings / 2));
   // Largest compute module (with its power and radiator segments) that each fits one launch.
   let per = Math.min(total, 2016);
   for (let i = 0; i < 30 && per > 8; i++) {
-    const r = evaluateAssembly(buildStation(base, { layout: "interleaved", count: 1, gpus: per, cell: "ref_100kw" }, cat), cat);
+    const r = evaluateAssembly(buildStation(base, { layout: "interleaved", count: 1, gpus: per, cell: "ref_100kw", wing_pairs }, cat), cat);
     if (ratioOf(r, "module_launch") <= 1 && ratioOf(r, "module_length") <= 1) break;
     per = Math.floor(per * 0.8);
   }
@@ -68,7 +75,7 @@ export function stationFromScenario(sc: Scenario, cat: Catalog): BuiltStation {
       const n = Math.ceil((count - t) / k); // compute modules on this truss
       const g = Math.min(left, n * Math.ceil(total / count));
       left -= g;
-      trusses.push(buildStation(base, { layout: "interleaved", count: n, gpus: Math.max(1, Math.round(g / n)), cell: "ref_100kw" }, cat));
+      trusses.push(buildStation(base, { layout: "interleaved", count: n, gpus: Math.max(1, Math.round(g / n)), cell: "ref_100kw", wing_pairs }, cat));
     }
     const results = trusses.map((a) => evaluateAssembly(a, cat));
     best = { trusses, results };
@@ -76,7 +83,12 @@ export function stationFromScenario(sc: Scenario, cat: Catalog): BuiltStation {
   }
   const { trusses, results } = best!;
   const pitch = Math.max(...results.map((r) => 2 * (Math.max(0, ...r.modules.map((m) => m.wing_len_m)) + 4) + 6));
-  return { trusses, results, merged: mergeResults(results, pitch, cat), pitch_m: pitch, gpusPerModule: Math.ceil(total / count), computeModules: count };
+  const pairsOf = (a: Assembly) => Math.max(1, ...a.modules.filter((m) => m.kind === "power").map((m) => m.wing_pairs ?? 1));
+  const fewest = buildStation(base, { layout: "interleaved", count: 1, gpus: Math.ceil(total / count), cell: "ref_100kw", wing_pairs: 1 }, cat);
+  return {
+    trusses, results, merged: mergeResults(results, pitch, cat), pitch_m: pitch, gpusPerModule: Math.ceil(total / count), computeModules: count,
+    wings: 2 * pairsOf(trusses[0]), wingsNeeded: 2 * pairsOf(fewest),
+  };
 }
 
 /** Several trusses as one station: totals add up, each check keeps its worst truss. */

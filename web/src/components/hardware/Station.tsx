@@ -44,14 +44,19 @@ export function StationCells({ s, design, cells, near = 3 }: { s: SatelliteResul
   const { camera } = useThree();
   const [detail, setDetail] = useState<number[]>([]);
   const tick = useRef(0);
+  const root = useRef<THREE.Group>(null);
+  const cam = useMemo(() => new THREE.Vector3(), []);
   // Every ~0.4 s: the cells closest to the camera, if it is close enough to tell them apart.
   useFrame((_, dt) => {
     tick.current += dt;
     if (tick.current < 0.4) return;
     tick.current = 0;
     const reach = G.L.radius * 5;
+    // Camera in the station's own frame (the Orbit page flies the station around the Earth).
+    cam.copy(camera.position);
+    if (root.current) root.current.worldToLocal(cam);
     const scored = G.pos
-      .map((p, i) => ({ i, d: camera.position.distanceTo(new THREE.Vector3(...p)) }))
+      .map((p, i) => ({ i, d: cam.distanceTo(new THREE.Vector3(...p)) }))
       .filter((x) => x.d < reach)
       .sort((a, b) => a.d - b.d)
       .slice(0, near)
@@ -96,7 +101,7 @@ export function StationCells({ s, design, cells, near = 3 }: { s: SatelliteResul
   }, [G, detail, cells, wings, hx, hy, hz, g.wing_length_m, g.rad_length_m]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <group>
+    <group ref={root}>
       <Instances items={mats.bus} geo={geos.bus} k="structure" look="mli" repeat={[hz * 2, hy * 2]} />
       <Instances items={mats.wing} geo={geos.wing} k="solar" look="solarCells" repeat={[g.wing_length_m, g.wing_width_m]} />
       <Instances items={mats.rad} geo={geos.rad} k="radiators" look="radiatorPanel" repeat={[g.rad_width_m, g.rad_length_m]} />
