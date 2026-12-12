@@ -4,6 +4,7 @@
 import type { ThreeEvent } from "@react-three/fiber";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CMG, CPU_PLATE, GPU_PLATE, GPUS_PER_TRAY, HALL, RACK, RAD_SEGMENT, TRAY, U, rackHeight, rackSlots, type Slot } from "./dims";
 import { useMat, useScope, type LOOKS } from "./kit";
 import { BatchedPiece, HovInfoContext, unitGeometry, useBatch, type HovInfo } from "./batch";
@@ -61,6 +62,45 @@ export function Plane({ k, look, size, position, rotation, repeat }: { k: string
       <planeGeometry args={[1, 1]} />
     </mesh>
   );
+}
+
+/**
+ * A shared unit geometry (made once by `make`, cached under `geoKey`), placed and scaled.
+ * Batched like the other primitives.
+ */
+export function Unit({ k, look, geoKey, make, makeLo, position, rotation, scale, repeat }: { k: string; look: Look; geoKey: string; make: () => THREE.BufferGeometry; makeLo?: () => THREE.BufferGeometry; position?: V3; rotation?: V3; scale: V3; repeat?: [number, number] }) {
+  const m = useMat(k, look, repeat);
+  const batch = useBatch();
+  const geo = unitGeometry(geoKey, make);
+  const lo = makeLo ? unitGeometry(`${geoKey}|lo`, makeLo) : null;
+  if (batch) return <BatchedPiece store={batch} geo={geo} lo={lo} mat={m} position={position} rotation={rotation} scale={scale} />;
+  return <mesh geometry={geo} position={position} rotation={rotation} scale={scale} material={m} />;
+}
+
+/**
+ * Unit solar blanket (1 x 1, facing +Z): a tensioned film is never perfectly flat. It bows
+ * a few centimetres between its booms and ripples slightly, which breaks up the sun's glint
+ * the way it does on real wings. `sign` flips the bow for the back face.
+ */
+function blanketGeometry(sign: number) {
+  const g = new THREE.PlaneGeometry(1, 1, 18, 8);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i);
+    const bow = 0.03 * (1 - 4 * y * y);
+    const ripple = 0.006 * Math.sin(y * Math.PI * 7 + 1.3) * Math.sin(x * Math.PI * 9) + 0.004 * Math.sin(x * Math.PI * 23 + y * 4);
+    p.setZ(i, sign * (bow + ripple));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+const flatPlane = () => new THREE.PlaneGeometry(1, 1);
+const hoseLoopLo = () => new THREE.TorusGeometry(1, 0.22, 3, 5, Math.PI).rotateZ(-Math.PI / 2);
+
+/** Half loop of flex hose (unit radius, in the XY plane, bulging toward +X). */
+function hoseLoopGeometry() {
+  return new THREE.TorusGeometry(1, 0.22, 5, 10, Math.PI).rotateZ(-Math.PI / 2);
 }
 
 export function Cyl({ k, look, r, r2, h, position, rotation, seg = 20, open = false }: { k: string; look: Look; r: number; r2?: number; h: number; position?: V3; rotation?: V3; seg?: number; open?: boolean }) {
@@ -362,21 +402,37 @@ function PulledTrayPrim() {
  */
 export function SolarWing({ length, width, extra }: { length: number; width: number; extra: string }) {
   const hw = width / 2;
-  const boomR = Math.min(0.09, Math.max(0.03, length / 400));
+  const boomR = Math.min(0.09, Math.max(0.035, length / 380));
   const z = 0.35 + length / 2;
+  const by = hw + boomR + 0.02;
+  // Tension cords from the blanket edge to the booms, every ~4 m (catenary edge support).
+  const cords = Math.max(2, Math.round(length / 4));
   return (
     <Hov k="solar" extra={extra}>
-      {/* blanket: cells toward the sun (+X), white back; two flat faces, batched like the rest */}
-      <Plane k="solar" look="solarCells" size={[length, width]} repeat={[length, width]} position={[0.006, 0, z]} rotation={[0, Math.PI / 2, 0]} />
-      <Plane k="solar" look="solarBack" size={[length, width]} position={[-0.006, 0, z]} rotation={[0, -Math.PI / 2, 0]} />
+      {/* blanket: cells toward the sun (+X), bare Kapton back; it bows slightly between the booms */}
+      <Unit k="solar" look="solarCells" geoKey="blanket+" make={() => blanketGeometry(1)} makeLo={flatPlane} scale={[length, width, 1]} repeat={[length, width]} position={[0.004, 0, z]} rotation={[0, Math.PI / 2, 0]} />
+      <Unit k="solar" look="solarBack" geoKey="blanket-" make={() => blanketGeometry(-1)} makeLo={flatPlane} scale={[length, width, 1]} repeat={[length, width]} position={[-0.004, 0, z]} rotation={[0, -Math.PI / 2, 0]} />
+      {/* flat copper harness along both edges, carrying each string's current to the root */}
       {[-1, 1].map((s) => (
-        <Rod key={s} k="solar" look="carbon" a={[-0.02, s * (hw + boomR + 0.02), 0.1]} b={[-0.02, s * (hw + boomR + 0.02), length + 0.45]} r={boomR} />
+        <Box key={`h${s}`} k="solar" look="copper" size={[0.012, 0.07, length]} position={[0.01, s * (hw - 0.035), z]} />
       ))}
-      {/* tip mandrel and spreader bar, root drum box */}
-      <Rod k="solar" look="aluminium" a={[0, -hw - 0.12, length + 0.45]} b={[0, hw + 0.12, length + 0.45]} r={0.05} />
-      <Box k="solar" look="aluminium" size={[0.12, width + 0.3, 0.16]} position={[-0.04, 0, 0.2]} />
-      {/* power harness down the root */}
-      <Box k="solar" look="harness" size={[0.04, width * 0.9, 0.03]} position={[-0.12, 0, 0.2]} />
+      {/* slit-tube composite booms, each with its deployment canister at the root */}
+      {[-1, 1].map((s) => (
+        <group key={`b${s}`}>
+          <Rod k="solar" look="carbon" a={[-0.02, s * by, 0.1]} b={[-0.02, s * by, length + 0.45]} r={boomR} />
+          <Box k="solar" look="aluminium" size={[0.26, 0.26, 0.42]} position={[-0.04, s * by, 0.12]} />
+        </group>
+      ))}
+      {/* thin edge cords from the blanket to the booms */}
+      {Array.from({ length: cords }, (_, i) => {
+        const zz = 0.4 + ((i + 0.5) / cords) * length;
+        return [-1, 1].map((s) => <Rod key={`c${i}${s}`} k="solar" look="steel" a={[0, s * (hw - 0.01), zz]} b={[-0.02, s * (by - boomR), zz]} r={0.004} />);
+      })}
+      {/* tip spreader bar, root canister (the rolled-up blanket's drum) and its mount */}
+      <Rod k="solar" look="aluminium" a={[0, -by - 0.1, length + 0.45]} b={[0, by + 0.1, length + 0.45]} r={0.05} />
+      <Rod k="solar" look="mliSilver" a={[-0.05, -hw - 0.05, 0.22]} b={[-0.05, hw + 0.05, 0.22]} r={0.13} />
+      <Box k="solar" look="aluminium" size={[0.12, width + 0.3, 0.12]} position={[-0.2, 0, 0.12]} />
+      <Box k="solar" look="harness" size={[0.04, width * 0.9, 0.03]} position={[-0.2, 0, 0.2]} />
     </Hov>
   );
 }
@@ -440,12 +496,27 @@ function BatteryOruPrim({ size, extra }: { size: V3; extra: string }) {
 export function RadiatorWing({ length, width, extra }: { length: number; width: number; extra: string }) {
   const n = Math.max(1, Math.round(length / RAD_SEGMENT));
   const seg = length / n;
-  const gap = Math.min(0.08, seg * 0.05);
+  const gap = Math.min(0.1, seg * 0.04);
   const panel = useMat("radiators", "radiatorPanel", [width, seg - gap]);
+  const rail = useMat("radiators", "aluminium");
+  const fit = useMat("radiators", "darkMetal");
   const hw = width / 2;
   const y0 = 0.6;
-  const panelGeo = useMemo(() => new THREE.BoxGeometry(width, seg - gap, 0.035), [width, seg, gap]);
+  const ph = seg - gap;
+  // One instance per panel carries its face sheet, edge rails, hinges and scissor pivots
+  // (three materials, one draw each for the whole wing): a long wing has hundreds of panels.
+  const panelGeo = useMemo(() => {
+    const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const face = box(width, ph, 0.035, 0, 0, 0);
+    const rails = mergeGeometries([-1, 1].map((s) => box(0.035, ph, 0.05, s * (hw + 0.0175), 0, 0)));
+    const fittings = mergeGeometries([
+      ...[-1, 1].map((s) => box(0.16, 0.1, 0.07, s * (hw - 0.25), -ph / 2, -0.01)),
+      ...[-1, 1].map((s) => box(0.08, 0.08, 0.08, s * hw * 0.45, -ph / 2 - gap / 2, -0.13)),
+    ]);
+    return mergeGeometries([face, rails!, fittings!], true)!;
+  }, [width, ph, hw, gap]);
   useEffect(() => () => panelGeo.dispose(), [panelGeo]);
+  const panelMats = useMemo(() => [panel, rail, fit], [panel, rail, fit]);
   const panelsRef = (mesh: THREE.InstancedMesh | null) => {
     if (!mesh) return;
     const m = new THREE.Matrix4();
@@ -453,25 +524,33 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
   };
+  // Scissor (pantograph) arm behind the panels: it pushes the folded stack open.
   const scissor = useMemo(() => Array.from({ length: n }, (_, i) => {
     const a = y0 + i * seg, b = a + seg;
-    return [[[-hw * 0.5, a, -0.12], [hw * 0.5, b, -0.12]], [[hw * 0.5, a, -0.12], [-hw * 0.5, b, -0.12]]] as [V3, V3][];
+    return [[[-hw * 0.45, a, -0.13], [hw * 0.45, b, -0.13]], [[hw * 0.45, a, -0.13], [-hw * 0.45, b, -0.13]]] as [V3, V3][];
   }).flat(), [n, seg, hw]);
+  // Flex hoses: straight along each panel's edge, a loop across every hinge so the stack can fold.
+  const hoses = useMemo(() => Array.from({ length: n }, (_, i) => {
+    const a = y0 + i * seg + gap / 2 + 0.06, b = y0 + (i + 1) * seg - gap / 2 - 0.06;
+    return [-1, 1].map((s) => [[s * (hw + 0.06), a, 0.03], [s * (hw + 0.06), b, 0.03]] as [V3, V3]);
+  }).flat(), [n, seg, hw, gap]);
   return (
     <group>
       <Hov k="radiators" extra={extra}>
-        {/* panels and scissor arm: instanced, a long wing can have hundreds of panels */}
-        <instancedMesh key={`${n}|${width}|${seg}`} ref={panelsRef} args={[panelGeo, panel, n]} />
-        <RodField k="radiators" look="steel" r={0.025} rods={scissor} extra={extra} />
+        {/* panels: instanced, a long wing can have hundreds */}
+        <instancedMesh key={`${n}|${width}|${seg}`} ref={panelsRef} args={[panelGeo, panelMats, n]} />
+        <RodField k="radiators" look="steel" r={0.02} rods={scissor} extra={extra} />
         <Box k="radiators" look="aluminium" size={[width + 0.1, 0.12, 0.12]} position={[0, y0 - 0.06, 0]} />
       </Hov>
       <Hov k="thermal_loop" extra={extra}>
-        {/* ammonia flex hoses (supply and return) running up both edges */}
-        {[-1, 1].map((s) => (
-          <Rod key={s} k="thermal_loop" look="hoseGrey" a={[s * (hw + 0.05), y0, 0.02]} b={[s * (hw + 0.05), y0 + length - 0.1, 0.02]} r={0.022} />
-        ))}
+        {/* ammonia flex hoses (supply and return) up both edges, looping over each hinge */}
+        <RodField k="thermal_loop" look="hoseGrey" r={0.022} rods={hoses} extra={extra} />
+        {Array.from({ length: n - 1 }, (_, i) => [-1, 1].map((s) => (
+          <Unit key={`${i}${s}`} k="thermal_loop" look="hoseGrey" geoKey="hoseLoop" make={hoseLoopGeometry} makeLo={hoseLoopLo} scale={[0.1, 0.1, 0.1]}
+            position={[s * (hw + 0.06), y0 + (i + 1) * seg, 0.03]} rotation={[0, s > 0 ? 0 : Math.PI, 0]} />
+        )))}
         {/* header across the root and rotary joint */}
-        <Rod k="thermal_loop" look="steel" a={[-hw - 0.05, y0 - 0.06, 0.1]} b={[hw + 0.05, y0 - 0.06, 0.1]} r={0.05} />
+        <Rod k="thermal_loop" look="steel" a={[-hw - 0.06, y0 - 0.06, 0.1]} b={[hw + 0.06, y0 - 0.06, 0.1]} r={0.05} />
         <Cyl k="thermal_loop" look="aluminium" r={0.22} h={0.35} position={[0, 0.2, 0]} />
         <Cyl k="thermal_loop" look="darkMetal" r={0.14} h={0.5} position={[0, 0.3, 0]} />
       </Hov>

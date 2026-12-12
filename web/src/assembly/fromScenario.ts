@@ -66,7 +66,7 @@ export function stationFromScenario(sc: Scenario, cat: Catalog): BuiltStation {
     per = Math.floor(per * 0.8);
   }
   const count = Math.ceil(total / per);
-  // As few parallel trusses as keep each one stiff and within the rigid span.
+  // As few parallel trusses as keep each one stiff enough.
   let best: { trusses: Assembly[]; results: AssemblyResult[] } | null = null;
   for (let k = 1; k <= Math.min(MAX_TRUSSES, count); k++) {
     const trusses: Assembly[] = [];
@@ -79,7 +79,8 @@ export function stationFromScenario(sc: Scenario, cat: Catalog): BuiltStation {
     }
     const results = trusses.map((a) => evaluateAssembly(a, cat));
     best = { trusses, results };
-    if (results.every((r) => ratioOf(r, "truss_mode") <= 1 && ratioOf(r, "station_span") <= 1)) break;
+    // Only physics decides: each truss stiff enough (the span is a heritage marker).
+    if (results.every((r) => ratioOf(r, "truss_mode") <= 1)) break;
   }
   const { trusses, results } = best!;
   const pitch = Math.max(...results.map((r) => 2 * (Math.max(0, ...r.modules.map((m) => m.wing_len_m)) + 4) + 6));

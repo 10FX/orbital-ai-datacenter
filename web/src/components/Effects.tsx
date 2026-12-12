@@ -53,10 +53,11 @@ export default function Effects({ bloom = 1, threshold = 0.85 }: { bloom?: numbe
   const setDpr = useThree((s) => s.setDpr);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const get = useThree((s) => s.get);
   // Dev builds only: expose the scene for profiling from the console (window.__r3f).
   useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = { scene, gl };
-  }, [scene, gl]);
+    if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = { scene, gl, get };
+  }, [scene, gl, get]);
   useEffect(() => {
     const want = (window.devicePixelRatio || 1) * gfx.ss;
     setDpr(Math.min(gfx.dpr[1], Math.max(gfx.dpr[0], want)));

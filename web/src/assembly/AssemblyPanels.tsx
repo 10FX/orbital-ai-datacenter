@@ -26,11 +26,13 @@ export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyRes
   const [tab, setTab] = useState<RTab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const sorted = [...r.checks].sort((p, q) => q.ratio - p.ratio);
-  const fail = sorted.find((c) => c.ratio > 1);
+  const fail = sorted.find((c) => c.ratio > 1 && !c.soft);
+  const beyond = !fail && sorted.some((c) => c.ratio > 1 && c.soft);
   // Gyroscopes sized automatically sit at 100 % by design: the headline shows the next limit.
-  const top = fail ?? sorted.find((c) => !(r.cmg_auto && (c.id === "attitude" || c.id === "docking_momentum")));
-  const status = fail ? "bad" : top && top.ratio > 0.9 ? "warn" : "ok";
-  const verdict = fail ? t.results.notFeasible : status === "warn" ? t.results.near : t.results.feasible;
+  // Headline: the first hard failure, else the tightest physical check (heritage markers never lead).
+  const top = fail ?? sorted.find((c) => !c.soft && !(r.cmg_auto && (c.id === "attitude" || c.id === "docking_momentum")));
+  const status = fail ? "bad" : beyond || (top && top.ratio > 0.9) ? "warn" : "ok";
+  const verdict = fail ? t.results.notFeasible : beyond ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible;
   const L = (x: [string, string]) => (isFr() ? x[1] : x[0]);
   const fig = fail ? t.results.timesLimit(fmt(fail.ratio, 1)) : top ? t.results.pctLimit(Math.round(top.ratio * 100)) : "";
   const kinds = (Object.keys(KIND_COLOR) as ModuleKind[]).filter((k) => r.modules.some((m) => m.kind === k));
@@ -82,11 +84,11 @@ export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyRes
                 onKeyDown={(e) => a && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio } }))}
               >
                 <div className="limit-top">
-                  <span className="limit-name">{L(c.label)}{a ? <span className="limit-more">{t.results.details}</span> : null}</span>
+                  <span className="limit-name">{L(c.label)}{c.soft ? <span className="tag">{t.results.heritage}</span> : null}{a ? <span className="limit-more">{t.results.details}</span> : null}</span>
                   <span className="limit-val num">{fmt(c.value, digits)} / {fmt(c.limit, digits)} {u}</span>
                 </div>
                 <div className="bar">
-                  <div style={{ width: `${(Math.min(1.25, Number.isFinite(c.ratio) ? c.ratio : 1.25) / 1.25) * 100}%`, background: ratioColor(c.ratio) }} />
+                  <div style={{ width: `${(Math.min(1.25, Number.isFinite(c.ratio) ? c.ratio : 1.25) / 1.25) * 100}%`, background: ratioColor(c.ratio, c.soft) }} />
                   <span className="tick" style={{ left: `${(1 / 1.25) * 100}%` }} />
                 </div>
               </div>

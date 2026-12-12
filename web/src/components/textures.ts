@@ -27,57 +27,179 @@ function rand(seed: number) {
   };
 }
 
-/** Solar blanket: 8 x 8 cells of 12.5 cm, dark blue with silver busbars and a thin gap. */
+// ---- Solar blanket -------------------------------------------------------------------------
+// One 1 m tile = one blanket panel. Space-grade triple-junction cells (80 x 40 mm, cropped
+// corners) laid in strings on a Kapton substrate, silver interconnects bridging each gap,
+// a wider Kapton band between panels (where the blanket folds or rolls).
+const SOLAR_PX = 1024;
+const SOLAR_EDGE = 7; // px of panel border band on each side (~1 cm)
+const SOLAR_COLS = 12, SOLAR_ROWS = 24;
+function solarCells(s: number, f: (x: number, y: number, w: number, h: number, i: number, j: number) => void) {
+  const k = s / SOLAR_PX;
+  const e = SOLAR_EDGE * k;
+  const pw = (s - 2 * e) / SOLAR_COLS, ph = (s - 2 * e) / SOLAR_ROWS;
+  const gap = 1.6 * k;
+  for (let i = 0; i < SOLAR_COLS; i++)
+    for (let j = 0; j < SOLAR_ROWS; j++) f(e + i * pw + gap / 2, e + j * ph + gap / 2, pw - gap, ph - gap, i, j);
+}
+function cellPath(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: number) {
+  g.beginPath();
+  g.moveTo(x + c, y);
+  g.lineTo(x + w - c, y);
+  g.lineTo(x + w, y + c);
+  g.lineTo(x + w, y + h - c);
+  g.lineTo(x + w - c, y + h);
+  g.lineTo(x + c, y + h);
+  g.lineTo(x, y + h - c);
+  g.lineTo(x, y + c);
+  g.closePath();
+}
+
+/** Solar blanket colour: deep blue-black cells, silver busbars and tabs, amber Kapton between. */
 export const solarTexture = () =>
-  make("solar", 512, (g, s) => {
-    // Gaps between cells: the blanket's grey-silver interconnects, not bright white.
-    g.fillStyle = "#6f7784";
+  make("solar", SOLAR_PX, (g, s) => {
+    const r = rand(11);
+    // Kapton substrate (seen in the gaps and the panel band), with the panel's silver edge trace.
+    g.fillStyle = "#4e3f25";
     g.fillRect(0, 0, s, s);
-    const n = 8;
-    const p = s / n;
-    const r = rand(7);
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) {
-        const x = i * p + 2, y = j * p + 2, w = p - 4;
-        const grd = g.createLinearGradient(x, y, x + w, y + w);
-        const k = 0.9 + r() * 0.2;
-        grd.addColorStop(0, `rgb(${18 * k},${32 * k},${78 * k})`);
-        grd.addColorStop(1, `rgb(${10 * k},${20 * k},${55 * k})`);
-        g.fillStyle = grd;
-        g.fillRect(x, y, w, w);
-        g.fillStyle = "rgba(190,200,220,0.4)";
-        for (let b = 1; b < 4; b++) g.fillRect(x + (b * w) / 4 - 0.5, y, 1, w);
-        g.fillStyle = "rgba(190,200,220,0.16)";
-        for (let b = 1; b < 12; b++) g.fillRect(x, y + (b * w) / 12, w, 0.5);
+    g.fillStyle = "#6e5a34";
+    g.fillRect(2, 2, s - 4, s - 4);
+    g.fillStyle = "#4e3f25";
+    g.fillRect(SOLAR_EDGE - 2, SOLAR_EDGE - 2, s - 2 * SOLAR_EDGE + 4, s - 2 * SOLAR_EDGE + 4);
+    solarCells(s, (x, y, w, h, _i, j) => {
+      // Each cell's anti-reflective coating varies a little: some bluer, some closer to black.
+      const k = 0.82 + r() * 0.3, hue = r();
+      const grd = g.createLinearGradient(x, y, x + w, y + h);
+      grd.addColorStop(0, `rgb(${(14 + 10 * hue) * k},${(24 + 6 * (1 - hue)) * k},${66 * k})`);
+      grd.addColorStop(1, `rgb(${(8 + 8 * hue) * k},${15 * k},${44 * k})`);
+      g.fillStyle = grd;
+      cellPath(g, x, y, w, h, 5);
+      g.fill();
+      // Front grid: fine fingers across the cell, a busbar along each long edge.
+      g.fillStyle = "rgba(170,180,200,0.22)";
+      for (let b = 1; b < 16; b++) g.fillRect(x + (b * w) / 16 - 0.4, y + 2, 0.8, h - 4);
+      g.fillStyle = "rgba(205,210,220,0.85)";
+      g.fillRect(x + 4, y + 1.5, w - 8, 2);
+      g.fillStyle = "rgba(205,210,220,0.55)";
+      g.fillRect(x + 4, y + h - 3.5, w - 8, 2);
+      // Interconnect tabs bridging to the next cell of the string.
+      if (j < SOLAR_ROWS - 1) {
+        g.fillStyle = "#c9ccd2";
+        for (const t of [0.22, 0.5, 0.78]) g.fillRect(x + w * t - 3, y + h - 1, 6, 4.5);
       }
+    });
+    // String bypass bus at each panel end (copper flats).
+    g.fillStyle = "#b07a45";
+    g.fillRect(SOLAR_EDGE, 4, s - 2 * SOLAR_EDGE, 3);
+    g.fillRect(SOLAR_EDGE, s - 7, s - 2 * SOLAR_EDGE, 3);
   });
 
-/** Roughness for the solar blanket: glassy cells, matte gaps. */
+/** Roughness of the blanket: glassy cover glass, satin metal, matte Kapton. */
 export const solarRoughness = () =>
-  make("solar-r", 128, (g, s) => {
-    g.fillStyle = "#c0c0c0";
+  make("solar-r", 512, (g, s) => {
+    g.fillStyle = "#b8b8b8";
     g.fillRect(0, 0, s, s);
-    const p = s / 8;
-    g.fillStyle = "#383838";
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) g.fillRect(i * p + 1, j * p + 1, p - 2, p - 2);
+    solarCells(s, (x, y, w, h) => {
+      g.fillStyle = "#262626";
+      cellPath(g, x, y, w, h, 2.5);
+      g.fill();
+    });
   }, false);
 
-/** Deployable radiator: white panel with coolant tubes every 25 cm and a manifold. */
+/** Relief: cells and their cover glass stand proud of the Kapton, busbars and tabs proud of the cells. */
+export const solarHeight = () =>
+  make("solar-h", SOLAR_PX, (g, s) => {
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, s, s);
+    solarCells(s, (x, y, w, h, _i, j) => {
+      g.fillStyle = "#7a7a7a";
+      cellPath(g, x, y, w, h, 5);
+      g.fill();
+      g.fillStyle = "#c4c4c4";
+      g.fillRect(x + 4, y + 1.5, w - 8, 2);
+      g.fillRect(x + 4, y + h - 3.5, w - 8, 2);
+      if (j < SOLAR_ROWS - 1) {
+        g.fillStyle = "#a0a0a0";
+        for (const t of [0.22, 0.5, 0.78]) g.fillRect(x + w * t - 3, y + h - 1, 6, 4.5);
+      }
+    });
+  }, false);
+
+/** Back of the blanket: bare amber Kapton, slightly crinkled, with the white harness traces. */
+export const solarBackTexture = () =>
+  make("solar-back", 512, (g, s) => {
+    g.fillStyle = "#a87a36";
+    g.fillRect(0, 0, s, s);
+    const r = rand(5);
+    for (let k = 0; k < 500; k++) {
+      const x = r() * s, y = r() * s, w = 20 + r() * 90, h = 1 + r() * 4;
+      g.fillStyle = r() > 0.5 ? "rgba(255,220,150,0.10)" : "rgba(60,35,10,0.12)";
+      g.fillRect(x, y, w, h);
+    }
+    // Harness traces running along the blanket and the panel band.
+    g.fillStyle = "rgba(235,232,222,0.75)";
+    for (const v of [0.18, 0.5, 0.82]) g.fillRect(0, v * s - 2, s, 4);
+    g.fillStyle = "rgba(70,50,25,0.6)";
+    g.fillRect(0, 0, 5, s);
+  });
+
+// ---- Radiator panel ----------------------------------------------------------------------
+/**
+ * ISS-type radiator face: white Z-93 / silver-Teflon coating on an aluminium honeycomb sheet,
+ * coolant tubes every 25 cm bonded underneath (they show as faint raised lines), slight
+ * mottling and handling marks. 1 m tile.
+ */
 export const radiatorTexture = () =>
-  make("radiator", 256, (g, s) => {
-    g.fillStyle = "#e9edf2";
+  make("radiator", 512, (g, s) => {
+    g.fillStyle = "#eeeeea";
+    g.fillRect(0, 0, s, s);
+    const r = rand(17);
+    // Coating mottling: big soft patches, a few scuffs.
+    for (let k = 0; k < 60; k++) {
+      const x = r() * s, y = r() * s, rad = 20 + r() * 90;
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+      const d = r() > 0.5;
+      grd.addColorStop(0, d ? "rgba(200,196,185,0.10)" : "rgba(255,255,255,0.12)");
+      grd.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grd;
+      g.fillRect(x - rad, y - rad, 2 * rad, 2 * rad);
+    }
+    for (let k = 0; k < 40; k++) {
+      g.fillStyle = "rgba(150,150,145,0.10)";
+      g.fillRect(r() * s, r() * s, 1 + r() * 20, 1);
+    }
+    // Tube lines: a soft shadow on one side, a highlight on the other.
+    for (let i = 0; i < 4; i++) {
+      const x = (i + 0.5) * (s / 4);
+      g.fillStyle = "rgba(160,165,170,0.45)";
+      g.fillRect(x - 4, 0, 3, s);
+      g.fillStyle = "rgba(255,255,255,0.9)";
+      g.fillRect(x - 1, 0, 2, s);
+    }
+    // Sheet seams every metre, with rivet rows.
+    g.fillStyle = "rgba(120,125,130,0.5)";
+    g.fillRect(0, 0, s, 1.5);
+    g.fillStyle = "rgba(110,115,120,0.55)";
+    for (let x = 6; x < s; x += 16) g.fillRect(x, 4, 2, 2);
+  });
+
+/** Relief of a radiator panel: raised coolant tubes over a flat face sheet. */
+export const radiatorHeight = () =>
+  make("radiator-h", 256, (g, s) => {
+    g.fillStyle = "#202020";
     g.fillRect(0, 0, s, s);
     for (let i = 0; i < 4; i++) {
       const x = (i + 0.5) * (s / 4);
-      g.fillStyle = "#b9c2cf";
-      g.fillRect(x - 3, 0, 6, s);
-      g.fillStyle = "#ffffff";
-      g.fillRect(x - 1, 0, 1.5, s);
+      const grd = g.createLinearGradient(x - 6, 0, x + 6, 0);
+      grd.addColorStop(0, "#202020");
+      grd.addColorStop(0.5, "#ffffff");
+      grd.addColorStop(1, "#202020");
+      g.fillStyle = grd;
+      g.fillRect(x - 6, 0, 12, s);
     }
-    g.strokeStyle = "rgba(120,130,150,0.35)";
-    g.lineWidth = 1;
-    g.strokeRect(0.5, 0.5, s - 1, s - 1);
-  });
+    g.fillStyle = "#101010";
+    g.fillRect(0, 0, s, 1);
+  }, false);
 
 /** Gold multi-layer insulation, wrinkled. */
 export const mliTexture = () =>
@@ -231,40 +353,6 @@ export const mliHeight = () =>
       const ridge = (n: number) => 1 - Math.abs(2 * n - 1);
       return 0.35 * n1[i] + 0.4 * ridge(n2[i]) + 0.25 * ridge(n3[i]);
     });
-  }, false);
-
-/** Relief of the solar blanket: cells sit proud of the gaps, busbars and fingers proud of the cells. */
-export const solarHeight = () =>
-  make("solar-h", 1024, (g, s) => {
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, s, s);
-    const p = s / 8;
-    for (let i = 0; i < 8; i++)
-      for (let j = 0; j < 8; j++) {
-        const x = i * p + 4, y = j * p + 4, w = p - 8;
-        g.fillStyle = "#808080";
-        g.fillRect(x, y, w, w);
-        g.fillStyle = "#c8c8c8";
-        for (let b = 1; b < 4; b++) g.fillRect(x + (b * w) / 4 - 1, y, 2, w);
-        g.fillStyle = "#9a9a9a";
-        for (let b = 1; b < 24; b++) g.fillRect(x, y + (b * w) / 24, w, 1);
-      }
-  }, false);
-
-/** Relief of a radiator panel: raised coolant tubes over a flat face sheet. */
-export const radiatorHeight = () =>
-  make("radiator-h", 256, (g, s) => {
-    g.fillStyle = "#202020";
-    g.fillRect(0, 0, s, s);
-    for (let i = 0; i < 4; i++) {
-      const x = (i + 0.5) * (s / 4);
-      const grd = g.createLinearGradient(x - 6, 0, x + 6, 0);
-      grd.addColorStop(0, "#202020");
-      grd.addColorStop(0.5, "#ffffff");
-      grd.addColorStop(1, "#202020");
-      g.fillStyle = grd;
-      g.fillRect(x - 6, 0, 12, s);
-    }
   }, false);
 
 /**

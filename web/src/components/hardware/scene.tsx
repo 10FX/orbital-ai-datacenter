@@ -229,7 +229,8 @@ export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; targe
       <hemisphereLight args={["#0b0e18", "#3d6fb0", 0.55]} />
       <ambientLight intensity={0.08} />
       <Environment key={gfx.env} resolution={gfx.env} frames={1}>
-        <Lightformer form="rect" intensity={4} color="#fff3e0" position={[10, 1, 0]} scale={[4, 4, 1]} target={[0, 0, 0]} />
+        {/* the sun as glossy parts see it: a small, very bright disc, so cover glass shows a round glint */}
+        <Lightformer form="circle" intensity={14} color="#fff3e0" position={[10, 1, 0]} scale={[1.6, 1.6, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.4} color="#4f86d9" position={[0, -10, 0]} scale={[30, 30, 1]} target={[0, 0, 0]} />
         <Lightformer form="ring" intensity={0.4} color="#ffffff" position={[-6, 6, 6]} scale={3} target={[0, 0, 0]} />
       </Environment>
