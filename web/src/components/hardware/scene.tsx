@@ -70,9 +70,10 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
     const m = makeEarthMaterial(tex, SUN_DIR);
     m.uniforms.nightGain.value = 3;
     m.uniforms.hazeGain.value = 0.3;
+    m.uniforms.orbitView.value = 1;
     return m;
   }, [tex]);
-  const atmoMat = useMemo(() => makeAtmosphereMaterial(SUN_DIR, center, radius, 0.012, 1.8), [center, radius]);
+  const atmoMat = useMemo(() => makeAtmosphereMaterial(SUN_DIR, center, radius, 0.006, 2.2), [center, radius]);
   const spin = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     // Ground track runs along Z: rotate about the orbit normal (X) at the orbital rate.

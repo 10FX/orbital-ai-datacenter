@@ -18,7 +18,8 @@ import { useGraphics } from "../components/graphics";
 import { isMobile } from "../components/earth";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
 import { KitProvider, KitScope, useKit, useMat } from "../components/hardware/kit";
-import { BatteryOru, Box, Copv, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
+import { Batch } from "../components/hardware/batch";
+import { BatteryOru, Box, Copv, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
 import { SatelliteHardware, satLayout } from "../components/hardware/Satellite";
 import { CameraKeeper, EarthBelow, Lights, SunDisc, earthDistance } from "../components/hardware/scene";
 import { cellDesign, WING_MAST, type Assembly, type AssemblyResult, type ModuleResult, type StationModule } from "./model";
@@ -137,13 +138,17 @@ function ComputeInside({ r, len, gpus, perRack }: { r: number; len: number; gpus
   const extra = fit < racks
     ? tr(`${fit} of ${racks} racks fit: ground-size NVL72 racks need ${fmt(racks / fit, 1)}× the volume the model budgets`, `${fit} baies sur ${racks} tiennent : au format NVL72 du sol, il faudrait ${fmt(racks / fit, 1)} fois le volume prévu par le modèle`)
     : tr(`${racks} racks`, `${racks} baies`);
+  const fullKey = `${pos.length}|${racks}|${gpus}|${perRack}|${r}|${len}`;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const full = useMemo(() => pos.filter((_, i) => i < racks - 1 || gpus - perRack * (racks - 1) === perRack).map(({ p, up }) => ({ p, r: [up * Math.PI / 2, 0, 0] as V3 })), [fullKey]);
   return (
     <group>
-      {pos.map(({ p, up }, i) => (
+      {pos.map(({ p, up }, i) => (i < racks - 1 || gpus - perRack * (racks - 1) === perRack ? null : (
         <group key={i} position={p} rotation={[up * Math.PI / 2, 0, 0]}>
-          <Rack gpus={i < racks - 1 ? perRack : gpus - perRack * (racks - 1)} perRack={perRack} extra={extra} />
+          <Rack gpus={gpus - perRack * (racks - 1)} perRack={perRack} extra={extra} />
         </group>
-      ))}
+      )))}
+      <RackField racks={full} gpus={perRack} perRack={perRack} extra={() => extra} />
       <Box k="structure" look="aluminium" size={[chord, len * 0.95, 0.12]} />
     </group>
   );
@@ -416,6 +421,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
         </Suspense>
         <KitProvider value={kit}>
           <HoverProvider value={api}>
+            <Batch enter={api.enter} leave={api.leave}>
             <group rotation={inertial ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
             {items.map((it, i) => (
               <group key={i} position={[0, -coreYOf(it.r), zOf(i)]}>
@@ -430,6 +436,7 @@ export default function Station3D({ a, r, more = [], pitch = 0, hover, onHover, 
               </Hov>
             ) : null}
             </group>
+            </Batch>
           </HoverProvider>
         </KitProvider>
         <OrbitControls makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />

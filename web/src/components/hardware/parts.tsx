@@ -2,10 +2,11 @@
 // dimension follows the engine live (no downloaded meshes to rescale).
 // Local frames are documented per part; all sizes in metres.
 import type { ThreeEvent } from "@react-three/fiber";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
 import { CMG, CPU_PLATE, GPU_PLATE, GPUS_PER_TRAY, HALL, RACK, RAD_SEGMENT, TRAY, U, rackHeight, rackSlots, type Slot } from "./dims";
 import { useMat, useScope, type LOOKS } from "./kit";
+import { BatchedPiece, HovInfoContext, unitGeometry, useBatch, type HovInfo } from "./batch";
 import { Model } from "./models";
 
 type V3 = [number, number, number];
@@ -16,17 +17,21 @@ export interface HoverApi { enter: (k: string, extra: string, e: ThreeEvent<Poin
 const HoverContext = createContext<HoverApi | null>(null);
 export const HoverProvider = HoverContext.Provider;
 
-/** Everything inside answers to the pointer as budget line `k`. */
-export function Hov({ k, extra = "", children, ...g }: { k: string; extra?: string; children: ReactNode; position?: V3; rotation?: V3; quaternion?: THREE.Quaternion }) {
+/**
+ * Everything inside answers to the pointer as budget line `k`. `extra` may depend on the
+ * instance under the pointer (instanced meshes: one text per rack, per cell...).
+ */
+export function Hov({ k, extra = "", children, ...g }: { k: string; extra?: string | ((instanceId?: number) => string); children: ReactNode; position?: V3; rotation?: V3; quaternion?: THREE.Quaternion }) {
   const api = useContext(HoverContext);
   const scope = useScope();
+  const info = useMemo<HovInfo>(() => ({ k, extra, scope }), [k, extra, scope]);
   return (
     <group
       {...g}
-      onPointerMove={(e) => { e.stopPropagation(); api?.enter(k, extra, e, scope); }}
+      onPointerMove={(e) => { e.stopPropagation(); api?.enter(k, typeof extra === "function" ? extra(e.instanceId) : extra, e, scope); }}
       onPointerOut={() => api?.leave()}
     >
-      {children}
+      <HovInfoContext.Provider value={info}>{children}</HovInfoContext.Provider>
     </group>
   );
 }
@@ -37,6 +42,8 @@ type Look = keyof typeof LOOKS;
 
 export function Box({ k, look, size, position, rotation, repeat }: { k: string; look: Look; size: V3; position?: V3; rotation?: V3; repeat?: [number, number] }) {
   const m = useMat(k, look, repeat);
+  const batch = useBatch();
+  if (batch) return <BatchedPiece store={batch} geo={unitGeometry("box", () => new THREE.BoxGeometry(1, 1, 1))} mat={m} position={position} rotation={rotation} scale={size} />;
   return (
     <mesh position={position} rotation={rotation} material={m}>
       <boxGeometry args={size} />
@@ -44,8 +51,26 @@ export function Box({ k, look, size, position, rotation, repeat }: { k: string; 
   );
 }
 
+/** Flat rectangle (front face only), facing +Z before rotation. */
+export function Plane({ k, look, size, position, rotation, repeat }: { k: string; look: Look; size: [number, number]; position?: V3; rotation?: V3; repeat?: [number, number] }) {
+  const m = useMat(k, look, repeat);
+  const batch = useBatch();
+  if (batch) return <BatchedPiece store={batch} geo={unitGeometry("plane", () => new THREE.PlaneGeometry(1, 1))} mat={m} position={position} rotation={rotation} scale={[size[0], size[1], 1]} />;
+  return (
+    <mesh position={position} rotation={rotation} scale={[size[0], size[1], 1]} material={m}>
+      <planeGeometry args={[1, 1]} />
+    </mesh>
+  );
+}
+
 export function Cyl({ k, look, r, r2, h, position, rotation, seg = 20, open = false }: { k: string; look: Look; r: number; r2?: number; h: number; position?: V3; rotation?: V3; seg?: number; open?: boolean }) {
   const m = useMat(k, look);
+  const batch = useBatch();
+  if (batch && r > 0) {
+    const ratio = Math.round(((r2 ?? r) / r) * 1000) / 1000;
+    const geo = unitGeometry(`cyl|${seg}|${ratio}|${open}`, () => new THREE.CylinderGeometry(1, ratio, 1, seg, 1, open));
+    return <BatchedPiece store={batch} geo={geo} mat={m} position={position} rotation={rotation} scale={[r, h, r]} />;
+  }
   return (
     <mesh position={position} rotation={rotation} material={m}>
       <cylinderGeometry args={[r, r2 ?? r, h, seg, 1, open]} />
@@ -68,7 +93,9 @@ export function Rod({ k, look, a, b, r }: { k: string; look: Look; a: V3; b: V3;
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
     return { pos: va.add(vb).multiplyScalar(0.5), quat: q, len: d.length() };
   }, [a[0], a[1], a[2], b[0], b[1], b[2]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const batch = useBatch();
   if (len < 1e-4) return null;
+  if (batch) return <BatchedPiece store={batch} geo={unitGeometry("rod", () => new THREE.CylinderGeometry(1, 1, 1, 10))} mat={m} position={pos} quaternion={quat} scale={[r, len, r]} />;
   return (
     <mesh position={pos} quaternion={quat} material={m}>
       <cylinderGeometry args={[r, r, len, 10]} />
@@ -183,6 +210,104 @@ export function Rack({ gpus, perRack, pull = false, extra }: { gpus: number; per
   );
 }
 
+// ---------- many racks at once ----------
+
+type RackPiece = { k: string; look: Look; kind: "box" | "cyl"; size: V3; pos: V3 };
+
+/** The pieces of one rack, in its own frame (same layout as <Rack>, without the pulled tray). */
+function rackPieces(gpus: number, perRack: number): RackPiece[] {
+  const slots = rackSlots(gpus, perRack);
+  const H = rackHeight(gpus, perRack);
+  const pitch = (H - 0.12) / slots.length;
+  const y0 = 0.06 + pitch / 2;
+  const hw = RACK.w / 2, hd = RACK.d / 2;
+  const back = -hd + 0.06;
+  const out: RackPiece[] = [];
+  const box = (k: string, look: Look, size: V3, pos: V3) => out.push({ k, look, kind: "box", size, pos });
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box("structure", "anodised", [0.035, H, 0.035], [sx * (hw - 0.018), H / 2, sz * (hd - 0.018)]);
+  box("structure", "darkMetal", [RACK.w, 0.05, RACK.d], [0, 0.025, 0]);
+  box("structure", "darkMetal", [RACK.w, 0.05, RACK.d], [0, H - 0.025, 0]);
+  box("structure", "darkMetal", [0.012, H - 0.1, RACK.d - 0.04], [-hw + 0.006, H / 2, 0]);
+  box("structure", "darkMetal", [0.012, H - 0.1, RACK.d - 0.04], [hw - 0.006, H / 2, 0]);
+  const sw: number[] = [];
+  slots.forEach((sl, i) => {
+    if (sl === "gap") return;
+    const y = y0 + i * pitch;
+    if (sl === "switch") sw.push(y);
+    box(SLOT_KEY[sl], SLOT_LOOK[sl], [TRAY.w, U * 0.94, sl === "power" ? TRAY.d * 0.8 : TRAY.d], [0, y, 0.04]);
+  });
+  if (sw.length) {
+    const swMid = (sw[0] + sw[sw.length - 1]) / 2, swH = sw[sw.length - 1] - sw[0] + pitch;
+    for (const x of [-0.2, -0.07, 0.07, 0.2]) box("host", "harness", [0.1, swH + 0.5, 0.06], [x, swMid, back + 0.02]);
+  }
+  box("pmad", "copper", [0.025, H - 0.2, 0.08], [0, H / 2, back - 0.03]);
+  out.push({ k: "thermal_loop", look: "coldBlue", kind: "cyl", size: [0.022, H - 0.16, 0.022], pos: [-hw + 0.07, H / 2, back - 0.02] });
+  out.push({ k: "thermal_loop", look: "hotRed", kind: "cyl", size: [0.022, H - 0.16, 0.022], pos: [hw - 0.07, H / 2, back - 0.02] });
+  return out;
+}
+
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const UNIT_CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
+
+function PieceInstances({ k, look, geo, matrices, extra }: { k: string; look: Look; geo: THREE.BufferGeometry; matrices: THREE.Matrix4[]; extra: (id?: number) => string }) {
+  const m = useMat(k, look);
+  const ref = (mesh: THREE.InstancedMesh | null) => {
+    if (!mesh) return;
+    matrices.forEach((x, i) => mesh.setMatrixAt(i, x));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  };
+  return (
+    <Hov k={k} extra={extra}>
+      <instancedMesh key={matrices.length} ref={ref} args={[geo, m, matrices.length]} />
+    </Hov>
+  );
+}
+
+/**
+ * Many identical racks drawn as instanced meshes: one draw call per kind of piece (~15),
+ * whatever the number of racks. Looks exactly like <Rack>; hover text per rack.
+ */
+export function RackField({ racks, gpus, perRack, extra }: { racks: { p: V3; r?: V3 }[]; gpus: number; perRack: number; extra: (i: number) => string }) {
+  const groups = useMemo(() => {
+    const pieces = rackPieces(gpus, perRack);
+    const map = new Map<string, { k: string; look: Look; kind: "box" | "cyl"; locals: THREE.Matrix4[] }>();
+    for (const pc of pieces) {
+      const key = `${pc.k}|${pc.look}|${pc.kind}`;
+      if (!map.has(key)) map.set(key, { k: pc.k, look: pc.look, kind: pc.kind, locals: [] });
+      map.get(key)!.locals.push(new THREE.Matrix4().compose(new THREE.Vector3(...pc.pos), new THREE.Quaternion(), new THREE.Vector3(...pc.size)));
+    }
+    const rackM = racks.map(({ p, r }) => new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(r ?? [0, 0, 0]))), new THREE.Vector3(1, 1, 1)));
+    return [...map.values()].map((g) => ({
+      ...g,
+      per: g.locals.length,
+      matrices: rackM.flatMap((R) => g.locals.map((l) => R.clone().multiply(l))),
+    }));
+  }, [racks, gpus, perRack]);
+  if (!racks.length) return null;
+  return (
+    <group>
+      {groups.map((g) => (
+        <PieceInstances key={`${g.k}|${g.look}|${g.kind}`} k={g.k} look={g.look} geo={g.kind === "box" ? UNIT_BOX : UNIT_CYL} matrices={g.matrices} extra={(id) => extra(Math.floor((id ?? 0) / g.per))} />
+      ))}
+    </group>
+  );
+}
+
+/** Many rods of one look as a single instanced mesh (coolant risers, truss members...). */
+export function RodField({ k, look, rods, r, extra = "" }: { k: string; look: Look; rods: [V3, V3][]; r: number; extra?: string }) {
+  const matrices = useMemo(() => rods.flatMap(([a, b]) => {
+    const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+    const d = vb.clone().sub(va);
+    const len = d.length();
+    if (len < 1e-4) return [];
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    return [new THREE.Matrix4().compose(va.add(vb).multiplyScalar(0.5), q, new THREE.Vector3(r, len, r))];
+  }), [rods, r]);
+  if (!matrices.length) return null;
+  return <PieceInstances k={k} look={look} geo={UNIT_CYL} matrices={matrices} extra={() => extra} />;
+}
+
 /** One compute tray slid 60 cm out, lid off: 4 GPU cold plates, 2 CPUs, coolant lines. */
 function PulledTray({ y }: { y: number }) {
   const z0 = 0.6 + 0.04;
@@ -236,16 +361,14 @@ function PulledTrayPrim() {
  * Root at the origin, unrolls along +Z; cells face +X (the sun).
  */
 export function SolarWing({ length, width, extra }: { length: number; width: number; extra: string }) {
-  const front = useMat("solar", "solarCells", [length, width]);
-  const backM = useMat("solar", "solarBack");
-  const mats = useMemo(() => [front, backM, backM, backM, backM, backM], [front, backM]);
   const hw = width / 2;
   const boomR = Math.min(0.09, Math.max(0.03, length / 400));
+  const z = 0.35 + length / 2;
   return (
     <Hov k="solar" extra={extra}>
-      <mesh position={[0, 0, 0.35 + length / 2]} material={mats}>
-        <boxGeometry args={[0.012, width, length]} />
-      </mesh>
+      {/* blanket: cells toward the sun (+X), white back; two flat faces, batched like the rest */}
+      <Plane k="solar" look="solarCells" size={[length, width]} repeat={[length, width]} position={[0.006, 0, z]} rotation={[0, Math.PI / 2, 0]} />
+      <Plane k="solar" look="solarBack" size={[length, width]} position={[-0.006, 0, z]} rotation={[0, -Math.PI / 2, 0]} />
       {[-1, 1].map((s) => (
         <Rod key={s} k="solar" look="carbon" a={[-0.02, s * (hw + boomR + 0.02), 0.1]} b={[-0.02, s * (hw + boomR + 0.02), length + 0.45]} r={boomR} />
       ))}
@@ -321,24 +444,25 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
   const panel = useMat("radiators", "radiatorPanel", [width, seg - gap]);
   const hw = width / 2;
   const y0 = 0.6;
+  const panelGeo = useMemo(() => new THREE.BoxGeometry(width, seg - gap, 0.035), [width, seg, gap]);
+  useEffect(() => () => panelGeo.dispose(), [panelGeo]);
+  const panelsRef = (mesh: THREE.InstancedMesh | null) => {
+    if (!mesh) return;
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) mesh.setMatrixAt(i, m.makeTranslation(0, y0 + i * seg + seg / 2, 0));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  };
+  const scissor = useMemo(() => Array.from({ length: n }, (_, i) => {
+    const a = y0 + i * seg, b = a + seg;
+    return [[[-hw * 0.5, a, -0.12], [hw * 0.5, b, -0.12]], [[hw * 0.5, a, -0.12], [-hw * 0.5, b, -0.12]]] as [V3, V3][];
+  }).flat(), [n, seg, hw]);
   return (
     <group>
       <Hov k="radiators" extra={extra}>
-        {Array.from({ length: n }, (_, i) => (
-          <mesh key={i} position={[0, y0 + i * seg + seg / 2, 0]} material={panel}>
-            <boxGeometry args={[width, seg - gap, 0.035]} />
-          </mesh>
-        ))}
-        {/* scissor arm behind the panels */}
-        {Array.from({ length: n }, (_, i) => {
-          const a = y0 + i * seg, b = a + seg;
-          return (
-            <group key={i}>
-              <Rod k="radiators" look="steel" a={[-hw * 0.5, a, -0.12]} b={[hw * 0.5, b, -0.12]} r={0.025} />
-              <Rod k="radiators" look="steel" a={[hw * 0.5, a, -0.12]} b={[-hw * 0.5, b, -0.12]} r={0.025} />
-            </group>
-          );
-        })}
+        {/* panels and scissor arm: instanced, a long wing can have hundreds of panels */}
+        <instancedMesh key={`${n}|${width}|${seg}`} ref={panelsRef} args={[panelGeo, panel, n]} />
+        <RodField k="radiators" look="steel" r={0.025} rods={scissor} extra={extra} />
         <Box k="radiators" look="aluminium" size={[width + 0.1, 0.12, 0.12]} position={[0, y0 - 0.06, 0]} />
       </Hov>
       <Hov k="thermal_loop" extra={extra}>

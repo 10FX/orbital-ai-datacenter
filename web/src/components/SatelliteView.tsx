@@ -21,6 +21,7 @@ import { HoverProvider, type HoverApi } from "./hardware/parts";
 import { SatelliteHardware, satLayout } from "./hardware/Satellite";
 import { StationCells, stationGrid } from "./hardware/Station";
 import { RACK } from "./hardware/dims";
+import { Batch } from "./hardware/batch";
 import { ALL_PARTS, usePreloadParts } from "./hardware/models";
 import { Astronaut, CameraKeeper, EarthBelow, Lights, ScaleRefs, SunDisc, earthDistance } from "./hardware/scene";
 
@@ -74,12 +75,14 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         </Suspense>
         <KitProvider value={kit}>
           <HoverProvider value={hoverApi}>
+            <Batch enter={hoverApi.enter} leave={hoverApi.leave}>
             {station ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} /> : (
               <>
                 <SatelliteHardware s={s} design={scenario.satellite} />
                 <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />
               </>
             )}
+            </Batch>
           </HoverProvider>
         </KitProvider>
         {bare ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}

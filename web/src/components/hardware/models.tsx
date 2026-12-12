@@ -10,11 +10,12 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { useGraphics, type Level } from "../graphics";
 import { LOOKS, useMat } from "./kit";
 import { Hov } from "./parts";
+import { BatchedPiece, useBatch } from "./batch";
 
 export const ALL_PARTS = ["hall", "cmg", "wheel", "laser", "battery", "sada", "pump", "dish", "gputray", "astronaut"] as const;
 export type PartName = (typeof ALL_PARTS)[number];
 
-interface Piece { geometry: THREE.BufferGeometry; k: string; look: string; own: THREE.Material }
+interface Piece { geometry: THREE.BufferGeometry; k: string; look: string; own: THREE.Material; lo?: THREE.BufferGeometry | null }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<Piece[]>>();
@@ -47,25 +48,48 @@ function load(url: string): Promise<Piece[]> {
 const lodOf = (level: Level) => (level === "low" ? null : level === "mid" ? 1 : 0);
 const urlOf = (name: PartName, lod: number) => `${import.meta.env.BASE_URL}models/${name}.lod${lod}.glb`;
 
-/** The pieces of a part at the current graphics level, or null (Low, still loading, or failed). */
+const paired = new Map<string, Piece[]>();
+
+/**
+ * The pieces of a part at the current graphics level, or null (Low, still loading, or failed).
+ * On High and Ultra each piece also carries its lod1 version (`lo`), drawn when it is small on
+ * screen (see batch.tsx).
+ */
 export function usePart(name: PartName): Piece[] | null {
   const { level } = useGraphics();
   const lod = lodOf(level);
   const url = lod === null ? null : urlOf(name, lod);
+  const loUrl = lod === 0 ? urlOf(name, 1) : null;
   const [, bump] = useState(0);
   useEffect(() => {
-    if (!url || ready.has(url)) return;
+    if (!url) return;
     let live = true;
-    load(url).then(() => live && bump((n) => n + 1), () => undefined);
+    const want = [url, loUrl].filter((u): u is string => !!u && !ready.has(u));
+    if (!want.length) return;
+    Promise.all(want.map(load)).then(() => live && bump((n) => n + 1), () => live && bump((n) => n + 1));
     return () => {
       live = false;
     };
-  }, [url]);
-  return url ? ready.get(url) ?? null : null;
+  }, [url, loUrl]);
+  if (!url) return null;
+  const main = ready.get(url);
+  if (!main) return null;
+  const low = loUrl ? ready.get(loUrl) : undefined;
+  if (!low) return main;
+  const key = `${url}+lo`;
+  let out = paired.get(key);
+  if (!out) {
+    const byMat = new Map(low.map((p) => [`${p.k}|${p.look}`, p.geometry]));
+    out = main.map((p) => ({ ...p, lo: byMat.get(`${p.k}|${p.look}`) ?? null }));
+    paired.set(key, out);
+  }
+  return out;
 }
 
 function KitPiece({ p }: { p: Piece }) {
   const m = useMat(p.k, (p.look in LOOKS ? p.look : "aluminium") as keyof typeof LOOKS);
+  const batch = useBatch();
+  if (batch) return <BatchedPiece store={batch} geo={p.geometry} lo={p.lo} mat={m} />;
   return <mesh geometry={p.geometry} material={m} />;
 }
 
