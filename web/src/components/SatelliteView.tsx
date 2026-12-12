@@ -58,6 +58,17 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
   const rackRatio = packedL > 0 ? (RACK.w * RACK.h * RACK.d * 1000) / packedL : 1;
   const D = earthDistance(size);
   usePreloadParts(ALL_PARTS);
+  // Built once per design: the tooltip and highlight must not re-render every piece on each move.
+  const body = useMemo(() => (
+    <>
+            {station ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} /> : (
+              <>
+                <SatelliteHardware s={s} design={scenario.satellite} />
+                <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />
+              </>
+            )}
+    </>
+  ), [station, s, scenario.satellite, result.node.cells, lay.hx, lay.hz]);
 
   return (
     <>
@@ -76,12 +87,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
         <KitProvider value={kit}>
           <HoverProvider value={hoverApi}>
             <Batch enter={hoverApi.enter} leave={hoverApi.leave}>
-            {station ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} /> : (
-              <>
-                <SatelliteHardware s={s} design={scenario.satellite} />
-                <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />
-              </>
-            )}
+            {body}
             </Batch>
           </HoverProvider>
         </KitProvider>

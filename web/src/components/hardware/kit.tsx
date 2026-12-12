@@ -32,7 +32,7 @@ export interface MatDef {
   additive?: boolean;
 }
 
-interface Entry { k: string; m: THREE.Material; e?: THREE.Color; ei: number; em: THREE.Texture | null; o: number; t: boolean }
+interface Entry { k: string; m: THREE.Material; c?: THREE.Color; e?: THREE.Color; ei: number; em: THREE.Texture | null }
 
 const HL = new THREE.Color("#39c6ff");
 
@@ -88,25 +88,25 @@ export class Kit {
         : new THREE.MeshStandardMaterial(params);
     }
     const std = m as THREE.MeshStandardMaterial;
-    const e: Entry = { k, m, e: std.emissive?.clone(), ei: std.emissiveIntensity ?? 0, em: std.emissiveMap ?? null, o: m.opacity, t: m.transparent };
+    const e: Entry = { k, m, c: (m as THREE.MeshBasicMaterial).color?.clone(), e: std.emissive?.clone(), ei: std.emissiveIntensity ?? 0, em: std.emissiveMap ?? null };
     this.entries.set(key, e);
     this.paint(e);
     return m;
   }
 
+  // Hover only changes uniforms (colours, intensities): never transparency, maps or anything else
+  // that would make three.js compile new shaders for every material at once, which stalls weaker
+  // GPUs (black frames) and re-sorts instanced meshes (flicker). The rest is darkened, not hidden.
   private paint(x: Entry) {
     const on = this.highlight === x.k;
     const dim = this.highlight !== null && !on;
     const std = x.m as THREE.MeshStandardMaterial;
+    const col = (x.m as THREE.MeshBasicMaterial).color;
+    if (col && x.c) col.copy(x.c).multiplyScalar(dim ? 0.3 : 1);
     if (std.isMeshStandardMaterial && x.e) {
       std.emissive.copy(on ? HL : x.e);
-      std.emissiveIntensity = on ? 0.9 : x.ei;
-      std.emissiveMap = on ? null : x.em;
+      std.emissiveIntensity = on ? (x.em ? 3 : 0.9) : dim ? x.ei * 0.3 : x.ei;
     }
-    x.m.transparent = dim || x.t;
-    x.m.opacity = dim ? 0.15 * (x.o || 1) : x.o;
-    x.m.depthWrite = !dim && !(x.m.blending === THREE.AdditiveBlending);
-    x.m.needsUpdate = true;
   }
 
   setHighlight(h: string | null) {

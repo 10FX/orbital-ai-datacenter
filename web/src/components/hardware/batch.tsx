@@ -14,7 +14,7 @@ import * as THREE from "three";
 export interface HovInfo { k: string; extra: string | ((instanceId?: number) => string); scope: string | null }
 export const HovInfoContext = createContext<HovInfo | null>(null);
 
-interface Entry { obj: Placeholder; hov: HovInfo | null }
+interface Entry { obj: Placeholder; hov: HovInfo | null; /** 0 hidden, 1 detailed, 2 light: kept between refreshes for hysteresis */ level: number }
 interface Group { key: string; geo: THREE.BufferGeometry; lo: THREE.BufferGeometry | null; mat: THREE.Material; entries: Entry[] }
 
 type Enter = (k: string, extra: string, e: ThreeEvent<PointerEvent>, scope: string | null) => void;
@@ -36,7 +36,6 @@ class Store {
     return () => {
       const i = g!.entries.indexOf(e);
       if (i >= 0) g!.entries.splice(i, 1);
-      if (!g!.entries.length) this.groups.delete(key);
       this.changed();
     };
   }
@@ -48,6 +47,9 @@ class Store {
     this.pending = true;
     queueMicrotask(() => {
       this.pending = false;
+      // Empty groups are dropped only here, once the commit is over: a piece removed and added back
+      // in the same commit keeps its group (and its mesh), so nothing blinks.
+      for (const [k, g] of this.groups) if (!g.entries.length) this.groups.delete(k);
       this.structure++;
       this.onStructure?.();
     });
@@ -95,7 +97,10 @@ export function BatchedPiece({ store, geo, lo = null, mat, position, rotation, q
 }) {
   const obj = useMemo(() => new Placeholder(), []);
   const hov = useContext(HovInfoContext);
-  useLayoutEffect(() => store.add(geo, lo, mat, { obj, hov }), [store, geo, lo, mat, hov, obj]);
+  // The hover text may be a new function on every render: update it in place, never re-register.
+  const entry = useMemo<Entry>(() => ({ obj, hov, level: 1 }), [obj]);
+  entry.hov = hov;
+  useLayoutEffect(() => store.add(geo, lo, mat, entry), [store, geo, lo, mat, entry]);
   // Any re-render may have moved it: refresh the instance matrices on the next frame.
   useLayoutEffect(() => {
     store.stamp++;
@@ -153,9 +158,18 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
       const e = w.elements;
       const sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
       const rel = wp.distanceTo(camera.position) / Math.max(1e-6, radius * sc);
-      if (rel > CULL) continue;
+      // 15 % hysteresis around each threshold, so a piece near one does not pop back and forth.
+      const en = es[i];
+      const h = 0.15;
+      const cull = en.level === 0 ? CULL * (1 - h) : CULL * (1 + h);
+      const far = en.level === 2 ? LOD_FAR * (1 - h) : LOD_FAR * (1 + h);
+      if (rel > cull) {
+        en.level = 0;
+        continue;
+      }
       tmp.multiplyMatrices(inv, w);
-      if (lo && rel > LOD_FAR) {
+      en.level = lo && rel > far ? 2 : 1;
+      if (en.level === 2 && lo) {
         lo.setMatrixAt(il.length, tmp);
         il.push(i);
       } else {
