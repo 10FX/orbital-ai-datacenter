@@ -135,11 +135,15 @@ export default function Lab() {
       ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
       : tr(`Too big for its wings, even with ${MAX_WINGS} of them (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× too soft): it is assembled in orbit.`, `Trop grand pour ses ailes, même avec ${MAX_WINGS} ailes (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× trop souples) : il est assemblé en orbite.`)
     : null;
+  const pw = built?.results[0].modules.find((m) => m.kind === "power");
+  const wingsNote = pw && built
+    ? tr(` Each power segment opens ${built.wings} solar wings of ${fmt(pw.wing_len_m, 0)} m.`, ` Chaque segment énergie déploie ${built.wings} ailes solaires de ${fmt(pw.wing_len_m, 0)} m.`)
+    : "";
   const how = built
     ? tr(
         `${built.computeModules} compute modules of ${built.gpusPerModule} GPUs, each with its power and radiator segments, on ${built.trusses.length === 1 ? "one truss" : `${built.trusses.length} parallel trusses`}.`,
         `${built.computeModules} modules de calcul de ${built.gpusPerModule} GPU, chacun avec ses segments énergie et radiateurs, sur ${built.trusses.length === 1 ? "une poutre" : `${built.trusses.length} poutres parallèles`}.`,
-      )
+      ) + wingsNote
     : null;
 
   const builderTop = (
@@ -266,6 +270,7 @@ export default function Lab() {
               >
                 <ConfigPanel
                   scenario={scenario}
+                  segmentWings={assembling ? { wings: built.wings, needed: built.wingsNeeded } : undefined}
                   onChange={(s) => {
                     setScenario(s);
                     setSaved(false);

@@ -25,6 +25,8 @@ export interface StationModule {
   isl_count?: number;
   /** Power and radiator modules: pairs of wings sharing the area (more pairs, shorter and stiffer wings). */
   wing_pairs?: number;
+  /** Fewest wing pairs the sizing may leave (the builder's wing count); it adds pairs, never removes them below this. */
+  wing_pairs_min?: number;
   /** Self-contained cell: id of a preset satellite. */
   cell?: string;
 }

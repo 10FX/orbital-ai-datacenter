@@ -118,16 +118,7 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
   const f = sc.fleet;
   const spread = f.layout === "walker";
   const total = f.planes * f.per_plane;
-  const setTotal = (n: number) => {
-    const t = Math.max(1, Math.round(n));
-    if (!spread) return onChange({ ...f, planes: 1, per_plane: t });
-    const planes = Math.min(f.planes, t);
-    onChange({ ...f, planes, per_plane: Math.ceil(t / planes) });
-  };
-  const setPlanes = (p: number) => {
-    const planes = Math.max(1, Math.min(total, Math.round(p)));
-    onChange({ ...f, planes, per_plane: Math.ceil(total / planes), phasing: Math.min(f.phasing, planes - 1) });
-  };
+  const int = (v: number) => Math.max(1, Math.round(v));
   const nodes = r?.fleet.nodes ?? total;
   const gap = r?.fleet.neighbour_km ?? 0;
   const linked = nodes <= 1 || (rangeKm > 0 && gap <= rangeKm);
@@ -155,7 +146,7 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
       </div>
       <div className="field">
         <div className="og-mode">
-          <button className={spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "walker", planes: Math.min(f.planes, total) || 1 })}>
+          <button className={spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "walker" })}>
             {tr("Spread around the Earth", "Répartis autour de la Terre")}
           </button>
           <button className={!spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "cluster", planes: 1, per_plane: total })}>
@@ -163,18 +154,26 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
           </button>
         </div>
       </div>
-      <Slider label={tr("Satellites", "Satellites")} value={total} min={1} max={2000} log onChange={setTotal} />
       {spread ? (
-        <Slider
-          label={tr("Orbital planes", "Plans orbitaux")}
-          value={f.planes}
-          min={1}
-          max={Math.max(2, Math.min(40, total))}
-          onChange={setPlanes}
-          hint={tr("Planes are rings at different angles around the Earth. More planes cover more of the sky; fewer keep neighbours close enough for their lasers.", "Les plans sont des anneaux inclinés différemment autour de la Terre. Plus de plans couvrent plus de ciel ; moins de plans gardent les voisins à portée de laser.")}
-        />
+        <>
+          <Slider
+            label={tr("Orbital planes", "Plans orbitaux")}
+            value={f.planes}
+            min={1}
+            max={40}
+            onChange={(v) => {
+              const planes = int(v);
+              onChange({ ...f, planes, phasing: Math.min(f.phasing, planes - 1) });
+            }}
+            hint={tr("Rings at different angles around the Earth.", "Des anneaux inclinés différemment autour de la Terre.")}
+          />
+          <Slider label={tr("Satellites per plane", "Satellites par plan")} value={f.per_plane} min={1} max={200} log onChange={(v) => onChange({ ...f, per_plane: int(v) })} />
+        </>
       ) : (
-        <Slider label={t.config.spacing} unit="km" value={f.cluster_spacing_km} min={0.1} max={500} step={0.1} onChange={(v) => onChange({ ...f, cluster_spacing_km: v })} hint={tr("Distance between neighbours in the formation.", "Distance entre voisins dans la formation.")} />
+        <>
+          <Slider label={tr("Satellites", "Satellites")} value={f.per_plane} min={1} max={200} log onChange={(v) => onChange({ ...f, planes: 1, per_plane: int(v) })} />
+          <Slider label={t.config.spacing} unit="km" value={f.cluster_spacing_km} min={0.1} max={500} step={0.1} onChange={(v) => onChange({ ...f, cluster_spacing_km: v })} hint={tr("Distance between neighbours in the formation.", "Distance entre voisins dans la formation.")} />
+        </>
       )}
       <div className={`og-fleet-sum ${linked ? "ok" : "bad"}`}>
         <b className="num">
@@ -190,7 +189,7 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
               ? tr("No laser terminal: they cannot talk to each other.", "Pas de terminal laser : ils ne peuvent pas se parler.")
               : linked
                 ? tr(`Lasers reach ${fmt(rangeKm, 0)} km: neighbours are linked.`, `Les lasers portent à ${fmt(rangeKm, 0)} km : les voisins sont reliés.`)
-                : tr(`Lasers reach only ${fmt(rangeKm, 0)} km: neighbours are out of range. Add satellites or fewer planes.`, `Les lasers ne portent qu'à ${fmt(rangeKm, 0)} km : les voisins sont hors de portée. Ajoutez des satellites ou réduisez les plans.`)}
+                : tr(`Lasers reach only ${fmt(rangeKm, 0)} km: neighbours are out of range. Add satellites per plane.`, `Les lasers ne portent qu'à ${fmt(rangeKm, 0)} km : les voisins sont hors de portée. Ajoutez des satellites par plan.`)}
           </span>
         ) : null}
       </div>

@@ -3,7 +3,7 @@
 // (Earth of radius 1 at the origin) and as the backdrop of the satellite view
 // (Earth far below, at the angular size it has from the satellite's altitude).
 import { useLoader, useThree } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 
 const BASE = import.meta.env.BASE_URL;
@@ -15,32 +15,34 @@ const SD = [
   `${BASE}textures/earth_specular_2048.jpg`,
   `${BASE}textures/earth_normal_2048.jpg`,
 ];
-// NASA sets (4096 px on high, 8192 px on ultra), WebP: Blue Marble Next Generation day colour,
+// NASA sets (2048 px for the landing hero, 4096 px on high, 8192 px on ultra), WebP: Blue Marble Next Generation day colour,
 // Black Marble 2016 city lights, and one map packing GEBCO relief (R), roughness (G, low on the
 // oceans) and clouds (B). Built by web/scripts/make_earth_textures.py.
 const HD = (n: number) => [`${BASE}textures/earth_day_${n}.webp`, `${BASE}textures/earth_night_${n}.webp`, `${BASE}textures/earth_relief_${n}.webp`];
 
 /** Earth textures: the light 2048 px set, or the NASA set at 4096 or 8192 px (8192 only where the GPU takes it). */
-export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048) {
+export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048, nasa2048 = false) {
   const max = useThree((s) => s.gl.capabilities.maxTextureSize);
   const n = res === 8192 && max < 8192 ? 4096 : res;
+  // The NASA set also exists at 2048 px: light enough to reach the GPU at once (the landing hero uses it).
+  const nasa = n > 2048 || nasa2048;
   // The NASA sets are big WebP files: decoding them as <img> blocks the page for about a second when
   // they reach the GPU. ImageBitmapLoader decodes them off the main thread instead.
   const bitmaps = useLoader(
     THREE.ImageBitmapLoader,
-    n === 2048 ? [] : HD(n),
+    nasa ? HD(n) : [],
     (l) => (l as THREE.ImageBitmapLoader).setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }),
   ) as ImageBitmap[];
-  const sd = useLoader(THREE.TextureLoader, n === 2048 ? SD : []);
+  const sd = useLoader(THREE.TextureLoader, nasa ? [] : SD);
   const tex = useMemo(() => {
-    if (n === 2048) return sd;
+    if (!nasa) return sd;
     return bitmaps.map((b) => {
       const t = new THREE.Texture(b);
       t.flipY = false;
       t.needsUpdate = true;
       return t;
     });
-  }, [n, sd, bitmaps]);
+  }, [nasa, sd, bitmaps]);
   const [day, night] = tex;
   day.colorSpace = THREE.SRGBColorSpace;
   night.colorSpace = THREE.SRGBColorSpace;
@@ -49,6 +51,28 @@ export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048) {
     t.userData.res = n;
   }
   return tex;
+}
+
+/** The Earth shader takes close to a second to compile, and WebGL would block the page while it does.
+ *  This compiles it in the background (KHR_parallel_shader_compile, via compileAsync) and says when it
+ *  can be drawn without a stall. */
+export function useCompiled(material: THREE.Material) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
+  const [ok, setOk] = useState<THREE.Material | null>(null);
+  useEffect(() => {
+    let live = true;
+    const probe = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), material);
+    gl.compileAsync(probe, camera, scene)
+      .catch(() => undefined)
+      .then(() => live && setOk(material))
+      .finally(() => probe.geometry.dispose());
+    return () => {
+      live = false;
+    };
+  }, [gl, camera, scene, material]);
+  return ok === material;
 }
 
 const surfaceVertex = /* glsl */ `
@@ -97,7 +121,10 @@ const surfaceFragment = /* glsl */ `
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
                mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
-  float fbm(vec3 p) { float a = 0.5, t = 0.0; for (int i = 0; i < 4; i++) { t += a * vnoise(p); p *= 2.03; a *= 0.5; } return t; }
+  // The octave count is a uniform so the shader compiler keeps a loop instead of unrolling six
+  // inlined copies of it (that unrolling made the shader take close to a second to compile).
+  uniform int octaves;
+  float fbm(vec3 p) { float a = 0.5, t = 0.0; for (int i = 0; i < 8; i++) { if (i >= octaves) break; t += a * vnoise(p); p *= 2.03; a *= 0.5; } return t; }
   // Packed map: relief in R, roughness in G (smooth = ocean), clouds in B.
   float cloudAt(vec2 uv) { return texture2D(cloudMap, uv).b; }
   float detailFade() { return 1.0 - smoothstep(0.25, 1.0, length(fwidth(vObj)) * 900.0); }
@@ -136,7 +163,7 @@ const surfaceFragment = /* glsl */ `
     float cover = clouds;
     // Relief inside a cloud (cauliflower tops catch more light than the hollows between them).
     float puff = 0.5;
-    #ifdef HD
+    #ifdef DETAIL
     float fade = detailFade();
     if (fade > 0.0) {
       float d1 = fbm(vObj * 900.0);
@@ -219,7 +246,8 @@ export function makeEarthMaterial(tex: THREE.Texture[], sunDir: THREE.Vector3) {
   // The HD set packs relief, roughness and clouds in one map, bound to all three slots.
   const [day, night, clouds, spec, normal] = hd ? [tex[0], tex[1], tex[2], tex[2], tex[2]] : tex;
   return new THREE.ShaderMaterial({
-    defines: hd ? { HD: "" } : {},
+    // DETAIL: noise below the texture's pixels, for close views; the light 2048 set (landing globe, seen whole) skips it.
+    defines: hd ? (day.userData.res > 2048 ? { HD: "", DETAIL: "" } : { HD: "" }) : {},
     uniforms: {
       dayMap: { value: day },
       nightMap: { value: night },
@@ -231,6 +259,7 @@ export function makeEarthMaterial(tex: THREE.Texture[], sunDir: THREE.Vector3) {
       nightGain: { value: 2.2 },
       hazeGain: { value: 0.9 },
       texRes: { value: (day.userData.res as number) || 4096 },
+      octaves: { value: 4 },
       orbitView: { value: 0 },
     },
     vertexShader: surfaceVertex,

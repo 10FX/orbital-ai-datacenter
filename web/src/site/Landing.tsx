@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MotionConfig, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { MotionConfig, motion, useInView, useScroll, useSpring, useTransform } from "motion/react";
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
@@ -12,7 +12,6 @@ import { tr } from "../i18n/tr";
 import { itemName } from "../i18n/domain";
 import { STATUS_LABEL } from "../i18n/projects";
 import { flatten, launchKind } from "../app/launch";
-import { useGraphics } from "../components/graphics";
 import { CATEGORIES } from "../pages/componentSpecs";
 import { CountUp, Marquee, Reveal, RevealImg, ScrollText, Words, ease } from "./motion";
 import "./landing.css";
@@ -149,13 +148,10 @@ function Nav() {
   );
 }
 
-/** Earth textures the hero globe will ask for at the current graphics level, fetched as early as possible. */
+/** The hero globe's chunk and its light Earth textures, fetched as soon as the landing loads. */
 function usePreloadEarth() {
-  const { gfx } = useGraphics();
   useState(() => {
-    const n = gfx.earthRes;
-    const files = n === 2048 ? ["earth_atmos_2048.jpg", "earth_lights_2048.png", "earth_clouds_1024.jpg", "earth_specular_2048.jpg", "earth_normal_2048.jpg"] : [`earth_day_${n}.webp`, `earth_night_${n}.webp`, `earth_relief_${n}.webp`];
-    for (const f of files) new Image().src = `${import.meta.env.BASE_URL}textures/${f}`;
+    for (const k of ["day", "night", "relief"]) new Image().src = `${import.meta.env.BASE_URL}textures/earth_${k}_2048.webp`;
     void loadGlobe();
     return true;
   });
@@ -176,24 +172,15 @@ function HeroGlobe({ onReady }: { onReady: () => void }) {
   );
 }
 
-/** Uploading the Earth to the GPU stalls the page for a moment. The hero text and figures play first;
- *  the globe is only mounted once they have settled (or at once with reduced motion), so the stall lands
- *  on a still page, then the globe fades in. */
+/** The globe mounts with the page and fades in as soon as its first frames are drawn (at most 2.5 s). */
 function useGlobeStage() {
-  const reduce = useReducedMotion();
-  const [mount, setMount] = useState(false);
   const [ready, setReady] = useState(false);
   const done = useCallback(() => setReady(true), []);
   useEffect(() => {
-    const id = setTimeout(() => setMount(true), reduce ? 0 : 2100);
+    const id = setTimeout(done, 2500);
     return () => clearTimeout(id);
-  }, [reduce]);
-  useEffect(() => {
-    if (!mount) return;
-    const id = setTimeout(done, 3000);
-    return () => clearTimeout(id);
-  }, [mount, done]);
-  return { mount, ready, done };
+  }, [done]);
+  return { mount: true, ready, done };
 }
 
 function Hero({ f, a }: { f: Figures; a: Answer }) {
@@ -218,7 +205,7 @@ function Hero({ f, a }: { f: Figures; a: Answer }) {
   return (
     <section className="hero" ref={ref}>
       <motion.div className="hero-globe" style={{ y: globeY, scale: globeS, opacity: fade }}>
-        <motion.div className="hero-globe-in" initial={{ opacity: 0, scale: 0.96 }} animate={globe.ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }} transition={{ duration: 1.8, ease }}>
+        <motion.div className="hero-globe-in" initial={{ opacity: 0, scale: 0.96 }} animate={globe.ready ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.96 }} transition={{ duration: 1.2, ease }}>
           {globe.mount && <HeroGlobe onReady={globe.done} />}
         </motion.div>
       </motion.div>

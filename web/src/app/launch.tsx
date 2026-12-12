@@ -3,7 +3,7 @@
 // assembled kind as a "station" of docked modules; the site never uses that word.
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
-import { assemblyReason, stationFromScenario } from "../assembly/fromScenario";
+import { MAX_WINGS, assemblyReason, stationFromScenario } from "../assembly/fromScenario";
 import { catalog } from "../engine/catalog";
 import { fmt } from "../format";
 import { tr } from "../i18n/tr";
@@ -52,6 +52,8 @@ export function asAssembled(sc: Scenario): Scenario {
     satellite: {
       ...s, gpu_count: Math.max(1, Math.round(s.gpu_count / cells)), solar_kw: per(s.solar_kw), radiator_m2: per(s.radiator_m2), battery_kwh: per(s.battery_kwh),
       isl_count: s.isl_count > 0 ? each(s.isl_count) : 0, thruster_count: s.thruster_count > 0 ? each(s.thruster_count) : 0,
+      // A ~100 kW module flies a few wings; the builder's count is per power segment of the whole station.
+      solar_wings: Math.min(s.solar_wings, MAX_WINGS),
     },
   };
 }

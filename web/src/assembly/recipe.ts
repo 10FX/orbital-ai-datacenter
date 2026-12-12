@@ -14,6 +14,8 @@ export interface Recipe {
   gpus: number;
   /** Self-contained cell: id of a preset satellite. */
   cell: string;
+  /** Solar wing pairs on each power segment, at least (more are added if the wings are too soft). */
+  wing_pairs?: number;
 }
 
 export const DEFAULT_RECIPE: Recipe = { layout: "interleaved", count: 4, gpus: 400, cell: "ref_100kw" };
@@ -24,7 +26,7 @@ const uid = () => `r${++uidN}`;
 /** Modules in order along the truss; power and radiators get first-guess sizes. */
 function layoutModules(r: Recipe, kwPerCompute: number): StationModule[] {
   const n = Math.max(1, Math.round(r.count));
-  const P = (): StationModule => ({ uid: uid(), kind: "power", side: 1, solar_kw: kwPerCompute * 1.25, wing_pairs: 4 });
+  const P = (): StationModule => ({ uid: uid(), kind: "power", side: 1, solar_kw: kwPerCompute * 1.25, wing_pairs: Math.max(1, Math.round(r.wing_pairs ?? 4)), wing_pairs_min: r.wing_pairs });
   const R = (): StationModule => ({ uid: uid(), kind: "radiator", side: 1, radiator_m2: kwPerCompute * 1.2, wing_pairs: 2 });
   const C = (): StationModule => ({ uid: uid(), kind: "compute", side: -1, gpus: Math.max(1, Math.round(r.gpus)) });
   const K = (): StationModule => ({ uid: uid(), kind: "core", side: -1, thrusters: 4 });
@@ -66,7 +68,7 @@ export function sizeStation(base: Omit<Assembly, "modules">, modules: StationMod
         if (m.kind === "core") return { ...m, thrusters: Math.max(2, Math.ceil((m.thrusters ?? 4) * check("reboost") * 1.1)) };
         if (!res || (m.kind !== "power" && m.kind !== "radiator")) return m;
         const pairs = res.wing_mode_hz ? Math.max(1, Math.ceil((m.wing_pairs ?? 1) * (floor / res.wing_mode_hz) * 1.02 - 1e-9)) : m.wing_pairs;
-        const keep = Math.max(pairs ?? 1, 1);
+        const keep = Math.max(pairs ?? 1, m.wing_pairs_min ?? 1, 1);
         if (m.kind === "power") return { ...m, solar_kw: round(m.solar_kw! * pScale, 10), wing_pairs: keep };
         return { ...m, radiator_m2: round(m.radiator_m2! * hScale, 10), wing_pairs: keep };
       }),

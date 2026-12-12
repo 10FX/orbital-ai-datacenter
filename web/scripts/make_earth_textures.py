@@ -6,7 +6,7 @@ Download these into <nasa_dir> first (base https://assets.science.nasa.gov/conte
   bath.jpg  images/bmng/bathymetry/gebco_08_rev_bath_21600x10800.jpg         (GEBCO bathymetry, used as ocean mask)
 Clouds come from the B channel of the previous three.js packed map (also NASA Blue Marble).
 Usage: python -I make_textures.py <nasa_dir> <old_packed_4096.jpg> <out_dir>
-Outputs, for N in 4096 and 8192:
+Outputs, for N in 2048, 4096 and 8192:
   earth_day_N.webp    Blue Marble Next Generation, June 2004 (no baked relief shading)
   earth_night_N.webp  Black Marble 2016 (VIIRS city lights)
   earth_relief_N.webp R = elevation (GEBCO), G = roughness (low on oceans), B = clouds
@@ -31,7 +31,7 @@ def load(name, size, mode="RGB"):
 
 clouds_old = Image.open(old_packed).split()[2]
 
-for n in (4096, 8192):
+for n in (2048, 4096, 8192):
     day = load("day.jpg", n)
     # Light sharpening to keep coastlines crisp after the down-scale.
     day = day.filter(ImageFilter.UnsharpMask(radius=1.2, percent=40, threshold=2))

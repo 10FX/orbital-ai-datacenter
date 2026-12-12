@@ -14,7 +14,11 @@ import * as THREE from "three";
 export interface HovInfo { k: string; extra: string | ((instanceId?: number) => string); scope: string | null }
 export const HovInfoContext = createContext<HovInfo | null>(null);
 
-interface Entry { obj: Placeholder; hov: HovInfo | null; /** 0 hidden, 1 detailed, 2 light: kept between refreshes for hysteresis */ level: number }
+interface Entry {
+  obj: Placeholder; hov: HovInfo | null; /** 0 hidden, 1 detailed, 2 light: kept between refreshes for hysteresis */ level: number;
+  /** Matrix in the <Batch> root's frame, so the whole batch can move (the Orbit page flies it) without a refresh. */
+  local?: THREE.Matrix4;
+}
 interface Group { key: string; geo: THREE.BufferGeometry; lo: THREE.BufferGeometry | null; mat: THREE.Material; entries: Entry[] }
 
 type Enter = (k: string, extra: string, e: ThreeEvent<PointerEvent>, scope: string | null) => void;
@@ -111,6 +115,7 @@ export function BatchedPiece({ store, geo, lo = null, mat, position, rotation, q
 const tmp = new THREE.Matrix4();
 const inv = new THREE.Matrix4();
 const wp = new THREE.Vector3();
+const camL = new THREE.Vector3();
 
 // Screen-size thresholds, as distance / (bounding radius x scale): beyond LOD_FAR the light
 // version is drawn, beyond CULL the piece is under a pixel and is skipped.
@@ -150,14 +155,19 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     if (fresh) r.updateWorldMatrix(true, true);
     inv.copy(r.matrixWorld).invert();
     const es = g.entries;
-    if (fresh) for (let i = 0; i < es.length; i++) es[i].obj.refresh();
+    if (fresh) for (let i = 0; i < es.length; i++) {
+      es[i].obj.refresh();
+      (es[i].local ??= new THREE.Matrix4()).multiplyMatrices(inv, es[i].obj.matrixWorld);
+    }
+    // Levels are picked in the root's frame: the camera is brought into it.
+    camL.copy(camera.position).applyMatrix4(inv);
     const ih: number[] = [], il: number[] = [];
     for (let i = 0; i < es.length && i < n; i++) {
-      const w = es[i].obj.matrixWorld;
+      const w = es[i].local ?? es[i].obj.matrixWorld;
       wp.setFromMatrixPosition(w);
       const e = w.elements;
       const sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
-      const rel = wp.distanceTo(camera.position) / Math.max(1e-6, radius * sc);
+      const rel = wp.distanceTo(camL) / Math.max(1e-6, radius * sc);
       // 15 % hysteresis around each threshold, so a piece near one does not pop back and forth.
       const en = es[i];
       const h = 0.15;
@@ -167,7 +177,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
         en.level = 0;
         continue;
       }
-      tmp.multiplyMatrices(inv, w);
+      tmp.copy(w);
       en.level = lo && rel > far ? 2 : 1;
       if (en.level === 2 && lo) {
         lo.setMatrixAt(il.length, tmp);
@@ -214,9 +224,13 @@ class Frozen extends THREE.Group {
   private seen = -1;
   // The parent passes force=true every frame (its own matrix is re-composed each frame), so it is
   // ignored: anything that really moves this tree re-renders it, which moves the stamp.
+  private parentSeen = new THREE.Matrix4();
   override updateMatrixWorld() {
-    if (this.store && this.seen === this.store.stamp) return;
+    // The whole tree did move when its parent did (the Orbit page flies the hardware around the Earth).
+    const moved = !!this.parent && !this.parentSeen.equals(this.parent.matrixWorld);
+    if (!moved && this.store && this.seen === this.store.stamp) return;
     if (this.store) this.seen = this.store.stamp;
+    if (this.parent) this.parentSeen.copy(this.parent.matrixWorld);
     super.updateMatrixWorld(true);
   }
 }

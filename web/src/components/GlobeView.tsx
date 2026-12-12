@@ -14,24 +14,28 @@ import { t } from "../i18n";
 import Effects from "./Effects";
 import GraphicsHud from "./GraphicsHud";
 import { useGraphics } from "./graphics";
-import { isMobile, makeAtmosphereMaterial, makeEarthMaterial, useEarthTextures, useGlowTexture } from "./earth";
+import { isMobile, makeAtmosphereMaterial, makeEarthMaterial, useCompiled, useEarthTextures, useGlowTexture } from "./earth";
 
 const R = catalog.physics.earth_radius_km;
 export const SUN = new THREE.Vector3(1, 0.15, 0.25).normalize();
 const MAX_DRAWN = 6000;
 
-export function Earth({ timeRef }: { timeRef: React.MutableRefObject<number> }) {
+export function Earth({ timeRef, light = false, onReady }: { timeRef: React.MutableRefObject<number>; light?: boolean; onReady?: () => void }) {
   const { gfx } = useGraphics();
-  const tex = useEarthTextures(gfx.earthRes);
+  // light: the 2048 px NASA set, so the landing globe shows up at once (the 4K/8K sets stall the page for about a second).
+  const tex = useEarthTextures(light ? 2048 : gfx.earthRes, light);
   const mesh = useRef<THREE.Mesh>(null);
   const material = useMemo(() => makeEarthMaterial(tex, SUN), [tex]);
+  const shown = useCompiled(material);
+  const frames = useRef(0);
   useFrame(() => {
+    if (shown && frames.current++ === 2) onReady?.();
     // Earth turns under the inertial orbits: 360 deg per sidereal day. Clouds drift slowly.
     if (mesh.current) mesh.current.rotation.y = (timeRef.current / 86164) * Math.PI * 2;
     material.uniforms.cloudShift.value = (timeRef.current / 86164) * 0.02;
   });
   return (
-    <mesh ref={mesh} material={material}>
+    <mesh ref={mesh} material={material} visible={shown}>
       <sphereGeometry args={[1, gfx.earthSeg[0], gfx.earthSeg[1]]} />
     </mesh>
   );
@@ -276,14 +280,6 @@ const CAM_TO = new THREE.Vector3(0.4, 1.25, 3.9);
 const CAM_HERO = new THREE.Vector3(1.6, 1.25, 3.9);
 
 /** Calls back once the Earth's textures are on the GPU and a few frames have been drawn. */
-function Ready({ onReady }: { onReady?: () => void }) {
-  const n = useRef(0);
-  useFrame(() => {
-    if (n.current++ === 3) onReady?.();
-  });
-  return null;
-}
-
 export default function GlobeView({ scenario, result, variant = "full", speed: speedProp, onReady }: {
   scenario: Scenario;
   result: ScenarioResult;
@@ -320,8 +316,7 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
         <Stars key={gfx.stars} radius={90} depth={40} count={Math.round((mobile ? 3000 : 7000) * gfx.stars)} factor={3.2} saturation={0.2} fade speed={0.3} />
         <Sun />
         <Suspense fallback={null}>
-          <Earth timeRef={timeRef} />
-          <Ready onReady={onReady} />
+          <Earth timeRef={timeRef} light={hero} onReady={onReady} />
         </Suspense>
         <Atmosphere />
         <OrbitLines slots={slots} />

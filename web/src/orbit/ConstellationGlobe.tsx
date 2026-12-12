@@ -13,6 +13,15 @@ import { useGraphics } from "../components/graphics";
 import { isMobile } from "../components/earth";
 import type { ScenarioResult } from "../engine/scenario";
 import { groupSlots, pairRangeKm, thin, type OrbitGroup } from "./constellation";
+import { SatelliteHardware } from "../components/hardware/Satellite";
+import { StationCells } from "../components/hardware/Station";
+import { SUN_DIR } from "../components/hardware/scene";
+import { KitProvider, useKit } from "../components/hardware/kit";
+import { HoverProvider, type HoverApi } from "../components/hardware/parts";
+import { Batch } from "../components/hardware/batch";
+
+const NO_HOVER: HoverApi = { enter: () => undefined, leave: () => undefined };
+const noop = () => undefined;
 
 const R = catalog.physics.earth_radius_km;
 const MAX_PER_GROUP = 3000;
@@ -116,7 +125,7 @@ function makeSatGeometry() {
   return merged;
 }
 
-function FleetModels({ count, posRef, spanR }: { count: number; posRef: React.MutableRefObject<Float32Array | null>; spanR: number }) {
+function FleetModels({ count, posRef, spanR, skipFirst = false }: { count: number; posRef: React.MutableRefObject<Float32Array | null>; spanR: number; skipFirst?: boolean }) {
   const geo = useMemo(makeSatGeometry, []);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.45 }), []);
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -130,7 +139,7 @@ function FleetModels({ count, posRef, spanR }: { count: number; posRef: React.Mu
     const im = mesh.current, pos = posRef.current;
     if (!im || !pos) return;
     let n = 0;
-    for (let i = 0; i < count && i * 3 + 2 < pos.length; i++) {
+    for (let i = skipFirst ? 1 : 0; i < count && i * 3 + 2 < pos.length; i++) {
       p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
       const d = p.distanceTo(camera.position);
       if (d > 0.45) continue;
@@ -142,6 +151,55 @@ function FleetModels({ count, posRef, spanR }: { count: number; posRef: React.Mu
     im.instanceMatrix.needsUpdate = true;
   });
   return <instancedMesh ref={mesh} args={[geo, mat, Math.max(1, count)]} frustumCulled={false} />;
+}
+
+/**
+ * The followed satellite drawn with the builder's hardware (racks, wings, radiators, thrusters…)
+ * at real size, riding its orbit: its belly toward the Earth and its wings toward the sun, as in
+ * the Satellites view. Model units are metres; one scene unit is the Earth's radius.
+ */
+function FollowedHardware({ posRef, scenario, result }: { posRef: { current: Float32Array | null }; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
+  const g = useRef<THREE.Group>(null);
+  const kit = useKit(null);
+  const station = scenario.node.type === "station";
+  // Model frame: +Y away from the Earth, the sun along SUN_DIR.
+  const local = useMemo(() => {
+    const y = new THREE.Vector3(0, 1, 0);
+    const z = new THREE.Vector3().crossVectors(SUN_DIR, y).normalize();
+    const x = new THREE.Vector3().crossVectors(y, z);
+    return new THREE.Matrix4().makeBasis(x, y, z);
+  }, []);
+  const m = useMemo(() => new THREE.Matrix4(), []);
+  const up = useMemo(() => new THREE.Vector3(), []);
+  const ax = useMemo(() => new THREE.Vector3(), []);
+  const az = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const pos = posRef.current, o = g.current;
+    if (!pos || pos.length < 3 || !o) return;
+    o.position.set(pos[0], pos[1], pos[2]);
+    up.copy(o.position).normalize();
+    az.crossVectors(SUN, up);
+    if (az.lengthSq() < 1e-8) az.set(0, 0, 1);
+    az.normalize();
+    ax.crossVectors(up, az);
+    m.makeBasis(ax, up, az).multiply(local.clone().invert());
+    o.quaternion.setFromRotationMatrix(m);
+  });
+  const body = useMemo(
+    () => (station ? <StationCells s={result.sat} design={scenario.satellite} cells={result.node.cells} /> : <SatelliteHardware s={result.sat} design={scenario.satellite} />),
+    [station, result.sat, result.node.cells, scenario.satellite],
+  );
+  return (
+    <group ref={g} scale={1 / (R * 1000)}>
+      <Suspense fallback={null}>
+        <KitProvider value={kit}>
+          <HoverProvider value={NO_HOVER}>
+            <Batch enter={null} leave={noop}>{body}</Batch>
+          </HoverProvider>
+        </KitProvider>
+      </Suspense>
+    </group>
+  );
 }
 
 /** Keeps the near plane close when the camera skims the fleet, without losing depth far out. */
@@ -173,11 +231,12 @@ function Follow({ focus, posRefs, spanR }: {
     if (!pos || pos.length < 3) return;
     p.set(pos[0], pos[1], pos[2]);
     if (!last.current) {
-      // Fly in: a few wingspans away, a little above and behind, Earth in the background.
+      // Fly in: a few spans away on the sun's side, a little above, so the lit face of the
+      // wings shows and the Earth's limb runs behind.
       const s = spanR[focus] ?? 1e-5;
       const up = p.clone().normalize();
-      const side = new THREE.Vector3(0, 1, 0).cross(up).normalize();
-      camera.position.copy(p).addScaledVector(up, s * 1.6).addScaledVector(side, s * 3.2);
+      const dir = SUN.clone().multiplyScalar(0.8).addScaledVector(up, 0.5).add(new THREE.Vector3(0, 1, 0).cross(up).normalize().multiplyScalar(0.35)).normalize();
+      camera.position.copy(p).addScaledVector(dir, s * 3.2);
       controls.target.copy(p);
       controls.update();
       last.current = p.clone();
@@ -262,7 +321,8 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
               tint={warn ? [1.9, 1.05, 0.25] : tintOf(g.color)}
               posOut={posRefs[i]}
             />
-            {shown[i].length ? <FleetModels count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} /> : null}
+            {shown[i].length ? <FleetModels count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} skipFirst={following && focus === i} /> : null}
+            {following && focus === i && shown[i].length && r ? <FollowedHardware posRef={posRefs[i]} scenario={g.scenario} result={r} /> : null}
           </group>
         );
       })}
