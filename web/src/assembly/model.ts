@@ -104,6 +104,8 @@ export interface Check {
   upper: boolean;
   ratio: number;
   detail: [string, string];
+  /** A heritage marker (what has been done before), not physics: shown, never blocks. */
+  soft?: boolean;
 }
 
 export interface AssemblyResult {
@@ -298,8 +300,8 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
   return out;
 }
 
-const lim = (id: string, label: [string, string], value: number, limit: number, unit: string, upper: boolean, detail: [string, string]): Check => ({
-  id, label, value, limit, unit, upper, detail,
+const lim = (id: string, label: [string, string], value: number, limit: number, unit: string, upper: boolean, detail: [string, string], soft = false): Check => ({
+  id, label, value, limit, unit, upper, detail, soft,
   ratio: upper ? value / Math.max(1e-12, limit) : value > 0 ? limit / value : Infinity,
 });
 
@@ -562,11 +564,11 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
     lim("module_length", ["Longest module vs fairing", "Module le plus long vs coiffe"], longest, launcher.fairing_height_m, "m", true,
       ["Stowed length in the fairing (90 % of its diameter usable).", "Longueur repliée dans la coiffe (90 % du diamètre utilisable)."]),
     lim("station_mass", ["Assembly experience (ISS mass)", "Expérience d'assemblage (masse de l'ISS)"], total / 1000, SL.iss_mass_t, "t", true,
-      ["Mass assembled in orbit compared with the ISS (~420 t).", "Masse assemblée en orbite comparée à l'ISS (~420 t)."]),
+      ["Mass assembled in orbit compared with the ISS (~420 t). A marker of what has been done, not a physical limit: nothing stops assembling more as long as the stiffness, attitude, docking and launch checks hold.", "Masse assemblée en orbite comparée à l'ISS (~420 t). Un repère de ce qui a déjà été fait, pas une limite physique : rien n'empêche d'assembler plus tant que la rigidité, l'attitude, l'amarrage et les lancements tiennent."], true),
     lim("station_span", ["Assembled span", "Envergure assemblée"], span, SL.max_rigid_span_m, "m", true,
-      ["Longest dimension, truss or wings.", "Plus grande dimension, poutre ou ailes."]),
+      ["Longest dimension, truss or wings, against the size where large flexible structures have been flown so far. The physics is in the bending-mode checks above: this one is a marker, it does not block.", "Plus grande dimension, poutre ou ailes, comparée à la taille des grandes structures souples déjà construites. La physique est dans les vérifications de modes de flexion : celle-ci est un repère, elle ne bloque pas."], true),
     lim("station_debris", ["Debris impacts per year", "Impacts de débris par an"], debrisFlux(a.altitude_km, cat) * (areaTotal / 1e6), SL.max_debris_hits_per_year, "hits/yr", true,
-      ["Untracked 1–10 cm debris on all the area.", "Débris de 1 à 10 cm non suivis sur toute la surface."]),
+      ["Untracked 1–10 cm debris on all the area. Each hit means an inspection or a module swap: an operations cost, not a wall.", "Débris de 1 à 10 cm non suivis sur toute la surface. Chaque impact demande une inspection ou un échange de module : un coût d'exploitation, pas un mur."], true),
   ];
   // Unit tweak: report docking moments in kN·m.
   const dm = checks.find((c) => c.id === "docking_moment")!;

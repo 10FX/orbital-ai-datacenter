@@ -3,7 +3,7 @@
 // pieces at once, and dims the rest, without rebuilding any geometry.
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
+import { brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
 
 export interface MatDef {
   color?: string;
@@ -169,9 +169,11 @@ export const LOOKS = {
   harnessOrange: { color: "#d97a2b", metalness: 0.1, roughness: 0.7 },
   glass: { color: "#1a2333", metalness: 0.9, roughness: 0.08 },
   batteryCase: { color: "#5a616d", metalness: 0.55, roughness: 0.5 },
-  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.5, clearcoat: 1, clearcoatRoughness: 0.06, metalness: 0.35, roughness: 1, color: "#8da3d6", front: true },
-  solarBack: { color: "#d9dce2", metalness: 0.1, roughness: 0.8, front: true },
-  radiatorPanel: { map: radiatorTexture, bumpMap: radiatorHeight, bumpScale: 2, metalness: 0.05, roughness: 0.55, color: "#ffffff", front: true },
+  // Cover glass over the cells: a clear coat that catches the sun, satin metal under it.
+  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.6, clearcoat: 1, clearcoatRoughness: 0.04, metalness: 0.45, roughness: 1, color: "#b4c0e0", front: true },
+  solarBack: { map: solarBackTexture, metalness: 0.15, roughness: 0.6, color: "#ffffff", front: true },
+  // Z-93 white paint is a matte, almost perfectly diffuse coating.
+  radiatorPanel: { map: radiatorTexture, bumpMap: radiatorHeight, bumpScale: 2, metalness: 0, roughness: 0.82, color: "#ffffff", front: true },
   mli: { map: mliTexture, bumpMap: mliHeight, bumpScale: 2.5, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
   mliSilver: { map: mliTexture, bumpMap: mliHeight, bumpScale: 2.5, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
   trayCompute: { map: () => trayTexture("compute"), emissiveMap: () => trayTexture("compute", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },

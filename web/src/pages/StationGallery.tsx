@@ -299,7 +299,7 @@ export default function StationGallery({ onOpen }: Props) {
           <div className="ccards">
             {stations.map(({ sc, b, name }) => {
               const r = b.merged;
-              const bad = r.checks.filter((c) => c.ratio > 1).sort((x, y) => y.ratio - x.ratio);
+              const bad = r.checks.filter((c) => c.ratio > 1 && !c.soft).sort((x, y) => y.ratio - x.ratio);
               return (
                 <motion.button key={name} layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(sc), name })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
                   <div className="ccard-top">
