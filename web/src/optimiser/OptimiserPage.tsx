@@ -6,6 +6,7 @@ import { nameFor } from "../app/autoName";
 import { catalog } from "../engine/catalog";
 import type { Scenario } from "../engine/types";
 import ParetoView from "../components/ParetoView";
+import LiveSearch from "./LiveSearch";
 import Seg from "../ui/Seg";
 import { busd, fmt, power, usd } from "../format";
 import { itemName, limitLabel } from "../i18n/domain";
@@ -302,6 +303,17 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               );
             })}
           </div>
+        </section>
+
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("Search it yourself", "Lancer la recherche vous-même")}</h2>
+          <p className="st-note op-note">
+            {tr(
+              "The same NSGA-II search as the published study, running in your browser with your model, assumptions and parts. It starts from one design per architecture and evolves 100 designs at a time.",
+              "La même recherche NSGA-II que l'étude publiée, dans votre navigateur, avec votre modèle, vos hypothèses et vos pièces. Elle part d'un design par architecture et fait évoluer 100 designs à la fois.",
+            )}
+          </p>
+          <LiveSearch model={q.model} strict={q.heritage} minTrl={q.provenOnly ? 7 : 4} onLoad={onLoad} />
         </section>
 
         <section className="comp-sec op-pareto">

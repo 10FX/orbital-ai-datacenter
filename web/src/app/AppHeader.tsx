@@ -87,7 +87,7 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
           {tr("Validation", "Validation")}
         </a>
         <LangSwitch />
-        <a className="icon-btn" href="https://github.com/10FX/orbital-ai-datacenter" target="_blank" rel="noreferrer" aria-label="GitHub">
+        <a className="icon-btn app-gh" href="https://github.com/10FX/orbital-ai-datacenter" target="_blank" rel="noreferrer" aria-label="GitHub">
           <GitHubIcon />
         </a>
       </div>

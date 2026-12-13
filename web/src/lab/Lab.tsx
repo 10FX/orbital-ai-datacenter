@@ -297,7 +297,7 @@ export default function Lab() {
   if (embed) return <div className="lab-embed">{stage}</div>;
 
   return (
-    <div className={`lab ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""}`}>
+    <div className={`lab ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""} ${embed ? "is-embed" : ""}`}>
       <AppHeader
         tab={TAB_OF[view]}
         solid={view === "pareto" || gallery}

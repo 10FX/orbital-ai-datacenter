@@ -26,7 +26,7 @@ const noop = () => undefined;
 const R = catalog.physics.earth_radius_km;
 const MAX_PER_GROUP = 3000;
 const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
-const CAM_TO = new THREE.Vector3(0.4, 1.25, 3.9);
+const CAM_TO = new THREE.Vector3(1.9, 1.15, 3.5); // on the day side, the terminator still in view
 
 const tintOf = (hex: string) => {
   const c = new THREE.Color(hex);
