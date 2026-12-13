@@ -3,34 +3,34 @@ import { createRoot } from "react-dom/client";
 import { getLang, onLangChange } from "./i18n";
 import "./styles.css";
 
-// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser), /validation (/mission, the old test in orbit, opens /orbit). /assembly opens the Station builder on a design big enough to be assembled.
-// Old links keep working: "/" with ?view=/?preset=/#s= and "/lab" open the simulator.
-const legacy = /[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=");
-if (location.pathname === "/" && legacy) {
-  history.replaceState(null, "", `/lab${location.search}${location.hash}`);
-}
-if (location.pathname.startsWith("/lab")) {
-  const q = new URLSearchParams(location.search);
+// Pages: the story ("/"), four app tabs (/components, /station, /orbit, /optimiser) and /validation.
+// Old links keep working: each rule below rewrites one legacy address to where its page lives now.
+type Redirect = { when: (p: string) => boolean; to: (q: URLSearchParams, hash: string) => string };
+const REDIRECTS: Redirect[] = [
+  // "/" with ?view=, ?preset= or #s= was the simulator before the landing page existed.
+  { when: (p) => p === "/" && (/[?&](view|preset)=/.test(location.search) || location.hash.startsWith("#s=")), to: (q, h) => toLab(q, h) },
+  // /lab?view=globe|pareto: the simulator's views are now separate tabs.
+  { when: (p) => p.startsWith("/lab"), to: (q, h) => toLab(q, h) },
+  // /assembly: the Station builder assembles any design past one launch.
+  { when: (p) => p.startsWith("/assembly"), to: (q, h) => (q.set("mode", "assembly"), `/station?${q}${h}`) },
+  // /mission (test in orbit): the design is sent to the Orbit page.
+  {
+    when: (p) => p.startsWith("/mission"),
+    to: (q, h) => {
+      const add = h.startsWith("#s=") ? `#add=${h.slice(3)}` : "";
+      if (!add && q.get("preset")) q.set("send", "1");
+      return `/orbit${q.size ? `?${q}` : ""}${add}`;
+    },
+  },
+];
+function toLab(q: URLSearchParams, hash: string) {
   const v = q.get("view");
   q.delete("view");
   const path = v === "globe" ? "/orbit" : v === "pareto" ? "/optimiser" : "/station";
-  const qs = q.toString();
-  history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${location.hash}`);
+  return `${path}${q.size ? `?${q}` : ""}${hash}`;
 }
-// The Assemble page now lives in the Station builder: past one launch, a design is assembled.
-if (location.pathname.startsWith("/assembly")) {
-  const q = new URLSearchParams(location.search);
-  q.set("mode", "assembly");
-  history.replaceState(null, "", `/station?${q.toString()}${location.hash}`);
-}
-// Test in orbit now lives on the Orbit page: the design is sent to orbit there.
-if (location.pathname.startsWith("/mission")) {
-  const q = new URLSearchParams(location.search);
-  const h = location.hash.startsWith("#s=") ? `#add=${location.hash.slice(3)}` : "";
-  if (!h && q.get("preset")) q.set("send", "1");
-  const qs = q.toString();
-  history.replaceState(null, "", `/orbit${qs ? `?${qs}` : ""}${h}`);
-}
+const redirect = REDIRECTS.find((r) => r.when(location.pathname));
+if (redirect) history.replaceState(null, "", redirect.to(new URLSearchParams(location.search), location.hash));
 const path = location.pathname.replace(/\/+$/, "") || "/";
 const page = path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
 
