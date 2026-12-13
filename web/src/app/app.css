@@ -52,3 +52,19 @@
 .model-pick select { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
 @media (max-width: 1100px) { .model-pick .mp-k { display: none; } .model-pick { max-width: 170px; } }
 @media (max-width: 640px) { .model-pick { max-width: 120px; padding: 0 10px; } }
+.hyp-btn { position: relative; }
+.hyp-btn.on { color: var(--accent); }
+.hyp-dot { position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; font-size: 10px; line-height: 16px; text-align: center; color: #000; background: var(--accent); }
+.hyp-knobs { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
+.hyp-top { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--text); }
+.hyp-top b { font-weight: 550; color: var(--text-2); }
+.hyp-top b.chg { color: var(--accent); }
+.hyp-track { position: relative; height: 24px; margin-top: 4px; }
+.hyp-track::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 2px; border-radius: 2px; background: var(--line-2); }
+.hyp-band { position: absolute; top: 9px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); }
+.hyp-one { position: absolute; top: 5px; width: 1px; height: 14px; background: var(--text-2); }
+.hyp-track input { position: absolute; inset: 0; width: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.hyp-track input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.08); }
+.hyp-track input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
+.hyp-note { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.hyp-foot { position: sticky; bottom: -1px; display: flex; justify-content: space-between; gap: 8px; margin-top: 22px; padding: 14px 0 4px; background: linear-gradient(rgba(14, 17, 26, 0), rgb(14, 17, 26) 30%); }

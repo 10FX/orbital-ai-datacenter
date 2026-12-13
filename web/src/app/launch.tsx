@@ -64,6 +64,8 @@ export interface LaunchKind {
 }
 
 const cache = new Map<string, number>();
+// The visitor's assumptions change module masses: launch counts are recomputed after each change.
+if (typeof window !== "undefined") window.addEventListener("orbital-assumptions", () => cache.clear());
 
 /** One launch, or assembled in orbit: then as many launches as the builder's modules need. */
 export function launchKind(r: ScenarioResult, sc: Scenario): LaunchKind {

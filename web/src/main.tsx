@@ -35,17 +35,26 @@ const path = location.pathname.replace(/\/+$/, "") || "/";
 const page = path.startsWith("/validation") ? "validation" : path.startsWith("/components") ? "components" : ["/station", "/orbit", "/optimiser"].some((p) => path.startsWith(p)) ? "lab" : "landing";
 
 const Landing = lazy(() => import("./site/Landing"));
-const Lab = lazy(() => import("./lab/Lab"));
-const Components = lazy(() => import("./pages/Components"));
+// App pages run on the visitor's global assumptions (header sheet); the landing and Validation keep the published figures.
+const withAssumptions = <T,>(load: () => Promise<T>) => () => import("./app/assumptions").then((m) => (m.initAssumptions(), load()));
+const Lab = lazy(withAssumptions(() => import("./lab/Lab")));
+const Components = lazy(withAssumptions(() => import("./pages/Components")));
 const Validation = lazy(() => import("./validation/Validation"));
 
 function Root() {
   const [lang, setLang] = useState(getLang);
   useEffect(() => onLangChange(setLang), []);
+  // New assumptions remount the page, which restores its state from the URL and storage.
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const on = () => setV((x) => x + 1);
+    window.addEventListener("orbital-assumptions", on);
+    return () => window.removeEventListener("orbital-assumptions", on);
+  }, []);
   // Changing language remounts the page; the app pages restore their state from the URL.
-  if (page === "components") return <Components key={lang} />;
+  if (page === "components") return <Components key={`${lang}.${v}`} />;
   if (page === "validation") return <Validation key={lang} />;
-  return page === "lab" ? <Lab key={lang} /> : <Landing key={lang} />;
+  return page === "lab" ? <Lab key={`${lang}.${v}`} /> : <Landing key={lang} />;
 }
 
 createRoot(document.getElementById("root")!).render(

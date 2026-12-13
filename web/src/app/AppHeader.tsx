@@ -5,6 +5,7 @@ import { tr } from "../i18n/tr";
 import { catalog } from "../engine/catalog";
 import { itemName } from "../i18n/domain";
 import { useModel } from "./model";
+import AssumptionsButton from "./AssumptionsSheet";
 
 export type Tab = "components" | "station" | "orbit" | "optimiser";
 
@@ -80,6 +81,7 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
       </nav>
       <div className="app-top-right">
         {tab ? <ModelPicker /> : null}
+        {tab ? <AssumptionsButton /> : null}
         {right}
         <a href="/validation" className={`app-link ${tab === null ? "on" : ""}`} aria-current={tab === null ? "page" : undefined}>
           {tr("Validation", "Validation")}

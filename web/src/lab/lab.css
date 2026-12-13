@@ -259,3 +259,21 @@
 .auto-btn:hover { color: var(--text); }
 .lab .overlay.tr .check { white-space: nowrap; }
 .tab-sub { margin: 18px 0 8px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); }
+.tornado { margin-top: 10px; }
+.tn-row { display: grid; grid-template-columns: 118px 1fr 92px; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; }
+.tn-l { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tn-track { position: relative; height: 12px; }
+.tn-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-2); }
+.tn-bar { position: absolute; top: 2px; height: 8px; border-radius: 2px; }
+.tn-bar.lo { background: rgba(126, 168, 255, 0.45); }
+.tn-bar.hi { background: var(--accent); }
+.tn-v { text-align: right; color: var(--text-2); font-size: 11px; white-space: nowrap; }
+.cmp-head, .cmp-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; align-items: baseline; }
+.cmp-head { padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--text-2); }
+.cmp-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.cmp-row { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.cmp-row .cmp-l { color: var(--text-2); }
+.cmp-row .num { text-align: right; color: var(--text); }
+.cmp-row .num.win { color: var(--ok); }
+.cmp-row em { display: block; font-style: normal; font-size: 10.5px; color: var(--text-2); }
+.cmp-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }

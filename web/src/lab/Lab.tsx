@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, type MutableRefObject, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
@@ -23,6 +23,7 @@ import { assemblyReason, MAX_WINGS, stationFromScenario } from "../assembly/from
 import { fmt } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
 import { useModel } from "../app/model";
+import { exportCsv, exportJson, importJson } from "../app/exportDesign";
 
 const Station3D = lazy(() => import("../assembly/Station3D"));
 
@@ -80,6 +81,55 @@ export default function Lab() {
     const id = setTimeout(() => saveCurrent(scenario), 400);
     return () => clearTimeout(id);
   }, [scenario]);
+  // Undo and redo for the builder: one step per edit, slider drags merged into one.
+  const past = useRef<Scenario[]>([]);
+  const future = useRef<Scenario[]>([]);
+  const lastEdit = useRef(0);
+  const [, setHist] = useState(0);
+  const cur = useRef(scenario);
+  cur.current = scenario;
+  const edit = (next: Scenario | ((s: Scenario) => Scenario)) => {
+    const was = cur.current;
+    const n = typeof next === "function" ? next(was) : next;
+    if (n === was || JSON.stringify(n) === JSON.stringify(was)) return;
+    const now = Date.now();
+    if (now - lastEdit.current > 1000) past.current = [...past.current.slice(-79), was];
+    lastEdit.current = now;
+    future.current = [];
+    cur.current = n;
+    setScenario(n);
+    setHist((h) => h + 1);
+    setSaved(false);
+  };
+  const jump = (from: MutableRefObject<Scenario[]>, to: MutableRefObject<Scenario[]>) => {
+    const target = from.current[from.current.length - 1];
+    if (!target) return;
+    from.current = from.current.slice(0, -1);
+    to.current = [...to.current, cur.current];
+    cur.current = target;
+    lastEdit.current = 0;
+    setScenario(target);
+    setHist((h) => h + 1);
+  };
+  const undo = () => jump(past, future);
+  const redo = () => jump(future, past);
+  const keys = useRef({ undo, redo });
+  keys.current = { undo, redo };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" && (el as HTMLInputElement).type === "text" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); keys.current.undo(); }
+      else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); keys.current.redo(); }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importErr, setImportErr] = useState(false);
+
   // The model to train is one choice for the whole site (header). A shared link brings its own.
   const [model, setModel] = useModel();
   useEffect(() => {
@@ -185,6 +235,32 @@ export default function Lab() {
           {saved ? tr("Saved", "Enregistré") : tr("Save", "Enregistrer")}
         </button>
       </div>
+      <div className="bld-tools">
+        <button className="icon-btn sm" onClick={undo} disabled={!past.current.length} title={tr("Undo (Ctrl+Z)", "Annuler (Ctrl+Z)")} aria-label={tr("Undo", "Annuler")}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+        </button>
+        <button className="icon-btn sm" onClick={redo} disabled={!future.current.length} title={tr("Redo (Ctrl+Shift+Z)", "Rétablir (Ctrl+Maj+Z)")} aria-label={tr("Redo", "Rétablir")}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 000 12h3" /></svg>
+        </button>
+        <span className="bld-tools-sep" />
+        <button className="bld-tool" onClick={() => exportJson(scenario)} title={tr("Download this design as JSON", "Télécharger ce design en JSON")}>JSON ↓</button>
+        <button className="bld-tool" onClick={() => exportCsv(scenario, result)} title={tr("Download its figures as CSV", "Télécharger ses chiffres en CSV")}>CSV ↓</button>
+        <button className="bld-tool" onClick={() => fileRef.current?.click()} title={tr("Open a design from a JSON file", "Ouvrir un design depuis un fichier JSON")}>{tr("Import", "Importer")}</button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const sc = await importJson(f);
+            edit(flatten(sc));
+            if (sc.workload) setModel(sc.workload);
+            setImportErr(false);
+          } catch {
+            setImportErr(true);
+          }
+        }} />
+      </div>
+      {importErr ? <p className="bld-err">{tr("That file is not a design exported from this site.", "Ce fichier n'est pas un design exporté depuis ce site.")}</p> : null}
       <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}>
         {tr("Send to orbit", "Envoyer en orbite")}
         <span className="arrow" aria-hidden>→</span>
@@ -285,10 +361,7 @@ export default function Lab() {
                 <ConfigPanel
                   scenario={scenario}
                   segmentWings={assembling ? { wings: built.wings, needed: built.wingsNeeded } : undefined}
-                  onChange={(s) => {
-                    setScenario(s);
-                    setSaved(false);
-                  }}
+                  onChange={(s) => edit(s)}
                   result={result}
                   top={view === "satellite" ? builderTop : undefined}
                 />
@@ -303,7 +376,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} />}
+                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} onOpenDesign={(sc) => edit(() => flatten(sc))} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>
