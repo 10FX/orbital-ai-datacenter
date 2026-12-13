@@ -80,8 +80,8 @@ export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyRes
                 title={a ? undefined : L(c.detail)}
                 role={a ? "button" : undefined}
                 tabIndex={a ? 0 : undefined}
-                onClick={() => a && setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio } })}
-                onKeyDown={(e) => a && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio } }))}
+                onClick={() => a && setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio }, id: c.id })}
+                onKeyDown={(e) => a && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setSheet({ title: L(c.label), ex: explainCheck(c, a, r), head: { value: fmt(c.value, digits), limit: `${fmt(c.limit, digits)} ${u}`, ratio: c.ratio }, id: c.id }))}
               >
                 <div className="limit-top">
                   <span className="limit-name">{L(c.label)}{c.soft ? <span className="tag">{t.results.heritage}</span> : null}{a ? <span className="limit-more">{t.results.details}</span> : null}</span>

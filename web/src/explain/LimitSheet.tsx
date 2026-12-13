@@ -8,12 +8,15 @@ import { fmt, ratioColor } from "../format";
 import { isFr, tr } from "../i18n/tr";
 import type { Explanation, Txt } from "./explain";
 import "./sheet.css";
+import { BenchLines, LIMIT_BENCH } from "../validation/links";
 
 export interface SheetData {
   title: string;
   ex: Explanation;
   /** The bar the user clicked, shown again at the top. */
   head?: { value: string; limit: string; ratio: number };
+  /** Limit or check id: shows which real spacecraft its physics was checked against. */
+  id?: string;
 }
 
 const L = (x: Txt) => (isFr() ? x[1] : x[0]);
@@ -107,6 +110,13 @@ export default function LimitSheet({ data, onClose }: { data: SheetData | null; 
               <section>
                 <h3>{tr("Range", "Fourchette")}</h3>
                 <RangeBar r={data.ex.range} />
+              </section>
+            ) : null}
+
+            {data.id && LIMIT_BENCH[data.id] ? (
+              <section>
+                <h3>{tr("Checked against reality", "Comparé à la réalité")}</h3>
+                <BenchLines ids={LIMIT_BENCH[data.id]} />
               </section>
             ) : null}
 

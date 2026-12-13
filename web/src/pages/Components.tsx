@@ -12,6 +12,7 @@ import { heritageOf, MaturityBlock, MaturityTag, SourceList, STATUS_ORDER, statu
 import type { Evidence } from "../engine/types";
 import "../app/app.css";
 import "./components.css";
+import { BenchLines, COMPONENT_BENCH, benchesFor, gapText } from "../validation/links";
 
 type Open = { cat: Category; item: Item } | null;
 
@@ -43,6 +44,15 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
           </div>
         ))}
       </div>
+      {COMPONENT_BENCH[item.id] ? (
+        <div className="ccard-bench">
+          {benchesFor(COMPONENT_BENCH[item.id]).map((b) => (
+            <span key={b.id} className={`v-${b.verdict}`}>
+              {tr("Checked", "Vérifié")} · {b.craft} <b className="num">{gapText(b)}</b>
+            </span>
+          ))}
+        </div>
+      ) : null}
     </motion.button>
   );
 }
@@ -88,6 +98,12 @@ function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () =>
             ) : (
               <MaturityBlock e={open.item.evidence} />
             )}
+            {COMPONENT_BENCH[open.item.id] ? (
+              <div className="sheet-bench">
+                <div className="eyebrow">{tr("Checked against reality", "Comparé à la réalité")}</div>
+                <BenchLines ids={COMPONENT_BENCH[open.item.id]} />
+              </div>
+            ) : null}
             <dl className="sheet-list">
               {open.cat.fields.map((fd) => (
                 <div key={fd.key}>

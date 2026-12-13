@@ -199,3 +199,15 @@ export function projectCandidates(q: GridQuery): Candidate[] {
       return { ...candidateOf(cluster ? "formation" : "walker_diloco", tech, sc, q), project: p.id } as Candidate & { project: string };
     });
 }
+
+/** The design being built, flown as a fleet of the same total power, so it sits next to the best of each case. */
+export function designCandidate(design: Scenario, q: GridQuery): Candidate {
+  const one = evaluateScenario({ ...design, workload: q.model, fleet: { ...design.fleet, planes: 1, per_plane: 1 } }, catalog);
+  const total = Math.max(1, Math.round((q.fleetMw * 1000) / Math.max(1, one.node.power_kw)));
+  const cluster = design.fleet.layout === "cluster";
+  const sc: Scenario = { ...design, workload: q.model, budget_usd: 1e15, fleet: cluster ? { ...design.fleet, planes: 1, per_plane: total } : walker(total) };
+  const s = design.satellite;
+  const tech: Tech = { gpu: s.gpu, solar: s.solar, radiator: s.radiator, launcher: s.launcher, isl: s.isl, satKw: one.node.power_kw };
+  return candidateOf(cluster ? "formation" : design.node.type === "station" || total <= 16 ? "stations_diloco" : "walker_diloco", tech, sc, q);
+}
+

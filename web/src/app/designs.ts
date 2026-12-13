@@ -1,4 +1,6 @@
 import type { Scenario } from "../engine/types";
+import { catalog } from "../engine/catalog";
+import { evaluateScenario } from "../engine/scenario";
 
 /** A design the visitor saved in this browser. */
 export interface SavedDesign {
@@ -45,3 +47,26 @@ export function removeDesign(id: string) {
 }
 
 export const isSavedId = (id: string | undefined) => !!id && listDesigns().some((d) => d.id === id);
+
+const CURRENT = "orbital.current.v1";
+
+/** The design open in the builder, so Orbit and the Optimiser can show it and a visit resumes on it. */
+export function loadCurrent(): Scenario | null {
+  try {
+    const raw = localStorage.getItem(CURRENT);
+    const sc = raw ? (JSON.parse(raw) as Scenario) : null;
+    if (!sc || !sc.satellite || !sc.fleet) return null;
+    evaluateScenario(sc, catalog); // a design saved by an older version must still evaluate
+    return sc;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCurrent(sc: Scenario) {
+  try {
+    localStorage.setItem(CURRENT, JSON.stringify(sc));
+  } catch {
+    /* blocked storage: the design stays in the URL */
+  }
+}

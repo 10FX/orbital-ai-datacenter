@@ -1,5 +1,8 @@
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import { useModel } from "../app/model";
+import { asAssembled } from "../app/launch";
+import { nameFor } from "../app/autoName";
 import { catalog } from "../engine/catalog";
 import type { Scenario } from "../engine/types";
 import ParetoView from "../components/ParetoView";
@@ -7,7 +10,7 @@ import Seg from "../ui/Seg";
 import { busd, fmt, power, usd } from "../format";
 import { itemName, limitLabel } from "../i18n/domain";
 import { tr } from "../i18n/tr";
-import { CASES, METRICS, better, projectCandidates, runCase, type CaseId, type CaseResult, type Candidate, type GridQuery, type Metric } from "./grid";
+import { CASES, METRICS, better, designCandidate, projectCandidates, runCase, type CaseId, type CaseResult, type Candidate, type GridQuery, type Metric } from "./grid";
 import { projects } from "../engine/catalog";
 import "../pages/components.css";
 import "./optimiser.css";
@@ -109,8 +112,11 @@ function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; on
   );
 }
 
-export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => void }) {
-  const [q, setQ] = useState<GridQuery>({ model: "frontier_closed_2026", fleetMw: 100, heritage: true, merchantOnly: true });
+export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenario) => void; design?: Scenario }) {
+  const [model, setModel] = useModel();
+  const [q, setQ] = useState<GridQuery>({ model, fleetMw: 100, heritage: true, merchantOnly: true });
+  // The model is chosen in the header, for every page.
+  useEffect(() => setQ((x) => (x.model === model ? x : { ...x, model })), [model]);
   const [rank, setRank] = useState<Metric>("days");
   const [res, setRes] = useState<CaseResult[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,6 +172,9 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
     });
   }, [q, rank]);
   const total = res?.reduce((s, r) => s + r.evaluated, 0) ?? 0;
+  // The design open in the builder, flown at the same fleet power: where it stands against the best.
+  const mine = useMemo(() => (design ? designCandidate(asAssembled(design), q) : null), [design, q]);
+  const best = res?.find((r) => r.case === winner)?.best[rank] ?? null;
 
   return (
     <div className="page op-page">
@@ -181,15 +190,6 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
         </div>
 
         <div className="op-controls">
-          <label className="op-ctl">
-            <span>{tr("Model", "Modèle")}</span>
-            <div className="select">
-              <select value={q.model} onChange={(e) => setQ({ ...q, model: e.target.value })}>
-                {catalog.models.map((m) => <option key={m.id} value={m.id}>{itemName(m)}</option>)}
-              </select>
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
-            </div>
-          </label>
           <div className="op-ctl">
             <span>{tr("Fleet compute", "Calcul de la flotte")}</span>
             <Seg value={String(q.fleetMw)} options={FLEET_MW.map((m) => ({ id: String(m), label: `${m} MW` }))} onChange={(v) => setQ({ ...q, fleetMw: Number(v) })} />
@@ -213,6 +213,31 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
             </button>
           </div>
         </div>
+
+        {design && mine ? (
+          <section className="op-mine">
+            <div className="op-mine-l">
+              <div className="eyebrow">{tr("Your design", "Votre design")}</div>
+              <div className="op-mine-n">{nameFor(design).name}</div>
+              <div className="op-mine-d">
+                {tr(`Flown as ${fmt(mine.nodes, 0)} × ${power(mine.node_kw)} for ${q.fleetMw} MW.`, `En flotte de ${fmt(mine.nodes, 0)} × ${power(mine.node_kw)} pour ${q.fleetMw} MW.`)}{" "}
+                {mine.feasible || !mine.wall ? null : <>{tr("Stopped by ", "Bloqué par ")}<b>{limitLabel(mine.wall, mine.scenario)}</b> ({fmt(mine.wall.ratio, 1)}×).</>}
+              </div>
+            </div>
+            <div className="op-mine-v">
+              <div>
+                <span className="num">{mine.feasible && mine.metrics[rank] !== null ? show(rank, mine) : "—"}</span>
+                <em>{tr("yours", "le vôtre")}</em>
+              </div>
+              <div className="best">
+                <span className="num">{best ? show(rank, best) : "—"}</span>
+                <em>{tr("best", "le meilleur")}</em>
+              </div>
+              <span className="op-mine-u">{tr(...UNIT[rank])}</span>
+            </div>
+            <a className="btn btn-ghost btn-sm" href="/station" onClick={(e) => { e.preventDefault(); onLoad(design); }}>{tr("Back to the builder", "Retour au constructeur")}</a>
+          </section>
+        ) : null}
 
         <section className={`comp-sec op-cases ${busy ? "busy" : ""}`}>
           <h2 className="comp-sec-title">{tr("Best design per case", "Meilleur design par cas")}</h2>
@@ -266,7 +291,7 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
             {catalog.models.map((m) => {
               const b = byModel[m.id];
               return (
-                <button key={m.id} className={`op-model ${m.id === q.model ? "on" : ""}`} onClick={() => setQ({ ...q, model: m.id })}>
+                <button key={m.id} className={`op-model ${m.id === q.model ? "on" : ""}`} onClick={() => setModel(m.id)}>
                   <span className="op-model-n">{itemName(m)}</span>
                   <span className="op-model-a">
                     {fmt(m.params_t, m.params_t < 10 ? 1 : 0)}T · {fmt(m.active_fraction * 100, m.active_fraction < 0.1 ? 1 : 0)} % {tr("active", "actifs")} · {fmt(m.tokens_t, 0)}T tokens

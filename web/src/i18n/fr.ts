@@ -155,7 +155,7 @@ const fr: Dict = {
     phasing: "Phasage F",
     nodesLabel: "Nœuds",
     spacing: "Espacement",
-    work: "Charge et budget",
+    work: "Entraînement et budget",
     workload: "Charge de travail",
     sync: "Synchronisation",
     diloco: "DiLoCo (peu de communication)",

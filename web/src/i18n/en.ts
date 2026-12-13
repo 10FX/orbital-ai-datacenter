@@ -155,7 +155,7 @@ const en = {
     phasing: "Phasing F",
     nodesLabel: "Nodes",
     spacing: "Spacing",
-    work: "Workload & budget",
+    work: "Training & budget",
     workload: "Workload",
     sync: "Training sync",
     diloco: "DiLoCo (low communication)",

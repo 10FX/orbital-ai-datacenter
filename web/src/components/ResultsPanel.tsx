@@ -2,11 +2,12 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ScenarioResult, ScalingWall } from "../engine/scenario";
 import type { Limit, Scenario } from "../engine/types";
-import { COMPONENT_COLORS, COMPONENT_LABELS, fmt, mass, power, ratioColor, si, usd } from "../format";
+import { COMPONENT_COLORS, COMPONENT_LABELS, fmt, mass, power, ratioColor } from "../format";
 import Seg from "../ui/Seg";
 import { getLang, t } from "../i18n";
-import { COMPONENT_LABELS_FR, limitDetail, limitLabel, unit as tunit, workloadNote, itemName } from "../i18n/domain";
+import { COMPONENT_LABELS_FR, limitDetail, limitLabel, unit as tunit, itemName } from "../i18n/domain";
 import { catalog } from "../engine/catalog";
+import { tr } from "../i18n/tr";
 import { explainLimit } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 
@@ -21,14 +22,14 @@ interface Props {
 }
 
 const BREAKDOWN = ["compute", "host", "shielding", "solar", "radiators", "thermal_loop", "battery", "pmad", "isl", "downlink", "adcs", "avionics", "propulsion", "propellant", "structure"] as const;
-type Tab = "mass" | "limits" | "growth" | "fleet";
+type Tab = "mass" | "limits" | "growth";
 
 function LimitRow({ l, r, sc, onOpen }: { l: Limit; r: ScenarioResult; sc: Scenario; onOpen: (d: SheetData) => void }) {
   const pct = Math.min(1.25, l.ratio) / 1.25;
   const digits = Math.abs(l.limit) < 1 ? 3 : Math.abs(l.limit) < 100 ? 1 : 0;
   const ex = explainLimit(l.id, sc, r);
   const open = () =>
-    ex && onOpen({ title: limitLabel(l, sc), ex: { ...ex, why: ex.why[0] ? ex.why : [limitDetail(l, r, sc), limitDetail(l, r, sc)] }, head: { value: `${fmt(l.value, digits)}`, limit: `${fmt(l.limit, digits)} ${tunit(l.unit)}`, ratio: l.ratio } });
+    ex && onOpen({ title: limitLabel(l, sc), ex: { ...ex, why: ex.why[0] ? ex.why : [limitDetail(l, r, sc), limitDetail(l, r, sc)] }, head: { value: `${fmt(l.value, digits)}`, limit: `${fmt(l.limit, digits)} ${tunit(l.unit)}`, ratio: l.ratio }, id: l.id });
   return (
     <div
       className={`limit${ex ? " clickable" : ""}`}
@@ -71,7 +72,7 @@ function Stat({ v, l }: { v: string; l: string }) {
 }
 
 export default function ResultsPanel({ scenario, result: r, walls, highlight, onHighlight }: Props) {
-  const [tab, setTab] = useState<Tab>("mass");
+  const [tab, setTab] = useState<Tab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const s = r.sat;
   const station = r.node.type === "station";
@@ -137,10 +138,9 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
           value={tab}
           onChange={setTab}
           options={[
-            { id: "mass", label: t.results.tabMass },
             { id: "limits", label: t.results.tabLimits },
+            { id: "mass", label: t.results.tabMass },
             { id: "growth", label: t.results.tabGrowth },
-            { id: "fleet", label: station ? t.results.tabStation : t.results.tabFleet },
           ]}
         />
       </div>
@@ -196,9 +196,17 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
           ) : tab === "limits" ? (
             <div className="tab">
               <div className="tab-intro">{t.results.limitsIntro}</div>
-              {r.limits.map((l) => (
+              {physical.map((l) => (
                 <LimitRow key={l.id} l={l} r={r} sc={scenario} onOpen={setSheet} />
               ))}
+              {r.limits.some((l) => MISSION.has(l.id)) ? (
+                <>
+                  <div className="tab-sub">{tr(`Training ${modelName(scenario)}`, `Entraîner ${modelName(scenario)}`)}</div>
+                  {r.limits.filter((l) => MISSION.has(l.id)).map((l) => (
+                    <LimitRow key={l.id} l={l} r={r} sc={scenario} onOpen={setSheet} />
+                  ))}
+                </>
+              ) : null}
             </div>
           ) : tab === "growth" ? (
             <div className="tab">
@@ -230,31 +238,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                   : t.results.noWall}
               </p>
             </div>
-          ) : (
-            <div className="tab">
-              <div className="mini-grid">
-                <Stat v={`${fmt(r.fleet.power_mw, 1)} MW`} l={t.results.nodes(r.fleet.nodes)} />
-                <Stat v={si(r.fleet.gpus, 1)} l={t.results.gpus} />
-                <Stat v={`${fmt(r.fleet.mass_t, 0)} t`} l={t.results.inOrbit} />
-                <Stat v={Number.isFinite(r.fleet.launches) ? fmt(r.fleet.launches, 0) : "∞"} l={t.results.launches} />
-                <Stat v={usd(r.cost_usd.total)} l={t.results.lifetimeCost} />
-                <Stat v={`${fmt(r.workload.efficiency * 100, 1)} %`} l={t.results.mfu} />
-              </div>
-              <div className="big-answer">
-                <div className="stat-l">{t.results.timeToTrain}</div>
-                <div className="big-answer-v num">
-                  {r.workload.train_days === null ? "—" : `${fmt(r.workload.train_days, 0)} ${t.results.days}`}
-                </div>
-                <div className="stat-l">{itemName({ id: scenario.workload, name: r.workload.name })}</div>
-              </div>
-              <p className="tab-note">
-                {t.results.fitNote(fmt(r.workload.min_gpus_per_replica, 0), r.workload.fits_in_node, fmt(r.node.gpus, 0))} {workloadNote(r.workload.note)}
-                {r.workload.required_gbps_per_node > 0
-                  ? t.results.linksNote(fmt(r.workload.required_gbps_per_node / 1000, 2), fmt(r.workload.provided_gbps_per_node / 1000, 2))
-                  : ""}
-              </p>
-            </div>
-          )}
+          ) : null}
         </motion.div>
       </AnimatePresence>
 

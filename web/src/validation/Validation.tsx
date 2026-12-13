@@ -8,24 +8,9 @@ import { runBench, type BenchResult, type Verdict } from "./benchmarks";
 import "../app/app.css";
 import "../pages/components.css";
 import "./validation.css";
+import { gapText, verdictLabel } from "./links";
 
 const L = (x: [string, string]) => (isFr() ? x[1] : x[0]);
-
-function verdictLabel(v: Verdict): string {
-  switch (v) {
-    case "match": return tr("Matches", "Concorde");
-    case "calibrated": return tr("Calibrated", "Calé");
-    case "optimistic": return tr("Engine optimistic", "Moteur optimiste");
-    case "pessimistic": return tr("Engine cautious", "Moteur prudent");
-  }
-}
-
-function gapText(r: BenchResult): string {
-  const ratio = r.value / r.reality;
-  if (ratio >= 2 || ratio <= 0.5) return `×${fmt(ratio, ratio < 1 ? 2 : 1)}`;
-  const p = Math.round(r.gap * 100);
-  return p === 0 ? "0 %" : `${p > 0 ? "+" : "−"}${fmt(Math.abs(p), 0)} %`;
-}
 
 /** Gap on a log scale from ÷4 to ×4, with the tolerance band shaded. */
 function GapBar({ r }: { r: BenchResult }) {
@@ -50,7 +35,7 @@ function GapBar({ r }: { r: BenchResult }) {
 
 function Row({ r }: { r: BenchResult }) {
   return (
-    <motion.article className="vrow" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.4 }}>
+    <motion.article id={r.id} className="vrow" initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.4 }}>
       <div className="vrow-head">
         <div>
           <div className="eyebrow">{r.craft}</div>
@@ -86,6 +71,9 @@ export default function Validation() {
   const results = useMemo(() => runBench(), []);
   useEffect(() => {
     document.title = tr("Validation · Orbital", "Validation · Orbital");
+    // Links from limit sheets and component cards land on one benchmark.
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "center" }));
   }, []);
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length;
   const measured = results.filter((r) => r.basis === "measured");

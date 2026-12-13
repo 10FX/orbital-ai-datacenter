@@ -11,7 +11,7 @@ import OptimiserPage from "../optimiser/OptimiserPage";
 import AppHeader, { type Tab } from "../app/AppHeader";
 import StationGallery from "../pages/StationGallery";
 import OrbitPage from "../orbit/OrbitPage";
-import { isSavedId, saveDesign } from "../app/designs";
+import { isSavedId, loadCurrent, saveCurrent, saveDesign } from "../app/designs";
 import { tr } from "../i18n/tr";
 import { presetName } from "../i18n/domain";
 import "../pages/station.css";
@@ -22,6 +22,7 @@ import { AssemblyResults } from "../assembly/AssemblyPanels";
 import { assemblyReason, MAX_WINGS, stationFromScenario } from "../assembly/fromScenario";
 import { fmt } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
+import { useModel } from "../app/model";
 
 const Station3D = lazy(() => import("../assembly/Station3D"));
 
@@ -71,9 +72,21 @@ function launcherName(sc: Scenario): string {
 export default function Lab() {
   const params = new URLSearchParams(window.location.search);
   const embed = params.get("embed") === "1";
+  // The design being built is shared by Satellites, Orbit and the Optimiser, and kept between visits.
   const [scenario, setScenario] = useState<Scenario>(
-    () => flatten(fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : fromPreset(params.get("preset")))),
+    () => flatten(fromHash() ?? (params.get("mode") === "assembly" || window.location.hash.startsWith("#a=") ? bigStation() : params.get("preset") ? fromPreset(params.get("preset")) : (loadCurrent() ?? fromPreset(null)))),
   );
+  useEffect(() => {
+    const id = setTimeout(() => saveCurrent(scenario), 400);
+    return () => clearTimeout(id);
+  }, [scenario]);
+  // The model to train is one choice for the whole site (header). A shared link brings its own.
+  const [model, setModel] = useModel();
+  useEffect(() => {
+    const h = fromHash();
+    if (h?.workload) setModel(h.workload);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setScenario((s) => (s.workload === model ? s : { ...s, workload: model })), [model]);
   const [view, setView] = useState<View>(() => {
     const v = params.get("view");
     if (v === "globe" || v === "pareto") return v;
@@ -152,14 +165,15 @@ export default function Lab() {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
         {tr("All designs", "Tous les designs")}
       </button>
-      <div className="bld-row">
-        <input
+      <input
           className="bld-name"
           value={scenario.name ?? ""}
           placeholder={tr("Untitled design", "Design sans nom")}
           onChange={(e) => { setScenario({ ...scenario, name: e.target.value }); setSaved(false); }}
           aria-label={tr("Design name", "Nom du design")}
         />
+      <div className="bld-row">
+        <LaunchBadge k={assembling ? { assembled: true, launches: built.merged.launch.launches } : { assembled: false, launches: 1 }} />
         <button
           className="btn btn-ghost btn-sm bld-save"
           onClick={() => {
@@ -168,10 +182,9 @@ export default function Lab() {
             setSaved(true);
           }}
         >
-          {saved ? tr("Saved", "Enregistré") : isSavedId(scenario.id) ? tr("Save", "Enregistrer") : tr("Save to my designs", "Ajouter à mes designs")}
+          {saved ? tr("Saved", "Enregistré") : tr("Save", "Enregistrer")}
         </button>
       </div>
-      <LaunchBadge k={assembling ? { assembled: true, launches: built.merged.launch.launches } : { assembled: false, launches: 1 }} />
       <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}>
         {tr("Send to orbit", "Envoyer en orbite")}
         <span className="arrow" aria-hidden>→</span>
@@ -247,6 +260,7 @@ export default function Lab() {
       ) : view === "pareto" ? (
         <main className="lab-pareto">
           <OptimiserPage
+            design={scenario}
             onLoad={(sc) => {
               setScenario(flatten(sc));
               setView("satellite");
