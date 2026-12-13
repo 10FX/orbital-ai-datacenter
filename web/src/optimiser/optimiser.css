@@ -47,3 +47,14 @@
 .op-model-a, .op-model-c { font-size: 12px; color: var(--text-3); }
 .op-model-c { grid-area: c; color: var(--text-2); }
 .op-pareto .pareto { width: auto; padding: 0; }
+.op-mine { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; margin: 8px 0 40px; padding: 22px 26px; border-radius: var(--radius); background: var(--bg-1); box-shadow: inset 0 0 0 1px var(--line); }
+.op-mine-l { flex: 1; min-width: 240px; }
+.op-mine-n { font-size: 18px; font-weight: 550; letter-spacing: -0.02em; margin-top: 4px; }
+.op-mine-d { color: var(--text-2); font-size: 13px; line-height: 1.5; margin-top: 4px; }
+.op-mine-d b { color: var(--text); font-weight: 500; }
+.op-mine-v { display: flex; align-items: baseline; gap: 22px; }
+.op-mine-v > div { display: flex; flex-direction: column; }
+.op-mine-v .num { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; }
+.op-mine-v .best .num { color: var(--accent); }
+.op-mine-v em { font-style: normal; font-size: 12px; color: var(--text-2); }
+.op-mine-u { font-size: 12px; color: var(--text-2); }

@@ -307,7 +307,6 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
         </Group>
 
         <Group title={t.config.work} summary={short(itemName(workload)).split(",")[0]} open={open === "work"} onToggle={() => toggle("work")}>
-          <Select label={t.config.workload} value={sc.workload} options={items(catalog.models)} onChange={(v) => set({ workload: v })} />
           <Select
             label={t.config.sync}
             value={sc.strategy}

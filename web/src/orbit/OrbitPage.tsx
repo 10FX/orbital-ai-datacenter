@@ -10,7 +10,7 @@ import type { ScenarioResult } from "../engine/scenario";
 import type { SatelliteDesign, Scenario } from "../engine/types";
 import { Select, Slider } from "../components/ConfigPanel";
 import { listDesigns } from "../app/designs";
-import { autoName, nameFor } from "../app/autoName";
+import { autoDetail, autoName, nameFor } from "../app/autoName";
 import { busd, fmt, power, usd } from "../format";
 import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
@@ -26,6 +26,7 @@ import { explainGradients, explainTraining } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import "../mission/mission.css";
 import "./orbit.css";
+import { useModel } from "../app/model";
 
 const KEY = "orbital.orbit.v1";
 
@@ -236,6 +237,11 @@ function Tile({ v, l, sub, tone }: { v: string; l: string; sub?: string; tone?: 
 export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webgl: boolean; focus: boolean }) {
   const [boot] = useState(() => load(seed));
   const [st, setSt] = useState<State>(boot.st);
+  // The model to train is chosen in the header, for the whole site.
+  const [model] = useModel();
+  useEffect(() => {
+    setSt((s) => (s.model === model ? s : { ...s, model, groups: s.groups.map((g) => (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: model }) } : g)) }));
+  }, [model]);
   const [sel, setSel] = useState<string | null>(boot.added ?? boot.st.groups[0]?.key ?? null);
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -413,7 +419,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                       <div className="og-item-txt">
                         <div className="og-item-name">{g.name}</div>
                         <div className="og-item-sub num">
-                          {fmt(r?.fleet.nodes ?? 0, 0)} × · {fmt(g.scenario.satellite.altitude_km, 0)} km
+                          {r ? `${autoDetail(g.scenario, r)} · ` : ""}{fmt(g.scenario.satellite.altitude_km, 0)} km
                           {s && !s.alive ? <span className="og-st bad"> · {tr("re-entered", "rentré")}</span> : s && s.compute < 0.98 ? <span className="og-st warn"> · {fmt(s.compute * 100, 0)} %</span> : null}
                         </div>
                       </div>
@@ -443,9 +449,6 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                 );
               })}
               {!groups.length ? <p className="og-empty">{tr("Nothing in orbit yet. Send a satellite or a constellation.", "Rien en orbite pour l'instant. Envoyez un satellite ou une constellation.")}</p> : null}
-            </div>
-            <div className="panel-section">
-              <Select label={tr("Model to train", "Modèle à entraîner")} value={st.model} options={items(catalog.models)} onChange={(v) => setSt((s) => ({ ...s, model: v, groups: s.groups.map((g) => (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: v }) } : g)) }))} />
             </div>
           </motion.aside>
         ) : null}
@@ -542,7 +545,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                       if (!best) return;
                       const k = best.cluster[0];
                       const gpus = best.cluster.reduce((x, i) => x + comb.results[i].fleet.gpus, 0);
-                      setSheet({ title: tr("Training time", "Durée d'entraînement"), ex: explainTraining(groups[k].scenario, comb.results[k], best.days, gpus) });
+                      setSheet({ title: tr("Training time", "Durée d'entraînement"), ex: explainTraining(groups[k].scenario, comb.results[k], best.days, gpus), id: "training" });
                     }}
                   >
                     {best ? days(best.days) : "—"}
@@ -576,8 +579,8 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                         onClick={() =>
                           setSheet(
                             r.fleet.nodes > 1
-                              ? { title: `${g.name} · ${tr("gradient exchange", "échange des gradients")}`, ex: explainGradients(g.scenario, r), head: bw ? { value: fmt(bw.value, 2), limit: `${fmt(bw.limit, 2)} Tb/s`, ratio: bw.ratio } : undefined }
-                              : { title: `${g.name} · ${tr("training time", "durée d'entraînement")}`, ex: explainTraining(g.scenario, r, r.workload.train_days) },
+                              ? { title: `${g.name} · ${tr("gradient exchange", "échange des gradients")}`, ex: explainGradients(g.scenario, r), id: "gradients", head: bw ? { value: fmt(bw.value, 2), limit: `${fmt(bw.limit, 2)} Tb/s`, ratio: bw.ratio } : undefined }
+                              : { title: `${g.name} · ${tr("training time", "durée d'entraînement")}`, ex: explainTraining(g.scenario, r, r.workload.train_days), id: "training" },
                           )
                         }
                       >

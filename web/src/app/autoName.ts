@@ -19,14 +19,19 @@ const shortGpu = (id: string) => {
 const pw = (kw: number) => (kw >= 1000 ? `${fmt(kw / 1000, kw >= 10000 ? 0 : 1)} MW` : `${fmt(kw, 0)} kW`);
 const tons = (kg: number) => (kg >= 10000 ? `${fmt(kg / 1000, 0)} t` : kg >= 1000 ? `${fmt(kg / 1000, 1)} t` : `${fmt(kg, 0)} kg`);
 
+/** A short name, one line: the power of one satellite and its chip, and the fleet size when there is one. */
 export function autoName(sc: Scenario, r: ScenarioResult = evaluateScenario(sc, catalog)): string {
-  const n = r.node;
-  const parts = [pw(n.power_kw), `${fmt(n.gpus, 0)} ${shortGpu(sc.satellite.gpu)}`, tons(n.mass_kg), `${fmt(n.span_m, 0)} m`];
+  const base = `${pw(r.node.power_kw)} ${shortGpu(sc.satellite.gpu)}`;
   const nodes = r.fleet.nodes;
-  if (nodes > 1) {
-    const planes = sc.fleet.layout === "walker" ? sc.fleet.planes : 1;
-    parts.push(planes > 1 ? tr(`${fmt(nodes, 0)} nodes in ${planes} planes`, `${fmt(nodes, 0)} nœuds sur ${planes} plans`) : tr(`${fmt(nodes, 0)} nodes`, `${fmt(nodes, 0)} nœuds`));
-  }
+  return nodes > 1 ? `${fmt(nodes, 0)} × ${base}` : base;
+}
+
+/** The figures that go under the name: GPUs, mass, size, and the orbital planes. */
+export function autoDetail(sc: Scenario, r: ScenarioResult = evaluateScenario(sc, catalog)): string {
+  const n = r.node;
+  const parts = [`${fmt(n.gpus, 0)} GPU`, tons(n.mass_kg), `${fmt(n.span_m, 0)} m`];
+  const planes = sc.fleet.layout === "walker" ? sc.fleet.planes : 1;
+  if (r.fleet.nodes > 1 && planes > 1) parts.push(tr(`${planes} planes`, `${planes} plans`));
   return parts.join(" · ");
 }
 

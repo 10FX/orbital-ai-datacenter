@@ -24,8 +24,8 @@
 .bld-top { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
 .bld-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-3); font-size: 12.5px; cursor: pointer; padding: 0; }
 .bld-back:hover { color: var(--text); }
-.bld-row { display: flex; gap: 8px; align-items: center; }
-.bld-name { flex: 1; min-width: 0; font: inherit; font-size: 17px; font-weight: 550; letter-spacing: -0.02em; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 4px 6px; margin-left: -6px; }
+.bld-row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.bld-name { width: 100%; min-width: 0; text-overflow: ellipsis; font: inherit; font-size: 17px; font-weight: 550; letter-spacing: -0.02em; color: var(--text); background: transparent; border: 0; border-radius: 8px; padding: 4px 6px; margin-left: -6px; }
 .bld-name:hover, .bld-name:focus { background: rgba(255, 255, 255, 0.06); outline: none; }
 .bld-save { flex-shrink: 0; }
 .bld-saved { font-size: 12px; color: var(--ok); }
