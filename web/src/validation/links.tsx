@@ -43,6 +43,8 @@ export const COMPONENT_BENCH: Record<string, string[]> = {
 };
 
 let cache: Map<string, BenchResult> | null = null;
+// The engine side of each bench follows the visitor's assumptions: recompute when they change.
+if (typeof window !== "undefined") window.addEventListener("orbital-assumptions", () => (cache = null));
 function results(): Map<string, BenchResult> {
   if (!cache) cache = new Map(runBench(BENCHMARKS).map((r) => [r.id, r]));
   return cache;

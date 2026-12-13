@@ -10,6 +10,8 @@ import { catalog } from "../engine/catalog";
 import { tr } from "../i18n/tr";
 import { explainLimit } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
+import Sensitivity from "./Sensitivity";
+import CompareTab from "./CompareTab";
 
 const compLabel = (k: string) => (getLang() === "fr" ? COMPONENT_LABELS_FR[k] : COMPONENT_LABELS[k]);
 
@@ -19,10 +21,12 @@ interface Props {
   walls: ScalingWall[];
   highlight: string | null;
   onHighlight: (id: string | null) => void;
+  /** Opens another design in the builder (Compare tab). */
+  onOpenDesign?: (sc: Scenario) => void;
 }
 
 const BREAKDOWN = ["compute", "host", "shielding", "solar", "radiators", "thermal_loop", "battery", "pmad", "isl", "downlink", "adcs", "avionics", "propulsion", "propellant", "structure"] as const;
-type Tab = "mass" | "limits" | "growth";
+type Tab = "mass" | "limits" | "growth" | "compare";
 
 function LimitRow({ l, r, sc, onOpen }: { l: Limit; r: ScenarioResult; sc: Scenario; onOpen: (d: SheetData) => void }) {
   const pct = Math.min(1.25, l.ratio) / 1.25;
@@ -71,7 +75,7 @@ function Stat({ v, l }: { v: string; l: string }) {
   );
 }
 
-export default function ResultsPanel({ scenario, result: r, walls, highlight, onHighlight }: Props) {
+export default function ResultsPanel({ scenario, result: r, walls, highlight, onHighlight, onOpenDesign }: Props) {
   const [tab, setTab] = useState<Tab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const s = r.sat;
@@ -141,6 +145,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
             { id: "limits", label: t.results.tabLimits },
             { id: "mass", label: t.results.tabMass },
             { id: "growth", label: t.results.tabGrowth },
+            { id: "compare", label: tr("Compare", "Comparer") },
           ]}
         />
       </div>
@@ -237,7 +242,10 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                   ? t.results.firstWallNote(limitLabel(walls[0], scenario), power(walls[0].max_power_kw), fmt(walls[0].max_size, 0), unit)
                   : t.results.noWall}
               </p>
+              <Sensitivity scenario={scenario} />
             </div>
+          ) : tab === "compare" ? (
+            <CompareTab scenario={scenario} result={r} onOpen={onOpenDesign} />
           ) : null}
         </motion.div>
       </AnimatePresence>
