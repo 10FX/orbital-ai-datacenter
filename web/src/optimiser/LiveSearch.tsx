@@ -50,12 +50,13 @@ export default function LiveSearch({ model, strict, minTrl, onLoad }: { model: s
   useEffect(() => stop, []);
 
   const pts = gen?.points ?? [];
-  const front = pts.filter((p) => p.front && inside(p)).sort((a, b) => a.days - b.days);
+  const fullFront = pts.filter((p) => p.front).sort((a, b) => a.days - b.days);
+  const front = fullFront.filter(inside);
   const open = (p: Point) => {
     const sc = pointScenario(p, base, catalog, minTrl);
     onLoad({ ...sc, name: `${p.nodes} × ${power(p.nodeMw * 1000)}` });
   };
-  const fastest = front[0];
+  const fastest = fullFront[0];
 
   return (
     <div className="nsg">
@@ -65,7 +66,7 @@ export default function LiveSearch({ model, strict, minTrl, onLoad }: { model: s
         </button>
         <span className="op-count num">
           {gen
-            ? tr(`Generation ${gen.gen} / ${GENS} · ${fmt(gen.evals, 0)} designs evaluated · ${front.length} on the front`, `Génération ${gen.gen} / ${GENS} · ${fmt(gen.evals, 0)} designs évalués · ${front.length} sur le front`)
+            ? tr(`Generation ${gen.gen} / ${GENS} · ${fmt(gen.evals, 0)} designs evaluated · ${fullFront.length} on the front`, `Génération ${gen.gen} / ${GENS} · ${fmt(gen.evals, 0)} designs évalués · ${fullFront.length} sur le front`)
             : tr("100 designs per generation, 120 generations, in a background thread.", "100 designs par génération, 120 générations, dans un fil en arrière-plan.")}
         </span>
       </div>
