@@ -20,7 +20,7 @@
 .op-open { border: 0; background: var(--text); color: #000; border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
 .op-open:hover { background: #fff; }
 .op-none { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
-.op-none-h { font-size: 22px; font-weight: 600; letter-spacing: -0.03em; color: var(--bad); }
+.op-none-h { font-size: 15px; font-weight: 500; letter-spacing: -0.01em; color: var(--text-2); }
 .op-none p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
 .op-none b { color: var(--text); font-weight: 500; }
 .op-note { margin-top: -8px; }

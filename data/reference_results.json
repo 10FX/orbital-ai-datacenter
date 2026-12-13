@@ -97,11 +97,11 @@
           "solar_wing_stiffness",
           "deployed_area",
           "launch_mass",
-          "debris_sat",
           "launch_volume",
           "propellant",
           "radiator_stiffness",
           "radiation_restarts",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -202,11 +202,11 @@
           "junction_temp",
           "tid_lifetime",
           "deployed_area",
-          "debris_sat",
           "radiator_stiffness",
           "propellant",
           "launch_mass",
           "launch_volume",
+          "debris_sat",
           "radiation_restarts",
           "launch_cadence",
           "budget"
@@ -304,11 +304,11 @@
         "workload.pflops_per_gpu": 20.58823529,
         "limits_order": [
           "deployed_area",
-          "debris_sat",
           "solar_wing_stiffness",
           "launch_mass",
           "junction_temp",
           "tid_lifetime",
+          "debris_sat",
           "launch_volume",
           "radiator_stiffness",
           "radiation_restarts",
@@ -415,12 +415,12 @@
           "junction_temp",
           "isl_range",
           "deployed_area",
-          "debris_sat",
           "launch_cadence",
           "radiator_stiffness",
           "launch_mass",
           "propellant",
           "budget",
+          "debris_sat",
           "launch_volume"
         ]
       }
@@ -525,11 +525,11 @@
           "launch_mass",
           "deployed_area",
           "propellant",
-          "debris_sat",
           "launch_volume",
           "radiator_stiffness",
           "launch_cadence",
-          "budget"
+          "budget",
+          "debris_sat"
         ]
       }
     },
@@ -624,18 +624,18 @@
         "workload.pflops_per_gpu": 20.58823529,
         "limits_order": [
           "station_mass",
-          "station_debris",
           "radiation_restarts",
           "station_span",
           "tid_lifetime",
           "junction_temp",
           "solar_wing_stiffness",
           "launch_cadence",
-          "debris_sat",
           "deployed_area",
           "budget",
+          "station_debris",
           "radiator_stiffness",
           "propellant",
+          "debris_sat",
           "launch_mass",
           "launch_volume"
         ]
@@ -736,8 +736,6 @@
           "solar_wing_stiffness",
           "station_mass",
           "radiation_restarts",
-          "station_debris",
-          "debris_sat",
           "deployed_area",
           "station_span",
           "isl_bandwidth",
@@ -745,9 +743,11 @@
           "budget",
           "radiator_stiffness",
           "propellant",
+          "debris_sat",
           "launch_mass",
           "isl_range",
           "launch_volume",
+          "station_debris",
           "cluster_spacing"
         ]
       }
@@ -856,11 +856,11 @@
           "solar_wing_stiffness",
           "deployed_area",
           "launch_mass",
-          "debris_sat",
           "launch_volume",
           "propellant",
           "radiator_stiffness",
           "radiation_restarts",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -970,11 +970,11 @@
           "junction_temp",
           "deployed_area",
           "launch_mass",
-          "debris_sat",
           "launch_volume",
           "radiator_stiffness",
           "battery_energy",
           "propellant",
+          "debris_sat",
           "adcs_momentum",
           "radiation_restarts",
           "launch_cadence",
@@ -1079,11 +1079,11 @@
           "tid_lifetime",
           "deployed_area",
           "launch_mass",
-          "debris_sat",
           "launch_volume",
           "radiator_stiffness",
           "propellant",
           "radiation_restarts",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -1186,10 +1186,10 @@
           "propellant",
           "launch_mass",
           "deployed_area",
-          "debris_sat",
           "launch_volume",
           "radiation_restarts",
           "radiator_stiffness",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -1291,11 +1291,11 @@
           "tid_lifetime",
           "deployed_area",
           "launch_mass",
-          "debris_sat",
           "launch_volume",
           "radiator_stiffness",
           "propellant",
           "radiation_restarts",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -1397,11 +1397,11 @@
           "solar_wing_stiffness",
           "deployed_area",
           "launch_mass",
-          "debris_sat",
           "launch_volume",
           "radiator_stiffness",
           "propellant",
           "radiation_restarts",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -1501,12 +1501,12 @@
           "solar_wing_stiffness",
           "tid_lifetime",
           "deployed_area",
-          "debris_sat",
           "propellant",
           "radiator_stiffness",
           "launch_mass",
           "radiation_restarts",
           "launch_volume",
+          "debris_sat",
           "launch_cadence",
           "budget"
         ]
@@ -1609,10 +1609,10 @@
           "launch_mass",
           "deployed_area",
           "launch_volume",
-          "debris_sat",
           "radiation_restarts",
           "radiator_stiffness",
           "launch_cadence",
+          "debris_sat",
           "budget"
         ]
       }
@@ -1716,8 +1716,8 @@
           "radiation_restarts",
           "launch_volume",
           "launch_cadence",
-          "debris_sat",
           "radiator_stiffness",
+          "debris_sat",
           "budget"
         ]
       }
@@ -1924,12 +1924,12 @@
           "isl_range",
           "launch_mass",
           "deployed_area",
-          "debris_sat",
           "propellant",
           "launch_volume",
           "radiator_stiffness",
           "launch_cadence",
-          "budget"
+          "budget",
+          "debris_sat"
         ]
       }
     },
@@ -2023,12 +2023,12 @@
         "limits_order": [
           "deployed_area",
           "solar_wing_stiffness",
-          "debris_sat",
           "junction_temp",
           "tid_lifetime",
           "launch_mass",
           "launch_volume",
           "radiator_stiffness",
+          "debris_sat",
           "propellant",
           "radiation_restarts",
           "launch_cadence",

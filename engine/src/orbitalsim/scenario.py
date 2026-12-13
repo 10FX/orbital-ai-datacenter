@@ -10,7 +10,7 @@ import math
 from typing import Any
 
 from .catalog import Catalog, find
-from .orbit import debris_flux, neighbour_distance_km
+from .orbit import debris_losses_per_year, neighbour_distance_km
 from .radiation import restart_waste
 from .satellite import evaluate_satellite
 
@@ -196,7 +196,7 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
         ),
         _lim(
             "debris_sat",
-            "Debris impacts (1–10 cm) over lifetime",
+            "Debris impacts (≥1 cm) over lifetime",
             "orbit",
             sat["kpi"]["debris_hits_lifetime"],
             L["max_expected_debris_hits_lifetime"],
@@ -345,13 +345,13 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             ),
             _lim(
                 "station_debris",
-                "Station debris impacts per year",
+                "Modules lost to debris per year",
                 "orbit",
-                debris_flux(s["altitude_km"], cat) * node_area / 1e6,
-                SL["max_debris_hits_per_year"],
-                "hits/yr",
+                debris_losses_per_year(s["altitude_km"], node_area, sat["mass_kg"]["total"], cat),
+                SL["max_modules_lost_per_year"],
+                "modules/yr",
                 True,
-                "Untrackable impacts per year.",
+                "Untracked debris that destroys a cell, against about one replacement flight a year.",
                 soft=True,
             ),
         ]

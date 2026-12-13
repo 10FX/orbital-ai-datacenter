@@ -89,7 +89,7 @@ function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; on
         </>
       ) : (
         <div className="op-none">
-          <div className="op-none-h">{tr("Nothing passes", "Rien ne passe")}</div>
+          <div className="op-none-h">{tr("Ruled out", "Écarté")}</div>
           {r.closest?.wall ? (
             <p>
               {tr("Closest design is stopped by ", "Le design le plus proche bute sur ")}
@@ -110,7 +110,7 @@ function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; on
 }
 
 export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => void }) {
-  const [q, setQ] = useState<GridQuery>({ model: "frontier_closed_2026", fleetMw: 30, heritage: true, merchantOnly: true });
+  const [q, setQ] = useState<GridQuery>({ model: "frontier_closed_2026", fleetMw: 100, heritage: true, merchantOnly: true });
   const [rank, setRank] = useState<Metric>("days");
   const [res, setRes] = useState<CaseResult[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -217,7 +217,7 @@ export default function OptimiserPage({ onLoad }: { onLoad: (sc: Scenario) => vo
         <section className={`comp-sec op-cases ${busy ? "busy" : ""}`}>
           <h2 className="comp-sec-title">{tr("Best design per case", "Meilleur design par cas")}</h2>
           <div className="ccards">
-            {(res ?? []).map((r) => (
+            {[...(res ?? [])].sort((x, y) => Number(y.case === winner) - Number(x.case === winner) || Number(!!y.best[rank]) - Number(!!x.best[rank])).map((r) => (
               <CaseCard key={r.case} r={r} rank={rank} onLoad={onLoad} winner={r.case === winner} />
             ))}
           </div>

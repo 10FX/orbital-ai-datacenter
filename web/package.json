@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
+    "figures": "vitest run src/site/figures.test.ts",
     "models": "node blender/compress.mjs"
   },
   "dependencies": {

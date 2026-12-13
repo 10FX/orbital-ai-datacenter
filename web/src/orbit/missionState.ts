@@ -42,6 +42,6 @@ export const EVENT: Record<LifeEventId, [string, string, string, string]> = {
   battery: ["Battery too small for the eclipse", "Batterie trop petite pour l'éclipse", "Cycling has worn the pack below what one eclipse and the safe-mode reserve need.", "Les cycles ont usé la batterie sous le besoin d'une éclipse et de la réserve de survie."],
   dose: ["Dose limit reached", "Limite de dose atteinte", "Total dose, with the ×2 design margin, reaches what commercial HBM tolerates.", "La dose cumulée, avec la marge ×2, atteint ce que tolère la HBM commerciale."],
   propellant: ["Propellant runs out", "Plus d'ergol", "From here drag pulls the satellite down.", "À partir d'ici, la traînée fait redescendre le satellite."],
-  debris: ["Debris budget used", "Budget débris épuisé", "Expected impacts of 1–10 cm debris pass what the design rule allows over the lifetime.", "Les impacts attendus de débris de 1 à 10 cm dépassent ce que la règle de conception permet sur la vie."],
+  debris: ["Debris budget used", "Budget débris épuisé", "Expected impacts of debris of 1 cm and more pass what the design rule allows over the lifetime.", "Les impacts attendus de débris de 1 cm et plus dépassent ce que la règle de conception permet sur la vie."],
   reentry: ["Re-entry", "Rentrée atmosphérique", "No thrusters: drag brings it down to ~200 km, then it burns up within days.", "Sans propulseur, la traînée le fait descendre vers 200 km, puis il brûle en quelques jours."],
 };

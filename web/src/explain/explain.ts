@@ -5,6 +5,7 @@ import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
 import { trainPflopsPerGpu } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
+import { debrisFlux, lethalDebrisCm } from "../engine/orbit";
 import type { Assembly, AssemblyResult, Check } from "../assembly/model";
 import { fmt } from "../format";
 
@@ -156,24 +157,42 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
         caveat: T("Air density from a mean solar-activity profile.", "Densité de l'air selon un profil d'activité solaire moyen."),
         sources: sourcesOf(find(cat.thrusters, s.thruster).sources),
       };
-    case "debris_sat":
-    case "station_debris": {
-      const perYear = id === "station_debris";
+    case "debris_sat": {
       return {
-        what: perYear
-          ? T("Expected hits per year by debris of 1 to 10 cm on the whole assembled satellite.", "Impacts attendus par an de débris de 1 à 10 cm sur tout le satellite assemblé.")
-          : T("Expected hits over the lifetime by debris of 1 to 10 cm.", "Impacts attendus sur la durée de vie par des débris de 1 à 10 cm."),
-        why: T("Objects under ~10 cm are not tracked, so they cannot be dodged, yet they can break a wing or a radiator line.", "Les objets de moins de ~10 cm ne sont pas suivis, donc impossibles à éviter, mais ils peuvent casser une aile ou une ligne de radiateur."),
-        formula: ["hits = flux(altitude) × area × time"],
+        what: T("Expected hits over the lifetime by debris of 1 cm and more.", "Impacts attendus sur la durée de vie par des débris de 1 cm et plus."),
+        why: T("Objects under ~10 cm are not tracked, so they cannot be dodged, yet a 1 cm hit can break a wing or a radiator line of a single satellite.", "Les objets de moins de ~10 cm ne sont pas suivis, donc impossibles à éviter, mais un impact de 1 cm peut casser une aile ou une ligne de radiateur d'un satellite seul."),
+        formula: ["hits = flux≥1cm(altitude) × area × time"],
         steps: [
-          S("Area exposed", "Surface exposée", perYear ? `${n(r.node.area_m2, 0)} m²` : `${n(sat.area_m2.total, 0)} m²`),
-          S("Time", "Durée", perYear ? "1 year" : `${s.lifetime_years} years`),
+          S("Flux (≥1 cm)", "Flux (≥1 cm)", `${n(debrisFlux(s.altitude_km, cat), 1)} /km²/yr`),
+          S("Area exposed", "Surface exposée", `${n(sat.area_m2.total, 0)} m²`),
+          S("Time", "Durée", `${s.lifetime_years} years`),
           S("Expected hits", "Impacts attendus", lim ? n(lim.value, 2) : "—"),
           S("Accepted", "Accepté", lim ? n(lim.limit, 1) : "—"),
         ],
-        levers: T("Lower orbit (cleaner), less area, or plan for repairs.", "Une orbite plus basse (plus propre), moins de surface, ou prévoir des réparations."),
-        caveat: T("Flux from a simplified ESA MASTER-like profile.", "Flux d'après un profil simplifié de type ESA MASTER."),
-        sources: sourcesOf("esa_env_2026"),
+        levers: T("Fly below ~600 km (the flux peaks near 800 km), less area, or Whipple shields on the lines.", "Voler sous ~600 km (le flux culmine vers 800 km), moins de surface, ou des boucliers Whipple sur les lignes."),
+        caveat: T("Flux from ESA MASTER / NASA ORDEM orders of magnitude, about ×3 either way.", "Flux d'après les ordres de grandeur ESA MASTER / NASA ORDEM, à ×3 près."),
+        sources: sourcesOf("nasa_ordem_32", "esa_env_2026"),
+      };
+    }
+    case "station_debris": {
+      const cellKg = sat.mass_kg.total;
+      const d = lethalDebrisCm(cellKg, cat);
+      const k = cat.physics.debris_lethality.size_exponent;
+      return {
+        what: T("Cells destroyed per year by untracked debris on the whole assembled satellite.", "Cellules détruites par an par des débris non suivis sur tout le satellite assemblé."),
+        why: T("A hit destroys a module when it brings more than ~40 J per gram of it. Smaller hits (Whipple shields stop up to ~1 cm) only cost an inspection. What matters is whether losses outpace replacements.", "Un impact détruit un module quand il apporte plus de ~40 J par gramme de ce module. Les plus petits (les boucliers Whipple arrêtent jusqu'à ~1 cm) ne coûtent qu'une inspection. La question est de savoir si les pertes dépassent les remplacements."),
+        formula: ["d_lethal = ∛(6 · 2·40 J/g · M / v² / (π ρ))", `losses = flux≥1cm(altitude) × d_lethal^-${n(k, 1)} × area`],
+        steps: [
+          S("Cell mass", "Masse d'une cellule", `${n(cellKg / 1000, 2)} t`),
+          S("Lethal debris", "Débris létal", `${n(d, 1)} cm`),
+          S("Flux (≥1 cm)", "Flux (≥1 cm)", `${n(debrisFlux(s.altitude_km, cat), 1)} /km²/yr`),
+          S("Area exposed", "Surface exposée", `${n(r.node.area_m2, 0)} m²`),
+          S("Cells lost per year", "Cellules perdues par an", lim ? n(lim.value, 3) : "—"),
+          S("Replacement capacity", "Capacité de remplacement", lim ? `${n(lim.limit, 0)} /yr` : "—"),
+        ],
+        levers: T("Fly below ~600 km (the flux peaks near 800 km), heavier modules (a bigger lethal size), or more replacement flights.", "Voler sous ~600 km (le flux culmine vers 800 km), des modules plus lourds (taille létale plus grande), ou plus de vols de remplacement."),
+        caveat: T("Flux about ×3 either way; the d^-1.5 size law and the 40 J/g threshold are orders of magnitude. All the area counts as exposed, which is prudent: a wing hit rarely kills a module.", "Flux à ×3 près ; la loi en d^-1,5 et le seuil de 40 J/g sont des ordres de grandeur. Toute la surface compte comme exposée, ce qui est prudent : un impact sur une aile tue rarement un module."),
+        sources: sourcesOf("nasa_breakup_40jg", "nasa_ordem_32", "esa_env_2026"),
       };
     }
     case "tid_lifetime": {
@@ -513,8 +532,8 @@ export function explainCheck(c: Check, a: Assembly, r: AssemblyResult): Explanat
       return { ...base, formula: ["span = longest dimension (truss length, parallel trusses or wings)"], steps: [S("Span", "Envergure", vs(c.value, 0)), S("Limit", "Limite", vs(c.limit, 0))],
         levers: T("More parallel trusses, or several assembled satellites linked by laser.", "Plus de poutres parallèles, ou plusieurs satellites assemblés reliés par laser."), };
     case "station_debris":
-      return { ...base, formula: ["hits per year = flux(altitude) × area"], steps: [S("Hits per year", "Impacts par an", vs(c.value, 2)), S("Accepted", "Accepté", vs(c.limit, 0))],
-        levers: T("Less area or a lower orbit.", "Moins de surface ou une orbite plus basse."), sources: sourcesOf("esa_env_2026") };
+      return { ...base, formula: ["d_lethal = ∛(6 · 2·40 J/g · M / v² / (π ρ))", "losses = flux≥1cm(altitude) × d_lethal^-1.5 × area"], steps: [S("Modules lost per year", "Modules perdus par an", vs(c.value, 3)), S("Replacement capacity", "Capacité de remplacement", vs(c.limit, 0))],
+        levers: T("Fly below ~600 km, heavier modules, or more replacement flights.", "Voler sous ~600 km, des modules plus lourds, ou plus de vols de remplacement."), sources: sourcesOf("nasa_breakup_40jg", "nasa_ordem_32") };
     default:
       return { ...base, formula: [], steps: [S("Value", "Valeur", vs(c.value)), S("Limit", "Limite", vs(c.limit))], levers: T("", "") };
   }

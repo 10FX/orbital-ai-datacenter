@@ -4,7 +4,7 @@
 // station as a structure: centre of mass, inertia, first bending mode, docking and
 // launch loads, attitude control. TS only (like the Orbit and Test-in-orbit pages).
 import { find, presets } from "../engine/catalog";
-import { airDensity, debrisFlux, orbitInfo } from "../engine/orbit";
+import { airDensity, debrisLossesPerYear, lethalDebrisCm, orbitInfo } from "../engine/orbit";
 import { evaluateSatellite, partsOf } from "../engine/satellite";
 import type { Catalog, OrbitKind, SatelliteDesign } from "../engine/types";
 import type { Recipe } from "./recipe";
@@ -516,6 +516,8 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
   const longest = modules.reduce((s, m) => Math.max(s, m.body_len_m), 0);
 
   // ---- Drag and reboost ---------------------------------------------------------
+  const meanModuleKg = modules.length ? modulesKg / modules.length : 0;
+  const lethalCm = lethalDebrisCm(meanModuleKg, cat);
   const areaTotal = modules.reduce((s, m) => s + 2 * m.wing_pairs * m.wing_len_m * m.wing_width_m, 0) + L * truss.width_m;
   const v = o.velocity_km_s * 1000;
   const drag = 0.5 * airDensity(a.altitude_km, cat) * v * v * cat.physics.drag.cd * cat.physics.drag.frontal_area_fraction * areaTotal;
@@ -567,8 +569,8 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
       ["Mass assembled in orbit compared with the ISS (~420 t). A marker of what has been done, not a physical limit: nothing stops assembling more as long as the stiffness, attitude, docking and launch checks hold.", "Masse assemblée en orbite comparée à l'ISS (~420 t). Un repère de ce qui a déjà été fait, pas une limite physique : rien n'empêche d'assembler plus tant que la rigidité, l'attitude, l'amarrage et les lancements tiennent."], true),
     lim("station_span", ["Assembled span", "Envergure assemblée"], span, SL.max_rigid_span_m, "m", true,
       ["Longest dimension, truss or wings, against the size where large flexible structures have been flown so far. The physics is in the bending-mode checks above: this one is a marker, it does not block.", "Plus grande dimension, poutre ou ailes, comparée à la taille des grandes structures souples déjà construites. La physique est dans les vérifications de modes de flexion : celle-ci est un repère, elle ne bloque pas."], true),
-    lim("station_debris", ["Debris impacts per year", "Impacts de débris par an"], debrisFlux(a.altitude_km, cat) * (areaTotal / 1e6), SL.max_debris_hits_per_year, "hits/yr", true,
-      ["Untracked 1–10 cm debris on all the area. Each hit means an inspection or a module swap: an operations cost, not a wall.", "Débris de 1 à 10 cm non suivis sur toute la surface. Chaque impact demande une inspection ou un échange de module : un coût d'exploitation, pas un mur."], true),
+    lim("station_debris", ["Modules lost to debris per year", "Modules perdus par an à cause des débris"], debrisLossesPerYear(a.altitude_km, areaTotal, meanModuleKg, cat), SL.max_modules_lost_per_year, "modules/yr", true,
+      [`Untracked debris above ~${lethalCm.toFixed(0)} cm carries more than 40 J per gram of a ${(meanModuleKg / 1000).toFixed(1)} t module and destroys it; smaller hits cost an inspection. Compared with about one replacement flight a year.`, `Un débris non suivi de plus de ~${lethalCm.toFixed(0)} cm apporte plus de 40 J par gramme d'un module de ${(meanModuleKg / 1000).toFixed(1)} t et le détruit ; les impacts plus petits coûtent une inspection. Comparé à environ un vol de remplacement par an.`], true),
   ];
   // Unit tweak: report docking moments in kN·m.
   const dm = checks.find((c) => c.id === "docking_moment")!;

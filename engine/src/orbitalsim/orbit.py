@@ -68,6 +68,20 @@ def debris_flux(altitude_km: float, cat: Catalog) -> float:
     return pts[-1][1]
 
 
+def lethal_debris_cm(module_kg: float, cat: Catalog) -> float:
+    """Smallest debris (cm) that destroys a module of this mass: impact energy above ~40 J per gram of the module."""
+    L = cat["physics"]["debris_lethality"]
+    v = L["impact_velocity_km_s"] * 1000
+    projectile_kg = 2 * L["specific_energy_j_per_g"] * 1000 * module_kg / (v * v)
+    return (6 * projectile_kg / (math.pi * L["projectile_density_kg_m3"])) ** (1 / 3) * 100
+
+
+def debris_losses_per_year(altitude_km: float, area_m2: float, module_kg: float, cat: Catalog) -> float:
+    """Modules lost per year: the >=1 cm flux, thinned to the lethal size (flux ~ d^-k), on the exposed area."""
+    d = max(1.0, lethal_debris_cm(module_kg, cat))
+    return debris_flux(altitude_km, cat) * d ** -cat["physics"]["debris_lethality"]["size_exponent"] * area_m2 / 1e6
+
+
 def neighbour_distance_km(sc: dict[str, Any], cat: Catalog) -> float:
     fleet = sc["fleet"]
     nodes = fleet["planes"] * fleet["per_plane"]
