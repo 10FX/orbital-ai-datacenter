@@ -110,7 +110,9 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
             {fit
               ? t.results.missionSplit(modelName(scenario), fmt(r.workload.min_gpus_per_replica, 0))
               : days
-                ? t.results.missionDays(modelName(scenario), fmt(days, 0))
+                ? r.fleet.nodes > 1
+                  ? t.results.missionFleetDays(modelName(scenario), fmt(r.fleet.nodes, 0), fmt(days, 0))
+                  : t.results.missionDays(modelName(scenario), fmt(days, 0))
                 : t.results.missionNo(modelName(scenario))}
           </p>
         ) : null}

@@ -172,6 +172,7 @@ const en = {
     near: "Feasible, near a limit",
     feasible: "Feasible",
     missionSplit: (m: string, g: string) => `To train ${m}, one copy of the model needs ${g} GPUs: fly several of these together on the Orbit page.`,
+    missionFleetDays: (m: string, n: string, d: string) => `A fleet of ${n} of these would train ${m} in ${d} days.`,
     missionDays: (m: string, d: string) => `On its own, it would train ${m} in ${d} days.`,
     missionNo: (m: string) => `On its own, it cannot train ${m}: see the Orbit page to fly several together.`,
     blockedBy: "Blocked by ",

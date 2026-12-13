@@ -172,6 +172,7 @@ const fr: Dict = {
     near: "Faisable, proche d'une limite",
     feasible: "Faisable",
     missionSplit: (m: string, g: string) => `Pour entraîner ${m}, une copie du modèle demande ${g} GPU : faites voler plusieurs de ces satellites ensemble dans la page Orbite.`,
+    missionFleetDays: (m: string, n: string, d: string) => `Une flotte de ${n} de ces satellites entraînerait ${m} en ${d} jours.`,
     missionDays: (m: string, d: string) => `Seul, il entraînerait ${m} en ${d} jours.`,
     missionNo: (m: string) => `Seul, il ne peut pas entraîner ${m} : faites-en voler plusieurs ensemble dans la page Orbite.`,
     blockedBy: "Bloqué par : ",
