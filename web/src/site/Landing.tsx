@@ -1,10 +1,11 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MotionConfig, motion, useInView, useScroll, useSpring, useTransform } from "motion/react";
 import { catalog, presets, projects } from "../engine/catalog";
-import { evaluateScenario, scalingWalls } from "../engine/scenario";
+import { evaluateScenario } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
+import { LOW_KM, frontPick, keyFigures } from "./figures";
 import { busd, fmt } from "../format";
-import { designScenario, loadPareto, type ParetoData } from "../components/pareto";
+import { loadPareto, type ParetoData } from "../components/pareto";
 import Seg from "../ui/Seg";
 import Logo from "../ui/Logo";
 import { LangSwitch, rich, t } from "../i18n";
@@ -21,8 +22,6 @@ const GlobeView = lazy(loadGlobe);
 const GITHUB = "https://github.com/10FX/orbital-ai-datacenter";
 const near = (x: number, step: number) => fmt(Math.round(x / step) * step, 0);
 const preset = (id: string) => presets.find((p) => p.id === id)!;
-const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
-const LOW_KM = 420;
 const HILITE = new Set(["frontier_closed_2026", "fable_5_class"]);
 
 function hasWebGL(): boolean {
@@ -33,45 +32,16 @@ function hasWebGL(): boolean {
   }
 }
 
-/** Every number on this page is computed live by the same engine as the simulator. */
+/** Every number on this page is computed live by the same engine as the simulator (and written into the README by `npm run figures`). */
 function useFigures() {
   return useMemo(() => {
-    const ref = preset("ref_100kw");
-    const refR = evaluateScenario(ref, catalog);
-    const refWalls = scalingWalls(ref, catalog);
-    const st = preset("station_100mw");
-    const stR = evaluateScenario(st, catalog);
-    const wall = (ws: ReturnType<typeof scalingWalls>, id: string) => (ws.find((w) => w.id === id)?.max_power_kw ?? NaN) / 1000;
-    const stationAt = (alt: number) => {
-      const sc = structuredClone(st);
-      sc.satellite.altitude_km = alt;
-      const ws = scalingWalls(sc, catalog);
-      return WALL_IDS.map((id) => ({ id, mw: wall(ws, id) }));
-    };
-    const high = st.satellite.altitude_km;
-    const walls = { high: stationAt(high), low: stationAt(LOW_KM) };
-    const get = (k: "high" | "low", id: string) => walls[k].find((w) => w.id === id)!.mw;
-    const cs = evaluateScenario(preset("constellation_sync"), catalog);
     // The two ways to reach orbit, on two real designs: an AI1-class satellite and one hybrid node.
     const one = preset("ai1_150kw");
     const oneR = evaluateScenario(one, catalog);
     const asm = flatten(structuredClone(preset("hybrid_diloco")));
     const asmR = evaluateScenario(asm, catalog);
     return {
-      kgPerKw: refR.sat.kpi.kg_per_kw,
-      wingShare: (refR.sat.mass_kg.solar + refR.sat.mass_kg.radiators) / refR.sat.mass_kg.total,
-      satWallKw: refWalls[0]?.max_power_kw ?? NaN,
-      highKm: high,
-      walls,
-      issMw: get("high", "station_mass"),
-      radHighMw: get("high", "radiation_restarts"),
-      radLowMw: get("low", "radiation_restarts"),
-      // Biggest single satellite: the lowest physical wall (not assembly experience) in a low orbit.
-      ceilingMw: Math.min(get("low", "radiation_restarts"), get("low", "station_span"), get("low", "station_debris")),
-      stationSpan: stR.limits.find((l) => l.id === "station_span")?.limit ?? stR.node.span_m,
-      needTbps: cs.workload.required_gbps_per_node / 1000,
-      haveTbps: cs.workload.provided_gbps_per_node / 1000,
-      csNodes: cs.fleet.nodes,
+      ...keyFigures(),
       parts: CATEGORIES.reduce((n, c) => n + c.items().length, 0),
       one: { kw: oneR.node.power_kw, kgPerKw: oneR.sat.kpi.kg_per_kw, tonnes: oneR.sat.mass_kg.total / 1000, kind: launchKind(oneR, one) },
       asm: { mw: asmR.node.power_kw / 1000, tonnes: asmR.sat.mass_kg.total / 1000, kind: launchKind(asmR, asm) },
@@ -94,23 +64,8 @@ function useAnswer() {
 }
 
 function answerFigures(d: ParetoData) {
-  const m = d.modes.heritage;
-  const pick = m.highlights.find((h) => /60 days/.test(h.label)) ?? m.highlights[1] ?? m.highlights[0];
-  const sc = designScenario(d, m.designs[pick.index]);
-  const r = evaluateScenario(sc, catalog);
-  return {
-    sc,
-    href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(sc)))}`,
-    nodes: r.fleet.nodes,
-    nodeMw: r.node.power_kw / 1000,
-    fleetMw: r.fleet.power_mw,
-    days: r.workload.train_days ?? NaN,
-    costB: r.cost_usd.total / 1e9,
-    vsGround: r.cost_usd.vs_ground,
-    gpus: r.fleet.gpus,
-    altKm: sc.satellite.altitude_km,
-    spacingKm: r.fleet.neighbour_km,
-  };
+  const a = frontPick(d, 60);
+  return { ...a, href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(a.sc)))}` };
 }
 type Answer = ReturnType<typeof answerFigures> | null;
 
@@ -198,8 +153,8 @@ function Hero({ f, a }: { f: Figures; a: Answer }) {
   });
   const strip: [ReactNode, string][] = [
     [<><CountUp value={f.kgPerKw} format={(v) => fmt(v, 0)} delay={0.7} duration={1.1} /> kg</>, t.hero.strip[0]],
-    [<><CountUp value={f.satWallKw} format={(v) => fmt(v, 0)} delay={0.8} duration={1.1} /> kW</>, t.hero.strip[1]],
-    [<>~<CountUp value={f.ceilingMw} format={(v) => near(v, 10)} delay={0.9} duration={1.1} /> MW</>, t.hero.strip[2]],
+    [<>~<CountUp value={f.satWallKw} format={(v) => near(v, 10)} delay={0.8} duration={1.1} /> kW</>, t.hero.strip[1]],
+    [<>~<CountUp value={f.ceilingMw} format={(v) => near(v, v >= 100 ? 10 : 1)} delay={0.9} duration={1.1} /> MW</>, t.hero.strip[2]],
     [<>{a ? <CountUp value={a.days} format={(v) => fmt(v, 0)} delay={1} duration={1.1} /> : "–"} {t.hero.days}</>, t.hero.strip[3]],
   ];
   return (
@@ -374,7 +329,7 @@ function Findings({ f }: { f: Figures }) {
             <>
               {t.findings.f1Title}
               <span className="hl">
-                <CountUp value={f.satWallKw} format={(v) => fmt(v, 0)} /> kW
+                ~<CountUp value={f.satWallKw} format={(v) => near(v, 10)} /> kW
               </span>
               .
             </>
@@ -422,7 +377,7 @@ function Findings({ f }: { f: Figures }) {
             <>
               {t.findings.f3Title1}
               <span className="hl">
-                ~<CountUp value={f.ceilingMw} format={(v) => near(v, 10)} /> MW
+                ~<CountUp value={f.ceilingMw} format={(v) => near(v, v >= 100 ? 10 : 1)} /> MW
               </span>
               {t.findings.f3Title2}
             </>

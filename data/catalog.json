@@ -356,6 +356,16 @@
       "title": "Upstage, Solar Open technical report (arXiv 2601.07022): 102B-A12B MoE, 19.7 T tokens on 480 B200 (FP8 + BF16), 7,200 tokens/s per GPU after tuning",
       "url": "https://arxiv.org/abs/2601.07022",
       "date": "2026-01"
+    },
+    "nasa_ordem_32": {
+      "title": "NASA ODPO, ORDEM 3.2 debris flux model",
+      "url": "https://orbitaldebris.jsc.nasa.gov/modeling/ordem.html",
+      "date": "checked 2026-12"
+    },
+    "nasa_breakup_40jg": {
+      "title": "NASA standard breakup model: catastrophic fragmentation above ~40 J/g (Johnson et al. 2001)",
+      "url": "https://doi.org/10.1016/S0273-1177(01)00423-9",
+      "date": "2001"
     }
   },
   "physics": {
@@ -394,37 +404,56 @@
       "points": [
         [
           400,
-          10
+          2
         ],
         [
           500,
-          20
+          3
         ],
         [
           600,
-          40
+          5
+        ],
+        [
+          700,
+          10
         ],
         [
           800,
-          100
+          20
         ],
         [
           1000,
-          60
+          10
         ],
         [
           1200,
-          40
+          6
         ]
       ],
       "approx": [
         "points"
       ],
       "sources": [
-        "esa_env_2026",
-        "estimate"
+        "nasa_ordem_32",
+        "esa_env_2026"
       ],
-      "notes": "Order of magnitude of untrackable 1-10 cm impacts. To recalibrate with ESA MASTER."
+      "notes": "Flux of objects of 1 cm and more (nearly all of them 1-10 cm, too small to be tracked), per km2 per year, read from ESA MASTER / NASA ORDEM orders of magnitude (about x3 either way): ~2e-6 /m2/yr at 400 km, ~4e-6 at 550 km, peak ~2e-5 near 800 km. Recalibrated in Dec. 2026 (the table was ~5x too high)."
+    },
+    "debris_lethality": {
+      "specific_energy_j_per_g": 40,
+      "impact_velocity_km_s": 10,
+      "projectile_density_kg_m3": 2800,
+      "size_exponent": 1.5,
+      "approx": [
+        "impact_velocity_km_s",
+        "size_exponent"
+      ],
+      "sources": [
+        "nasa_breakup_40jg",
+        "nasa_ordem_32"
+      ],
+      "notes": "A hit destroys a module when the impact energy exceeds ~40 J per gram of the module: ~4 cm of aluminium at 10 km/s for 100 kg, ~8 cm for 1 t. Smaller hits (Whipple shields stop up to ~1 cm) cost an inspection, not the module. Flux above a size d falls roughly as d^-1.5 between 1 and 10 cm."
     }
   },
   "gpus": [
@@ -3894,13 +3923,13 @@
     "station": {
       "iss_mass_t": 420,
       "max_rigid_span_m": 800,
-      "max_debris_hits_per_year": 10,
       "structure_overhead": 0.12,
       "approx": [
         "max_rigid_span_m",
-        "max_debris_hits_per_year",
+        "max_modules_lost_per_year",
         "structure_overhead"
-      ]
+      ],
+      "max_modules_lost_per_year": 1
     },
     "approx": [
       "min_first_mode_hz",

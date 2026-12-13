@@ -56,7 +56,7 @@ const fr: Dict = {
     f3Title1: "Les satellites assemblés montent jusqu'à ",
     f3Title2: ", puis la physique dit stop.",
     f3VizTitle: "Où un satellite assemblé de modules de 100 kW touche chaque mur",
-    walls: { station_mass: "Assemblage à l'échelle de l'ISS", radiation_restarts: "Redémarrages dus aux radiations", station_debris: "Impacts de débris", station_span: "Rigidité de la structure" },
+    walls: { station_mass: "Assemblage à l'échelle de l'ISS", radiation_restarts: "Redémarrages dus aux radiations", station_debris: "Pertes dues aux débris", station_span: "Rigidité de la structure" },
     f3Alt: "Modèle 3D d'un satellite de 100 MW assemblé à partir de modules amarrés",
     f3Body: (iss, high, radHigh, low, radLow, span) =>
       `L'assembler en orbite à partir de modules autonomes va bien plus loin. Au-delà de **${iss} MW**, il pèse plus que l'ISS, le plus gros assemblage jamais réalisé. Ensuite, ce sont les radiations qui décident : à ${high} km, les protons font planter un GPU si souvent qu'un satellite synchrone cesse de gagner du calcul vers **${radHigh} MW**. À ${low} km, ce mur recule à ~${radLow} MW, à peu près là où une plaque de ${span} m ne tient plus sa forme.`,
@@ -171,6 +171,9 @@ const fr: Dict = {
     beyond: "Au-delà de tout ce qui a volé",
     near: "Faisable, proche d'une limite",
     feasible: "Faisable",
+    missionSplit: (m: string, g: string) => `Pour entraîner ${m}, une copie du modèle demande ${g} GPU : faites voler plusieurs de ces satellites ensemble dans la page Orbite.`,
+    missionDays: (m: string, d: string) => `Seul, il entraînerait ${m} en ${d} jours.`,
+    missionNo: (m: string) => `Seul, il ne peut pas entraîner ${m} : faites-en voler plusieurs ensemble dans la page Orbite.`,
     blockedBy: "Bloqué par : ",
     closest: "Au plus près : ",
     timesLimit: (x) => `${x}× la limite`,

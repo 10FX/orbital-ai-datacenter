@@ -55,7 +55,7 @@ const en = {
     f3Title1: "Assembled satellites scale to ",
     f3Title2: ", then physics says stop.",
     f3VizTitle: "Where a satellite assembled from 100 kW modules hits each wall",
-    walls: { station_mass: "ISS-scale assembly", radiation_restarts: "Radiation restarts", station_debris: "Debris impacts", station_span: "Structural rigidity" } as Record<string, string>,
+    walls: { station_mass: "ISS-scale assembly", radiation_restarts: "Radiation restarts", station_debris: "Debris losses", station_span: "Structural rigidity" } as Record<string, string>,
     f3Alt: "3D model of a 100 MW satellite assembled from docked modules",
     f3Body: (iss: string, high: string, radHigh: string, low: string, radLow: string, span: string) =>
       `Assembling it in orbit from self-contained modules goes much further. Past **${iss} MW** it outweighs the ISS, the most we have ever assembled. Then radiation decides: at ${high} km, protons crash a GPU so often that one synchronous satellite stops gaining compute near **${radHigh} MW**. Fly it at ${low} km and that wall moves to ~${radLow} MW, about where a sheet ${span} m wide can no longer hold its shape.`,
@@ -171,6 +171,9 @@ const en = {
     beyond: "Beyond anything flown",
     near: "Feasible, near a limit",
     feasible: "Feasible",
+    missionSplit: (m: string, g: string) => `To train ${m}, one copy of the model needs ${g} GPUs: fly several of these together on the Orbit page.`,
+    missionDays: (m: string, d: string) => `On its own, it would train ${m} in ${d} days.`,
+    missionNo: (m: string) => `On its own, it cannot train ${m}: see the Orbit page to fly several together.`,
     blockedBy: "Blocked by ",
     closest: "Closest: ",
     timesLimit: (x: string) => `${x}× the limit`,

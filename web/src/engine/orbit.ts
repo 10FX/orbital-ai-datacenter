@@ -82,6 +82,20 @@ export function debrisFlux(altitudeKm: number, cat: Catalog): number {
   return pts[pts.length - 1][1];
 }
 
+/** Smallest debris (cm) that destroys a module of this mass: impact energy above ~40 J per gram of the module. */
+export function lethalDebrisCm(moduleKg: number, cat: Catalog): number {
+  const L = cat.physics.debris_lethality;
+  const v = L.impact_velocity_km_s * 1000;
+  const projectileKg = (2 * L.specific_energy_j_per_g * 1000 * moduleKg) / (v * v);
+  return Math.cbrt((6 * projectileKg) / (Math.PI * L.projectile_density_kg_m3)) * 100;
+}
+
+/** Modules lost per year: the ≥1 cm flux, thinned to the lethal size (flux ∝ d^-k), on the exposed area. */
+export function debrisLossesPerYear(altitudeKm: number, areaM2: number, moduleKg: number, cat: Catalog): number {
+  const d = Math.max(1, lethalDebrisCm(moduleKg, cat));
+  return debrisFlux(altitudeKm, cat) * d ** -cat.physics.debris_lethality.size_exponent * (areaM2 / 1e6);
+}
+
 /** Distance to the nearest neighbour along the orbit (km). */
 export function neighbourDistanceKm(sc: Scenario, cat: Catalog): number {
   const { fleet } = sc;

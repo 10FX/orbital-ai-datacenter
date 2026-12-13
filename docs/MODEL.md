@@ -45,7 +45,7 @@ All electrical power ends up as heat: *Q = P_load + PMAD losses*.
 
 ## 4. Structure and stiffness
 
-Each wing is a rectangle of aspect ratio 3. Its first bending mode scales as *f = f_ref (L_ref / L)²* with *f_ref = 0.1 Hz* at *L_ref = 12.5 m* (ROSA-class wing). The attitude control needs *f ≥ 0.01 Hz* (approx.). This single law reproduces the research finding that nothing has been designed above ~150–200 kW per satellite: with two wings the wall sits at ~140 kW (wings sized like iROSA; ~210 kW before the December 2026 calibration). More, shorter wings push it back (with *n* wings, *f ∝ n*).
+Each wing is a rectangle of aspect ratio 3. Its first bending mode scales as *f = f_ref (L_ref / L)²* with *f_ref = 0.1 Hz* at *L_ref = 12.5 m* (ROSA-class wing). The attitude control needs *f ≥ 0.01 Hz* (approx.). This single law reproduces the research finding that nothing has been designed above ~150–200 kW per satellite: with two wings the wall sits at ~<!--f:sat_wall_kw-->140<!--/f--> kW (wings sized like iROSA; ~210 kW before the December 2026 calibration). More, shorter wings push it back (with *n* wings, *f ∝ n*).
 
 ADCS, frame, harness, hinges = 25 % of the mass of everything else (Turyshev).
 
@@ -63,9 +63,9 @@ A station is *N* autonomous cells (each one the satellite above, with its own po
 
 | Limit | Model | Where it binds (100 kW cells) |
 | --- | --- | --- |
-| Assembly experience | station mass vs. ISS (420 t) | ~9 MW |
-| Untrackable debris | 1–10 cm flux × area, vs. 10 impacts/year | ~25 MW |
-| Rigidity / attitude | span √(area) vs. ~800 m | ~110 MW |
+| Assembly experience | station mass vs. ISS (420 t) | ~<!--f:iss_mw-->9<!--/f--> MW |
+| Untracked debris | cells destroyed per year (hit > 40 J per gram of the cell: ~13 cm for a 4 t cell; flux ≥1 cm × d^-1.5 × area), vs. ~1 replacement flight a year | ~<!--f:debris_mw-->530<!--/f--> MW |
+| Rigidity / attitude | span √(area) vs. ~800 m | ~<!--f:span_mw-->72<!--/f--> MW |
 | Cost and cadence | lifetime cost vs. budget, launches vs. cadence | ~1 GW (~700 B USD over 20 years) |
 
 ## 8. Fleet and workload

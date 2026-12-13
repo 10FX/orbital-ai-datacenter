@@ -118,6 +118,7 @@ export interface Catalog {
     atmosphere: { rho_ref_kg_m3: number; h_ref_km: number; scale_height_km: number } & Sourced;
     drag: { cd: number; frontal_area_fraction: number } & Sourced;
     debris_flux_1_10cm_per_km2_yr: { points: [number, number][] } & Sourced;
+    debris_lethality: { specific_energy_j_per_g: number; impact_velocity_km_s: number; projectile_density_kg_m3: number; size_exponent: number } & Sourced;
   };
   gpus: Gpu[]; solar: Solar[]; radiators: Radiator[]; batteries: Battery[];
   isl_terminals: IslTerminal[]; thrusters: Thruster[]; launchers: Launcher[];
@@ -170,7 +171,7 @@ export interface Catalog {
     max_propellant_fraction: number; max_expected_debris_hits_lifetime: number;
     station: {
       iss_mass_t: number; max_rigid_span_m: number;
-      max_debris_hits_per_year: number; structure_overhead: number;
+      max_modules_lost_per_year: number; structure_overhead: number;
     };
   } & Sourced;
 }

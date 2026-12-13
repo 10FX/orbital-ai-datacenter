@@ -3,7 +3,7 @@
 // Produces budgets and the list of physical limits sorted by how close they are.
 import type { Catalog, Gpu, Limit, Model, Scenario } from "./types";
 import { evaluateSatellite, type SatelliteResult } from "./satellite";
-import { debrisFlux, neighbourDistanceKm } from "./orbit";
+import { debrisLossesPerYear, lethalDebrisCm, neighbourDistanceKm } from "./orbit";
 import { find } from "./catalog";
 import { restartWaste, type RestartWaste } from "./radiation";
 
@@ -106,7 +106,7 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
       "Radiator temperature + cold plate and loop drop. Hotter radiators are smaller (T⁴) but the chips cook."),
     lim("propellant", "Propellant fraction", "orbit", sat.propulsion.propellant_kg / sat.mass_kg.total, L.max_propellant_fraction, "", false,
       `Drag makeup over the lifetime (${sat.propulsion.dv_total_m_s.toFixed(0)} m/s). Low orbits burn fuel fast.`),
-    lim("debris_sat", "Debris impacts (1–10 cm) over lifetime", "orbit", sat.kpi.debris_hits_lifetime, L.max_expected_debris_hits_lifetime, "hits", true,
+    lim("debris_sat", "Debris impacts (≥1 cm) over lifetime", "orbit", sat.kpi.debris_hits_lifetime, L.max_expected_debris_hits_lifetime, "hits", true,
       "Expected impacts by objects too small to track and avoid, on the whole deployed area.", true, false, true),
     lim("tid_lifetime", "Total ionising dose over lifetime (x2 margin)", "radiation", sat.radiation.design_krad, sat.radiation.tid_tolerance_krad, "krad", false,
       `Trapped-belt dose behind ${sat.radiation.shield_mm.toFixed(1)} mm of aluminium, x2 design margin, against the dose where commercial HBM starts to fail (~2 krad). More shielding or a lower orbit.`),
@@ -209,8 +209,8 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
         "A flat sheet of docked cells. Modes fall as 1/L²: below ~0.001 Hz around 800 m, docking shocks and thermal snaps shake the whole structure."),
       lim("station_mass", "Assembly experience (ISS mass)", "assembly", nodeMass / 1000, SL.iss_mass_t, "t", true,
         "Mass assembled in orbit compared with the ISS (~420 t in 42 flights over 13 years). Beyond 1× is new territory.", true, false, true),
-      lim("station_debris", "Station debris impacts per year", "orbit", debrisFlux(sc.satellite.altitude_km, cat) * (nodeArea / 1e6), SL.max_debris_hits_per_year, "hits/yr", true,
-        "Untrackable 1–10 cm impacts per year on the whole sheet; each one needs inspection or a cell swap.", true, false, true),
+      lim("station_debris", "Modules lost to debris per year", "orbit", debrisLossesPerYear(sc.satellite.altitude_km, nodeArea, sat.mass_kg.total, cat), SL.max_modules_lost_per_year, "modules/yr", true,
+        `Untracked debris above ~${lethalDebrisCm(sat.mass_kg.total, cat).toFixed(0)} cm carries more than 40 J per gram of a ${(sat.mass_kg.total / 1000).toFixed(1)} t cell and destroys it; smaller hits cost an inspection. Compared with about one replacement flight a year.`, true, false, true),
     );
   }
   {

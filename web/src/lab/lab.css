@@ -111,6 +111,7 @@
 .verdict-fig { display: inline-block; font-size: 12px; color: var(--text-2); padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); margin: 0 0 8px; }
 .verdict-d { color: var(--text-2); font-size: 12.5px; line-height: 1.55; margin: 4px 0 0; }
 .verdict-d b { color: var(--text); font-weight: 500; }
+.verdict-mission { color: var(--text-2); font-size: 12.5px; line-height: 1.55; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 
 .stats { display: grid; grid-template-columns: 1fr 1fr; margin: 0 20px; }
 .stats .stat { padding: 16px 0; border-bottom: 1px solid var(--line); }

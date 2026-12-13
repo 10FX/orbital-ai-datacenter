@@ -134,7 +134,7 @@ export const COMPONENT_LABELS_FR: Record<string, string> = {
 
 const LIMIT_EN: Record<string, string> = {
   station_span: "Assembled span (rigidity, attitude)",
-  station_debris: "Debris impacts per year (assembled)",
+  station_debris: "Modules lost to debris per year (assembled)",
 };
 const LIMIT_FR: Record<string, string> = {
   power_supply: "Puissance des panneaux (fin de vie)",
@@ -146,10 +146,10 @@ const LIMIT_FR: Record<string, string> = {
   body_radiator_area: "Surface des radiateurs fixés sur la caisse",
   junction_temp: "Température de jonction des GPU",
   propellant: "Fraction d'ergol",
-  debris_sat: "Impacts de débris (1–10 cm) sur la durée de vie",
+  debris_sat: "Impacts de débris (≥1 cm) sur la durée de vie",
   station_span: "Taille du satellite assemblé (rigidité, attitude)",
   station_mass: "Expérience d'assemblage (masse de l'ISS)",
-  station_debris: "Impacts de débris par an sur le satellite assemblé",
+  station_debris: "Modules perdus par an à cause des débris (satellite assemblé)",
   isl_bandwidth: "Débit laser par nœud",
   isl_range: "Portée laser jusqu'au voisin",
   cluster_spacing: "Espacement de la formation vs. taille du nœud",
@@ -168,7 +168,7 @@ export function limitLabel(l: { id: string; label: string }, sc?: Scenario): str
   return LIMIT_FR[l.id] ?? l.label;
 }
 
-const UNIT_FR: Record<string, string> = { hits: "impacts", "hits/yr": "impacts/an", years: "ans", "B USD": "Md USD" };
+const UNIT_FR: Record<string, string> = { hits: "impacts", "hits/yr": "impacts/an", "modules/yr": "modules/an", years: "ans", "B USD": "Md USD" };
 export const unit = (u: string) => (isFr() && UNIT_FR[u]) || u;
 
 const NOTE_FR: Record<string, string> = {
@@ -223,7 +223,7 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
     case "station_mass":
       return "Masse assemblée en orbite comparée à l'ISS (~420 t en 42 vols sur 13 ans). Au-delà de 1×, c'est un territoire nouveau.";
     case "station_debris":
-      return "Impacts de débris de 1 à 10 cm non suivis par an sur toute la plaque ; chacun demande une inspection ou un échange de module.";
+      return "Débris non suivis assez gros pour détruire une cellule (plus de 40 J par gramme), comparés à environ un vol de remplacement par an. Les impacts plus petits ne coûtent qu'une inspection.";
     case "isl_bandwidth":
       return `${workloadNote(r.workload.note)} Fourni par ${sc.satellite.isl_count * (r.node.cells ?? 1)} × ${islName}.`;
     case "isl_range":
@@ -272,7 +272,7 @@ export const archetype = (a: string) => (isFr() ? ARCH_FR[a] : ARCH_EN[a]) || a;
 const PARETO_LIMIT: Record<string, [string, string]> = {
   station_mass: ["assembled mass vs. ISS", "masse assemblée vs. ISS"],
   station_span: ["assembled span", "taille du satellite assemblé"],
-  station_debris: ["debris hits (assembled)", "impacts de débris (satellite assemblé)"],
+  station_debris: ["modules lost to debris (assembled)", "modules perdus aux débris (satellite assemblé)"],
   solar_wing_stiffness: ["solar wing stiffness", "rigidité des ailes solaires"],
   radiator_stiffness: ["radiator stiffness", "rigidité des radiateurs"],
   deployed_area: ["deployed area vs. ISS arrays", "surface déployée vs. panneaux de l'ISS"],
