@@ -19,7 +19,7 @@ export function getModel(): string {
 }
 
 export function setModel(id: string) {
-  if (!valid(id) || id === getModel()) return;
+  if (!valid(id) || id === (current ?? getModel())) return;
   try {
     localStorage.setItem(KEY, id);
   } catch {
@@ -36,11 +36,17 @@ export function useModel(): [string, (id: string) => void] {
   const [m, setM] = useState(() => current ?? getModel());
   useEffect(() => {
     const on = () => setM(current ?? getModel());
+    // Another tab changed the stored choice: it wins over this tab's copy.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY && e.key !== null) return;
+      current = null;
+      on();
+    };
     window.addEventListener(EVENT, on);
-    window.addEventListener("storage", on);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener(EVENT, on);
-      window.removeEventListener("storage", on);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return [m, setModel];
