@@ -68,3 +68,9 @@
 .hyp-track input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
 .hyp-note { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-2); }
 .hyp-foot { position: sticky; bottom: -1px; display: flex; justify-content: space-between; gap: 8px; margin-top: 22px; padding: 14px 0 4px; background: linear-gradient(rgba(14, 17, 26, 0), rgb(14, 17, 26) 30%); }
+/* Phones: one compact row of controls; GitHub stays in the footer and the README. */
+@media (max-width: 640px) {
+  .app-top-right { gap: 6px; }
+  .app-top .app-gh, .app-top .focus-btn { display: none; }
+  .app-tabs a { padding: 7px 4px; font-size: 13px; }
+}

@@ -27,6 +27,8 @@ import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import "../mission/mission.css";
 import "./orbit.css";
 import { useModel } from "../app/model";
+import { loadPareto } from "../components/pareto";
+import { frontPick } from "../site/figures";
 
 const KEY = "orbital.orbit.v1";
 
@@ -40,7 +42,7 @@ const enc = (x: unknown) => btoa(encodeURIComponent(JSON.stringify(x)));
 const dec = <T,>(s: string) => JSON.parse(decodeURIComponent(atob(s))) as T;
 
 /** Opening state: a shared link (#o=), else this browser's last state, else the design open in the builder. A design sent from the builder (#add=) joins it. */
-function load(seed: Scenario): { st: State; added: string | null } {
+function load(seed: Scenario): { st: State; added: string | null; fresh?: boolean } {
   const h = window.location.hash.slice(1);
   let st: State | null = null;
   try {
@@ -80,7 +82,9 @@ function load(seed: Scenario): { st: State; added: string | null } {
   }
   if (st) return { st, added: null };
   const { name, auto } = nameFor(seed);
-  return { st: { groups: [{ ...newGroup(seed, name || presetName(seed), 0), auto }], model: seed.workload }, added: null };
+  // First visit with a single satellite: the page swaps in a constellation that can train (see below).
+  const fresh = !named && seed.fleet.planes * seed.fleet.per_plane === 1;
+  return { st: { groups: [{ ...newGroup(seed, name || presetName(seed), 0), auto }], model: seed.workload }, added: null, fresh };
 }
 
 const days = (d: number | null) => (d === null ? "—" : d > 3650 ? tr(`${fmt(d / 365, 0)} years`, `${fmt(d / 365, 0)} ans`) : tr(`${fmt(d, 0)} days`, `${fmt(d, 0)} jours`));
@@ -243,6 +247,22 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
     setSt((s) => (s.model === model ? s : { ...s, model, groups: s.groups.map((g) => (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: model }) } : g)) }));
   }, [model]);
   const [sel, setSel] = useState<string | null>(boot.added ?? boot.st.groups[0]?.key ?? null);
+  // First visit: open on a fleet that trains the model (the 60-day design of the published front),
+  // rather than one satellite that cannot. The visitor's own design is one click away (Send to orbit).
+  useEffect(() => {
+    if (!boot.fresh) return;
+    let live = true;
+    loadPareto().then((d) => {
+      if (!live) return;
+      const sc = { ...frontPick(d, 60).sc, workload: model, id: undefined };
+      const g = { ...newGroup(sc, autoName(sc), 0), auto: true };
+      setSt((s) => (s.groups.length === 1 && s.groups[0].key === boot.st.groups[0].key ? { ...s, groups: [g] } : s));
+      setSel((k) => (k === boot.st.groups[0].key ? g.key : k));
+    });
+    return () => {
+      live = false;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<"life" | "train">(boot.added ? "life" : "train");

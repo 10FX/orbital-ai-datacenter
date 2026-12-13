@@ -3,10 +3,9 @@ import { MotionConfig, motion, useInView, useScroll, useSpring, useTransform } f
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
-import { LOW_KM, frontPick, keyFigures } from "./figures";
+import { LOW_KM, WALL_IDS, frontPick, keyFigures, wallsAt } from "./figures";
 import { busd, fmt } from "../format";
 import { loadPareto, type ParetoData } from "../components/pareto";
-import Seg from "../ui/Seg";
 import Logo from "../ui/Logo";
 import { LangSwitch, rich, t } from "../i18n";
 import { tr } from "../i18n/tr";
@@ -303,10 +302,48 @@ function Shot({ src, alt, caption }: { src: string; alt: string; caption: string
   );
 }
 
+// Altitudes of the walls chart: the radiation tables cover 400-2000 km, drag closes the bottom.
+const ALTS = Array.from({ length: 21 }, (_, i) => 400 + i * 50);
+const WALL_COLOR: Record<string, string> = { station_mass: "#8ab4ff", radiation_restarts: "#f5c451", station_debris: "#ff8a7a", station_span: "#9be3b0" };
+
+/** Every wall against altitude (log MW), with the slider's altitude marked: where the ceiling moves, and why. */
+function WallsChart({ curves, alt, onAlt }: { curves: Record<number, { id: string; mw: number }[]>; alt: number; onAlt: (a: number) => void }) {
+  const W = 520, H = 200, L = 34, R = 24, T = 8, B = 22;
+  const lo = 1, hi = 5000;
+  const x = (a: number) => L + ((a - ALTS[0]) / (ALTS[ALTS.length - 1] - ALTS[0])) * (W - L - R);
+  const y = (mw: number) => T + (1 - (Math.log10(Math.min(hi, Math.max(lo, mw))) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo))) * (H - T - B);
+  const ceiling = ALTS.map((a) => Math.min(...curves[a].filter((w) => w.id !== "station_mass").map((w) => w.mw)));
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const a = ALTS[0] + ((e.clientX - r.left) / r.width * W - L) / (W - L - R) * (ALTS[ALTS.length - 1] - ALTS[0]);
+    onAlt(Math.min(ALTS[ALTS.length - 1], Math.max(ALTS[0], Math.round(a / 50) * 50)));
+  };
+  return (
+    <svg className="walls-chart" viewBox={`0 0 ${W} ${H}`} onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label={t.findings.f3VizTitle}>
+      {[1, 10, 100, 1000].map((v) => (
+        <g key={v}>
+          <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="wc-grid" />
+          <text x={L - 6} y={y(v) + 4} textAnchor="end" className="wc-tick">{v >= 1000 ? "1 GW" : `${v}`}</text>
+        </g>
+      ))}
+      {[400, 600, 800, 1000, 1200, 1400].map((a) => (
+        <text key={a} x={x(a)} y={H - 6} textAnchor="middle" className="wc-tick">{a} km</text>
+      ))}
+      <path className="wc-ceiling" d={`M${x(ALTS[0])},${y(lo)} ${ALTS.map((a, i) => `L${x(a)},${y(ceiling[i])}`).join(" ")} L${x(ALTS[ALTS.length - 1])},${y(lo)} Z`} />
+      {WALL_IDS.map((id) => (
+        <polyline key={id} fill="none" stroke={WALL_COLOR[id]} strokeWidth={1.8} strokeDasharray={id === "station_mass" ? "4 4" : undefined} points={ALTS.map((a) => `${x(a)},${y(curves[a].find((w) => w.id === id)!.mw)}`).join(" ")} />
+      ))}
+      <line x1={x(alt)} x2={x(alt)} y1={T} y2={H - B} className="wc-cursor" />
+    </svg>
+  );
+}
+
 function Findings({ f }: { f: Figures }) {
-  const [orbit, setOrbit] = useState<"high" | "low">("high");
-  const maxWall = Math.max(...f.walls.high.map((w) => w.mw), ...f.walls.low.map((w) => w.mw));
-  const ws = [...f.walls[orbit]].sort((x, y) => x.mw - y.mw);
+  const [alt, setAlt] = useState(f.highKm);
+  const curves = useMemo(() => Object.fromEntries(ALTS.map((a) => [a, wallsAt(a)])) as Record<number, { id: string; mw: number }[]>, []);
+  const now = useMemo(() => curves[alt] ?? wallsAt(alt), [curves, alt]);
+  const maxWall = Math.max(...ALTS.flatMap((a) => curves[a].map((w) => w.mw)));
+  const ws = [...now].sort((x, y) => x.mw - y.mw);
   const ladderRef = useRef<HTMLDivElement>(null);
   const ladderIn = useInView(ladderRef, { once: true, margin: "-10% 0px" });
   const ratio = f.needTbps / f.haveTbps;
@@ -386,19 +423,19 @@ function Findings({ f }: { f: Figures }) {
             <div className="viz">
               <div className="viz-head">
                 <div className="viz-title">{t.findings.f3VizTitle}</div>
-                <Seg
-                  value={orbit}
-                  onChange={setOrbit}
-                  options={[
-                    { id: "high", label: `${f.highKm} km` },
-                    { id: "low", label: `${LOW_KM} km` },
-                  ]}
-                />
+                <span className="wc-alt num">{alt} km</span>
+              </div>
+              <WallsChart curves={curves} alt={alt} onAlt={setAlt} />
+              <input className="wc-slider" type="range" min={ALTS[0]} max={ALTS[ALTS.length - 1]} step={50} value={alt} onChange={(e) => setAlt(Number(e.target.value))} aria-label={tr("Altitude", "Altitude")} />
+              <div className="wc-presets">
+                {[LOW_KM, f.highKm, 800, 1200].map((a) => (
+                  <button key={a} className={Math.abs(alt - a) < 25 ? "on" : ""} onClick={() => setAlt(a)}>{a} km</button>
+                ))}
               </div>
               <div className="ladder" ref={ladderRef}>
                 {ws.map((w, i) => (
                   <motion.div layout className="ladder-row" key={w.id} transition={{ duration: 0.6, ease }}>
-                    <span>{t.findings.walls[w.id]}</span>
+                    <span><i className="wc-dot" style={{ background: WALL_COLOR[w.id] }} />{t.findings.walls[w.id]}</span>
                     <div className="ladder-track">
                       <motion.div
                         className={`ladder-bar${w.id === "radiation_restarts" ? " rad" : ""}`}

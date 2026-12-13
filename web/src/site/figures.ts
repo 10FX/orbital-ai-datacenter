@@ -9,6 +9,14 @@ export const LOW_KM = 420;
 const preset = (id: string) => presets.find((p) => p.id === id)!;
 
 /** Every engine figure of the landing page (no UI, no catalogue counts). */
+/** The station's scaling walls (MW) at one altitude: what the landing page's altitude slider shows. */
+export function wallsAt(altitudeKm: number) {
+  const sc = structuredClone(preset("station_100mw"));
+  sc.satellite.altitude_km = altitudeKm;
+  const ws = scalingWalls(sc, catalog);
+  return WALL_IDS.map((id) => ({ id, mw: (ws.find((w) => w.id === id)?.max_power_kw ?? NaN) / 1000 }));
+}
+
 export function keyFigures() {
   const ref = preset("ref_100kw");
   const refR = evaluateScenario(ref, catalog);
