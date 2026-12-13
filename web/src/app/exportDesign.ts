@@ -1,6 +1,7 @@
 // Files a design can leave the site as: its scenario in JSON (to import again or share), and its
 // figures in CSV (key numbers, every limit, the mass breakdown) for a spreadsheet.
-import type { ScenarioResult } from "../engine/scenario";
+import { catalog } from "../engine/catalog";
+import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "design";
@@ -25,6 +26,9 @@ export async function importJson(file: File): Promise<Scenario> {
   const data = JSON.parse(await file.text()) as { scenario?: Scenario } & Partial<Scenario>;
   const sc = (data.scenario ?? data) as Scenario;
   if (!sc || typeof sc !== "object" || !sc.satellite || !sc.fleet || !sc.node) throw new Error("not a design");
+  // A design is only taken if the engine can evaluate it and its figures are numbers (unknown parts, missing fields).
+  const r = evaluateScenario(sc, catalog);
+  if (!Number.isFinite(r.node.power_kw) || !Number.isFinite(r.node.mass_kg)) throw new Error("not a design");
   return sc;
 }
 

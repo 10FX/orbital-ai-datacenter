@@ -18,5 +18,6 @@ describe("design files", () => {
     const back = await importJson(file(JSON.stringify({ format: "orbital-design", version: 1, scenario: sc })));
     expect(back.satellite.gpu).toBe(sc.satellite.gpu);
     await expect(importJson(file('{"hello":1}'))).rejects.toThrow();
+    await expect(importJson(file('{"satellite":{},"fleet":{},"node":{}}'))).rejects.toThrow();
   });
 });
