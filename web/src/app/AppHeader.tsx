@@ -31,6 +31,14 @@ const GitHubIcon = () => (
   </svg>
 );
 
+/** Phone tab bar icons: one simple line drawing per tab. */
+const TAB_ICON: Record<Tab, React.ReactNode> = {
+  components: <><rect x="7" y="7" width="10" height="10" rx="2" /><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" /></>,
+  station: <><rect x="9" y="9" width="6" height="6" rx="1" /><rect x="2" y="10" width="5" height="4" rx="0.6" /><rect x="17" y="10" width="5" height="4" rx="0.6" /><path d="M7 12h2M15 12h2M12 9V6" /></>,
+  orbit: <><circle cx="12" cy="12" r="5" /><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-25 12 12)" /></>,
+  optimiser: <><path d="M4 20V4M4 20h16" /><circle cx="8" cy="15" r="1.3" /><circle cx="11" cy="10" r="1.3" /><circle cx="16" cy="7" r="1.3" /><circle cx="17" cy="14" r="1.3" /></>,
+};
+
 /** The model every page trains: one choice, kept across tabs and visits. */
 function ModelPicker() {
   const [model, setModel] = useModel();
@@ -57,7 +65,12 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
   onTab?: (tab: Tab) => boolean;
 }) {
   const tabs: Tab[] = ["components", "station", "orbit", "optimiser"];
+  const go = (x: Tab) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (onTab?.(x)) e.preventDefault();
+  };
   return (
+    <>
     <header className={`app-top ${solid ? "solid" : ""}`}>
       <a href="/" className="app-home" aria-label="Orbital">
         <Logo />
@@ -69,10 +82,7 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
             href={TAB_PATH[x]}
             className={x === tab ? "on" : ""}
             aria-current={x === tab ? "page" : undefined}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-              if (onTab?.(x)) e.preventDefault();
-            }}
+            onClick={go(x)}
           >
             {x === tab ? <motion.span layoutId="app-tab-pill" className="pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} /> : null}
             <span className="lbl">{tabLabel(x)}</span>
@@ -92,5 +102,15 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
         </a>
       </div>
     </header>
+    {/* Phones: the four tabs move to a bar at the bottom of the screen, within thumb reach. */}
+    <nav className="app-tabbar" aria-label={tr("Sections", "Sections")}>
+      {tabs.map((x) => (
+        <a key={x} href={TAB_PATH[x]} className={x === tab ? "on" : ""} aria-current={x === tab ? "page" : undefined} onClick={go(x)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{TAB_ICON[x]}</svg>
+          <span>{tabLabel(x)}</span>
+        </a>
+      ))}
+    </nav>
+    </>
   );
 }

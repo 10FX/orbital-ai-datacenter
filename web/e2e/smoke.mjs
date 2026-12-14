@@ -49,9 +49,28 @@ for (const [path, selector, expectPath] of PAGES) {
   console.log(`${ok ? "ok  " : "FAIL"} ${path} (${Date.now() - t0} ms)${ok ? "" : `\n     ${errors.slice(0, 3).join("\n     ")}`}`);
   await page.close();
 }
+// Phones: nothing spills sideways, and the app pages show their bottom tab bar.
+const phone = await browser.newContext({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+for (const [path, selector] of PAGES.slice(0, 8)) {
+  const page = await phone.newPage();
+  const errors = [];
+  try {
+    await page.goto(BASE + path, { waitUntil: "load", timeout: 30000 });
+    await page.locator(selector).first().waitFor({ state: "attached", timeout: 30000 });
+    await page.waitForTimeout(800);
+    const [sw, w] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    if (sw > w) errors.push(`page is ${sw} px wide on a ${w} px phone`);
+    if (path !== "/" && !(await page.locator(".app-tabbar").isVisible())) errors.push("no bottom tab bar");
+  } catch (e) {
+    errors.push(String(e.message ?? e).split("\n")[0]);
+  }
+  if (errors.length) failed++;
+  console.log(`${errors.length ? "FAIL" : "ok  "} phone ${path}${errors.length ? `\n     ${errors.join("\n     ")}` : ""}`);
+  await page.close();
+}
 await browser.close();
 if (failed) {
-  console.error(`${failed} of ${PAGES.length} pages failed`);
+  console.error(`${failed} checks failed`);
   process.exit(1);
 }
-console.log(`All ${PAGES.length} pages load without errors.`);
+console.log(`All ${PAGES.length} pages load without errors, and fit a phone.`);
