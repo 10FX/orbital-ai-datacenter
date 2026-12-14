@@ -75,6 +75,16 @@ function Stat({ v, l }: { v: string; l: string }) {
   );
 }
 
+/** Whether the satellite holds physically, in one word and a colour: the builder's headline, also shown in the phone summary bar. */
+export function satVerdict(r: ScenarioResult): { status: "ok" | "warn" | "bad"; label: string } {
+  const physical = r.limits.filter((l) => !MISSION.has(l.id));
+  const first = physical.reduce<Limit | null>((m, l) => (!m || l.ratio > m.ratio ? l : m), null);
+  const hardFail = physical.find((l) => l.ratio > 1 && !l.soft);
+  const softFail = physical.find((l) => l.ratio > 1 && l.soft);
+  const status = hardFail ? "bad" : softFail || (first && first.ratio > 0.8) ? "warn" : "ok";
+  return { status, label: hardFail ? t.results.notFeasible : softFail ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible };
+}
+
 export default function ResultsPanel({ scenario, result: r, walls, highlight, onHighlight, onOpenDesign }: Props) {
   const [tab, setTab] = useState<Tab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
@@ -85,15 +95,13 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
   const physical = r.limits.filter((l) => !MISSION.has(l.id));
   const first = physical.reduce<Limit | null>((m, l) => (!m || l.ratio > m.ratio ? l : m), null);
   const hardFail = physical.find((l) => l.ratio > 1 && !l.soft);
-  const softFail = physical.find((l) => l.ratio > 1 && l.soft);
   const fit = r.limits.find((l) => l.id === "model_fit" && l.ratio > 1);
   const days = r.workload.train_days;
-  const status = hardFail ? "bad" : softFail || (first && first.ratio > 0.8) ? "warn" : "ok";
+  const { status, label: verdict } = satVerdict(r);
   const total = s.mass_kg.total;
   const unit = station ? t.results.unitCells : t.results.unitGpus;
   const maxWall = Math.max(1, ...walls.map((w) => w.max_power_kw ?? 0));
   const currentKw = station ? r.node.power_kw : s.power.compute_kw;
-  const verdict = hardFail ? t.results.notFeasible : softFail ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible;
   const top = hardFail ?? first;
   const figure = hardFail ? t.results.timesLimit(fmt(hardFail.ratio, 1)) : first ? (first.ratio > 1 ? t.results.pastHeritage(fmt(first.ratio, 1)) : t.results.pctLimit(Math.round(first.ratio * 100))) : "";
 

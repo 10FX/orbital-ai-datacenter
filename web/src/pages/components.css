@@ -113,3 +113,4 @@
 .ccard-bench span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--vc); align-self: center; }
 .ccard-bench b { color: var(--vc); font-weight: 550; }
 .sheet-bench { margin: 14px 0 6px; display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 640px) { .comp-page .chips { top: 56px; margin: 0 -20px 28px; padding: 10px 20px; } }

@@ -284,3 +284,67 @@
   .lab .overlay.tr { left: 12px; justify-content: center; }
   .lab .overlay.tr .check { display: none; }
 }
+
+/* Phones: a 3D page shows one part at a time (view, left panel, right panel), picked in a bar under the header,
+   with the verdict always in reach above the tab bar. Wider screens never show these. */
+.m-steps, .m-sum { display: none; }
+@media (max-width: 640px) {
+  .lab { --m-tab: calc(60px + env(safe-area-inset-bottom)); --m-sum: 0px; }
+  .lab.has-sum { --m-sum: 66px; }
+  .lab:not(.is-pareto):not(.is-embed) { padding-top: 56px; padding-bottom: calc(var(--m-tab) + var(--m-sum)); }
+  .lab-pareto { padding-top: 56px; padding-bottom: calc(var(--m-tab) + 24px); }
+
+  .m-steps {
+    display: flex; gap: 4px; position: sticky; top: 56px; z-index: 35; padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.84); backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
+    border-bottom: 1px solid var(--line);
+  }
+  .m-steps button {
+    flex: 1; height: 36px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+    font-size: 14px; font-weight: 500; color: var(--text-2); -webkit-tap-highlight-color: transparent; transition: background 0.2s, color 0.2s;
+  }
+  .m-steps button.on { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+
+  .lab[data-step="view"] .panel { display: none; }
+  .lab[data-step="left"] .lab-stage, .lab[data-step="left"] .panel-right { display: none; }
+  .lab[data-step="right"] .lab-stage, .lab[data-step="right"] .panel-left { display: none; }
+  .lab-stage { height: calc(100dvh - 56px - 53px - var(--m-tab) - var(--m-sum)); min-height: 320px; }
+
+  /* Panels become the page itself: full width, no floating card. */
+  .lab .panel { margin: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .group-head { padding: 14px 10px; }
+  .group-title { font-size: 15px; }
+  .field label, .field-label, .field-val input { font-size: 14px; }
+  .select select { font-size: 16px; padding: 11px 34px 11px 12px; }
+  .range { height: 28px; }
+  .range::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9.5px; }
+  .range::-moz-range-thumb { width: 22px; height: 22px; }
+  .limit-top { font-size: 14px; }
+  .limit { padding: 4px 0; }
+
+  /* 3D controls: only what a finger needs. */
+  .lab .overlay.tr { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 8px; padding: 6px; border-radius: 999px; }
+  .lab .overlay.tr .kbd-hint, .lab .overlay.tr .gfx-fps, .lab .overlay.tr .check { display: none; }
+  .lab .overlay.tr .gfx-levels button { padding: 5px 9px; }
+  .lab .overlay:not(.tr) { left: 10px; right: 10px; bottom: 10px; padding: 9px 12px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  .m-sum {
+    display: flex; align-items: center; gap: 12px; position: fixed; z-index: 44; left: 10px; right: 10px; bottom: calc(var(--m-tab) + 8px);
+    height: 54px; padding: 0 16px; border: 0; border-radius: 16px; cursor: pointer; text-align: left; color: var(--text);
+    background: rgba(26, 26, 30, 0.97); backdrop-filter: saturate(160%) blur(20px); -webkit-backdrop-filter: saturate(160%) blur(20px);
+    box-shadow: inset 0 0 0 1px var(--line-2), 0 12px 32px rgba(0, 0, 0, 0.5); -webkit-tap-highlight-color: transparent;
+  }
+  .m-sum .dot { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+  .m-sum.warn .dot { background: var(--warn); box-shadow: 0 0 12px var(--warn); }
+  .m-sum.bad .dot { background: var(--bad); box-shadow: 0 0 12px var(--bad); }
+  .m-sum-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+  .m-sum-txt b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-sum-txt .num { font-size: 12.5px; color: var(--text-2); }
+  .m-sum-go { flex-shrink: 0; font-size: 13px; font-weight: 500; color: var(--accent); }
+
+  /* Orbit: the time bar sits low on the globe; the close-up's way back sits under the 3D controls. */
+  .tbar { left: 10px; right: 10px; bottom: 10px; gap: 10px; }
+  .og-back { top: 64px; max-width: calc(100% - 20px); }
+  .og-back-name { display: none; }
+  .og-ico { width: 36px; height: 36px; }
+}

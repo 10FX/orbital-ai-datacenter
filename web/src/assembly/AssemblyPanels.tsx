@@ -22,17 +22,25 @@ const KIND_NAME: Record<ModuleKind, [string, string]> = {
 
 type RTab = "limits" | "mass";
 
+/** Whether the assembled satellite holds, in one word and a colour (phone summary bar). */
+export function asmVerdict(r: AssemblyResult): { status: "ok" | "warn" | "bad"; label: string } {
+  const sorted = [...r.checks].sort((p, q) => q.ratio - p.ratio);
+  const fail = sorted.find((c) => c.ratio > 1 && !c.soft);
+  const beyond = !fail && sorted.some((c) => c.ratio > 1 && c.soft);
+  const top = fail ?? sorted.find((c) => !c.soft && !(r.cmg_auto && (c.id === "attitude" || c.id === "docking_momentum")));
+  const status = fail ? "bad" : beyond || (top && top.ratio > 0.9) ? "warn" : "ok";
+  return { status, label: fail ? t.results.notFeasible : beyond ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible };
+}
+
 export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyResult; a?: Assembly; hover?: string | null; onHover?: (uid: string | null) => void; note?: React.ReactNode }) {
   const [tab, setTab] = useState<RTab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const sorted = [...r.checks].sort((p, q) => q.ratio - p.ratio);
   const fail = sorted.find((c) => c.ratio > 1 && !c.soft);
-  const beyond = !fail && sorted.some((c) => c.ratio > 1 && c.soft);
   // Gyroscopes sized automatically sit at 100 % by design: the headline shows the next limit.
   // Headline: the first hard failure, else the tightest physical check (heritage markers never lead).
   const top = fail ?? sorted.find((c) => !c.soft && !(r.cmg_auto && (c.id === "attitude" || c.id === "docking_momentum")));
-  const status = fail ? "bad" : beyond || (top && top.ratio > 0.9) ? "warn" : "ok";
-  const verdict = fail ? t.results.notFeasible : beyond ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible;
+  const { status, label: verdict } = asmVerdict(r);
   const L = (x: [string, string]) => (isFr() ? x[1] : x[0]);
   const fig = fail ? t.results.timesLimit(fmt(fail.ratio, 1)) : top ? t.results.pctLimit(Math.round(top.ratio * 100)) : "";
   const kinds = (Object.keys(KIND_COLOR) as ModuleKind[]).filter((k) => r.modules.some((m) => m.kind === k));

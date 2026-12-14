@@ -74,3 +74,29 @@
   .app-top .app-gh, .app-top .focus-btn { display: none; }
   .app-tabs a { padding: 7px 4px; font-size: 13px; }
 }
+
+/* Phones: one slim top row (logo, model, assumptions, language) and the four tabs in a bottom bar. */
+.app-tabbar { display: none; }
+@media (max-width: 640px) {
+  .app-top { grid-template-columns: auto minmax(0, 1fr); height: 56px; padding: 0 12px 0 16px; row-gap: 0; gap: 10px; }
+  .app-top .app-tabs { display: none; }
+  .app-top-right { min-width: 0; justify-self: stretch; justify-content: flex-end; }
+  .model-pick { flex: 0 1 auto; min-width: 0; max-width: none; height: 36px; }
+  .app-tabbar {
+    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; z-index: 45; left: 0; right: 0; bottom: 0;
+    height: calc(60px + env(safe-area-inset-bottom)); padding: 4px 6px env(safe-area-inset-bottom);
+    background: rgba(12, 12, 14, 0.86); backdrop-filter: saturate(180%) blur(22px); -webkit-backdrop-filter: saturate(180%) blur(22px);
+    border-top: 1px solid var(--line);
+  }
+  .app-tabbar a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px;
+    font-size: 10.5px; font-weight: 500; letter-spacing: 0.01em; color: var(--text-3); -webkit-tap-highlight-color: transparent; transition: color 0.2s;
+  }
+  .app-tabbar a.on { color: var(--text); }
+  .app-tabbar a:active { background: rgba(255, 255, 255, 0.05); }
+  .page { padding-top: 56px; padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .page-in { width: calc(100% - 40px); }
+  .page-head { padding: 36px 0 28px; }
+  .page-title { font-size: 40px; }
+  .page-sub { font-size: 16px; }
+}

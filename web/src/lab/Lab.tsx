@@ -4,7 +4,7 @@ import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import ConfigPanel from "../components/ConfigPanel";
-import ResultsPanel from "../components/ResultsPanel";
+import ResultsPanel, { satVerdict } from "../components/ResultsPanel";
 import GlobeView from "../components/GlobeView";
 import SatelliteView from "../components/SatelliteView";
 import OptimiserPage from "../optimiser/OptimiserPage";
@@ -18,9 +18,9 @@ import "../pages/station.css";
 import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
-import { AssemblyResults } from "../assembly/AssemblyPanels";
+import { AssemblyResults, asmVerdict } from "../assembly/AssemblyPanels";
 import { assemblyReason, MAX_WINGS, stationFromScenario } from "../assembly/fromScenario";
-import { fmt } from "../format";
+import { fmt, power } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
 import { useModel } from "../app/model";
 import { exportCsv, exportJson, importJson } from "../app/exportDesign";
@@ -28,6 +28,8 @@ import { exportCsv, exportJson, importJson } from "../app/exportDesign";
 const Station3D = lazy(() => import("../assembly/Station3D"));
 
 type View = "satellite" | "globe" | "pareto";
+/** Phones show one part of a 3D page at a time: the view, the left panel or the right panel. */
+type Step = "view" | "left" | "right";
 const TAB_OF: Record<View, Tab> = { satellite: "station", globe: "orbit", pareto: "optimiser" };
 const VIEW_OF: Record<Exclude<Tab, "components">, View> = { station: "satellite", orbit: "globe", optimiser: "pareto" };
 
@@ -151,6 +153,8 @@ export default function Lab() {
   const [saved, setSaved] = useState(false);
   const [asmHover, setAsmHover] = useState<string | null>(null);
   const gallery = view === "satellite" && !building && !embed;
+  const [step, setStep] = useState<Step>("view");
+  const goStep = (x: Step) => { setStep(x); window.scrollTo({ top: 0 }); };
 
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
   const writeUrl = useRef<() => void>(() => {});
@@ -296,8 +300,33 @@ export default function Lab() {
 
   if (embed) return <div className="lab-embed">{stage}</div>;
 
+  const sum = view === "satellite" ? (assembling ? asmVerdict(built.merged) : satVerdict(result)) : null;
+  const steps: [Step, string][] = view === "globe"
+    ? [["view", tr("Globe", "Globe")], ["left", tr("Fleet", "Flotte")], ["right", tr("Results", "Résultats")]]
+    : [["view", "3D"], ["left", tr("Design", "Réglages")], ["right", tr("Results", "Résultats")]];
+  // Phones only (hidden by CSS on wider screens): which part of the page is on screen, and the verdict at a glance.
+  const phone = view !== "pareto" && !gallery ? (
+    <>
+      <div className="m-steps" role="tablist" aria-label={tr("Part of the page", "Partie de la page")}>
+        {steps.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={step === k} className={step === k ? "on" : ""} onClick={() => goStep(k)}>{l}</button>
+        ))}
+      </div>
+      {sum && step !== "right" ? (
+        <button className={`m-sum ${sum.status}`} onClick={() => goStep("right")}>
+          <span className="dot" />
+          <span className="m-sum-txt">
+            <b>{sum.label}</b>
+            <span className="num">{power(assembling ? built.merged.power.compute_kw : result.node.type === "station" ? result.node.power_kw : result.sat.power.compute_kw)} · {assembling ? tr(`${built.merged.launch.launches} launches`, `${built.merged.launch.launches} lancements`) : `${fmt(result.sat.mass_kg.total / 1000, 1)} t`}</span>
+          </span>
+          <span className="m-sum-go">{tr("Results", "Résultats")}<span aria-hidden> ›</span></span>
+        </button>
+      ) : null}
+    </>
+  ) : null;
+
   return (
-    <div className={`lab ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""} ${embed ? "is-embed" : ""}`}>
+    <div className={`lab ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""} ${embed ? "is-embed" : ""} ${sum && step !== "right" ? "has-sum" : ""}`} data-step={step}>
       <AppHeader
         tab={TAB_OF[view]}
         solid={view === "pareto" || gallery}
@@ -306,6 +335,7 @@ export default function Lab() {
           // The Station tab always lands on the gallery.
           if (tab === "station") setBuilding(false);
           setView(VIEW_OF[tab]);
+          setStep("view");
           window.scrollTo({ top: 0 });
           return true;
         }}
@@ -319,6 +349,7 @@ export default function Lab() {
           ) : null
         }
       />
+      {phone}
 
       {gallery ? (
         <main className="lab-pareto">
@@ -327,6 +358,7 @@ export default function Lab() {
               setScenario(flatten({ ...d.scenario, name: d.name, id: d.savedId ?? d.scenario.id }));
               setBuilding(true);
               setSaved(false);
+              setStep("view");
               window.scrollTo({ top: 0 });
             }}
           />
@@ -341,6 +373,7 @@ export default function Lab() {
               setScenario(flatten(sc));
               setView("satellite");
               setBuilding(true);
+              setStep("view");
               window.scrollTo({ top: 0 });
             }}
           />

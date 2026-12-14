@@ -85,8 +85,13 @@
 /* Phones: segmented controls scroll sideways instead of spilling out of their card. */
 @media (max-width: 640px) {
   .op-controls { padding: 16px; }
-  .op-ctl { max-width: 100%; }
-  .op-ctl .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .op-ctl { max-width: 100%; width: 100%; }
+  .op-ctl .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
+  .op-ctl .seg button { padding: 8px 4px; font-size: 13px; }
+  /* Four long labels: two rows of two. */
+  .op-ctl .seg:has(> button:nth-child(4):last-child) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; border-radius: 20px; }
+  .op-table th, .op-table td { padding: 12px; }
+  .op-table td:first-child { white-space: normal; min-width: 140px; }
   .nsg { padding: 14px; }
   .nsg-best { margin-left: 0; }
 }

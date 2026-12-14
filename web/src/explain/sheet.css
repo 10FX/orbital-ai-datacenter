@@ -42,3 +42,11 @@
 .limit.clickable:hover .limit-more { opacity: 1; }
 .og-click { cursor: pointer; border-radius: 8px; transition: background 0.15s; }
 .og-click:hover { background: rgba(255, 255, 255, 0.04); }
+/* Phones: sheets rise from the bottom, full width. */
+@media (max-width: 640px) {
+  .ls { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 88dvh; border-radius: 22px 22px 0 0; padding: 26px 20px calc(28px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .ls:has(.hyp-foot) { padding-bottom: 0; }
+  .ls .hyp-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
