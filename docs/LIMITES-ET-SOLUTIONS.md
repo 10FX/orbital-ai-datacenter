@@ -5,7 +5,7 @@
 ## Résumé
 
 1. **Le moteur vérifie 22 limites, toutes « à neuf ».** Seules trois tiennent compte du temps : les panneaux solaires (perte par an), la batterie (perte par cycle) et la dose totale (oui ou non en fin de vie). Les GPU, eux, sont supposés tous vivants pendant 5 ans.
-2. **La plus grosse usure oubliée, c'est la mort lente des GPU.** Au sol, on perd de 3 à 12 % des accélérateurs par an, et des techniciens les remplacent. En orbite, personne ne les remplace. Sans pièces de rechange, il reste 53 à 86 % de la puissance de calcul au bout de 5 ans, soit 74 à 93 % en moyenne sur la vie.
+2. **La plus grosse usure oubliée, c'est la mort lente des GPU.** Hypothèse de travail : on perd de 3 à 12 % des accélérateurs par an (fourchette déduite des interruptions mesurées au sol et des hypothèses de conception publiées, pas un taux de remplacement mesuré). Au sol, des techniciens les remplacent. En orbite, personne ne les remplace. Sans pièces de rechange, il reste 53 à 86 % de la puissance de calcul au bout de 5 ans, soit 74 à 93 % en moyenne sur la vie.
 3. **Les radiations usent peu le silicium du GPU lui-même.** La logique FinFET tient plus de 100 krad. La faiblesse, c'est la mémoire HBM : des défauts apparaissent vers 2 krad, et il faut 7 à 14 ans pour atteindre cette dose à 600 km derrière 8 mm d'aluminium. Les radiations font surtout des erreurs (plantages, calculs faux), et c'est déjà modélisé. Le vrai trou du modèle, ce sont les ions lourds du rayonnement cosmique, qui peuvent griller une puce d'un coup (« latch-up »).
 4. **Ce qui casse avec le temps n'est souvent pas le GPU.** Pompes, roues d'inertie, terminaux laser, revêtements des radiateurs, et à 400-450 km (là où l'optimiseur aime descendre) l'oxygène atomique qui ronge les films des panneaux.
 5. **Il y a trois parades, à combiner :** des GPU en réserve (+10 à +80 % selon le taux de panne), un réglage plus doux (jonction plus froide, tension plus basse, ce qui double la durée de vie tous les ~10 °C) et la maintenance robotisée par modules interchangeables, qui ne devient rentable qu'à partir de ~1 MW. Le simulateur devrait juger chaque design **en fin de vie** et donner le **coût par MW utile**, pas par MW installé.
@@ -94,8 +94,9 @@ Marge = valeur / seuil (au-dessus de 1, la limite est dépassée). « Réf. » =
 
 ### 4.1 GPU : pannes définitives (le plus gros oubli)
 
-- **Au sol** : Meta a vu 419 interruptions imprévues en 54 jours sur 16 384 H100 (Llama 3), soit ~0,17 par GPU et par an, dont environ la moitié à cause du GPU ou de sa HBM. Une bonne partie se règle par un redémarrage, le reste est un remplacement. L'étude « Story of Two GPUs » (Delta, 11,7 M heures-GPU) recommande **~5 % de GPU en réserve**. Un architecte de Google parle d'une vie utile de 1 à 3 ans à forte charge (contesté).
-- **En orbite** (estimation Turyshev, JPL, août 2026) : 0,12 panne par an pour chaque cartouche de calcul de 5 kW, soit ~12 % par an.
+- **Au sol** : Meta a vu 419 interruptions imprévues en 54 jours sur 16 384 H100 (Llama 3), soit ~0,17 par GPU et par an, dont environ la moitié à cause du GPU ou de sa HBM. Ce sont des interruptions, pas des GPU perdus : une bonne partie se règle par un redémarrage, et Meta ne publie pas le nombre de cartes remplacées. L'étude « Story of Two GPUs » (Delta, 11,7 M heures-GPU) recommande **~5 % de GPU en réserve**. Un architecte de Google parle d'une vie utile de 1 à 3 ans à forte charge (contesté).
+- **En orbite** (Turyshev, JPL, août 2026) : 0,12 panne par an pour chaque cartouche de calcul de 5 kW, soit ~12 % par an. C'est une **hypothèse de conception** à valider, pas un taux mesuré en vol (il n'en existe pas encore).
+- **Donc** : la fourchette 3-12 %/an ci-dessous est un scénario, pas une mesure.
 - **Ce qu'en fait le moteur** : rien. 100 % des GPU vivent 5 ans.
 - **Effet** (taux de perte p par an, sans réparation) :
 
@@ -147,7 +148,7 @@ Marge = valeur / seuil (au-dessus de 1, la limite est dépassée). « Réf. » =
 
 ### 4.8 Mécanique et autres équipements
 
-Taux de pannes estimés par Turyshev (2026), par unité et par an :
+Taux de pannes **supposés** par Turyshev (2026, tableau VI), par unité et par an. Ce sont des hypothèses de conception à valider, pas des mesures en vol :
 
 | Équipement | Panne / an | Remarque | Solution |
 | --- | --- | --- | --- |
