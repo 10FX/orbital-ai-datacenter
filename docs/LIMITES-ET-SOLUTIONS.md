@@ -42,9 +42,9 @@ Marge = valeur / seuil (au-dessus de 1, la limite est dépassée). « Réf. » =
 
 | Limite | Réf. / Station | Ce qui la fixe | Solutions possibles |
 | --- | --- | --- | --- |
-| `solar_wing_stiffness` : rigidité des ailes solaires | ~0,03 Hz / 0,010 Hz sur le satellite de référence (mur vers ~3,3 MW avec 2 ailes ; ~140 kW avec l'ancienne loi, corrigée le 16 déc.) | Fréquence ∝ 1/L (loi calée sur ROSA en vol, 0,40 Hz à 4,8 m, et vérifiée sur une aile de l'ISS, 0,060 Hz mesurés) | Plus d'ailes, plus courtes ; mâts plus rigides ; contrôle d'attitude plus doux ; **le vrai doute est le plancher** : 0,01 Hz retenu, alors que les ailes de l'ISS volent à 0,06 Hz (avec ce plancher, le mur retomberait vers ~90 kW) |
+| `solar_wing_stiffness` : rigidité des ailes solaires | plancher 0,06 Hz (ailes de l'ISS en vol) ; un satellite qui grandit passe jusqu'à 8 ailes (mur vers ~360 kW ; ~90 kW s'il gardait 2 ailes) | Fréquence ∝ 1/L (loi calée sur ROSA en vol, 0,40 Hz à 4,8 m, et vérifiée sur une aile de l'ISS, 0,060 Hz mesurés) | Plus d'ailes, plus courtes ; mâts plus rigides ; un contrôle à 0,01 Hz demanderait un pilotage 5 à 10 fois plus lent que tout ce qui a volé ; au-delà, assemblage en orbite |
 | `radiator_stiffness` | 0,148 / 0,010 Hz | Idem | Même leviers ; large marge aujourd'hui |
-| `deployed_area` : surface jamais déployée | 852 / 3 000 m² | Héritage (ailes de l'ISS ≈ 3 000 m²) | Assemblage en orbite de plusieurs modules (le choix « station ») ; c'est une limite d'expérience, pas de physique |
+| `deployed_area` : surface jamais déployée | 852 / 3 000 m² | Héritage (ailes de l'ISS ≈ 3 000 m²) | **Repère seulement, ne bloque plus** (décision du 16 déc.) : c'est une limite d'expérience, pas de physique |
 | `adcs_momentum` : roues d'inertie | dimensionné auto | Couples de traînée, pression solaire, gradient de gravité | Plus de roues ; **gyroscopes à moment de contrôle** (CMG, comme l'ISS, 10-100× plus de capacité) ; magnéto-coupleurs pour vider les roues ; voler la station dans une attitude stable au gradient de gravité |
 | `station_span` : envergure de la station | 931 / 800 m (**mur ~72 MW**) | Rigidité et attitude d'une structure de près d'un km | Grappe de stations en formation reliées par laser au lieu d'une seule (le moteur le fait déjà) ; structure tendue par rotation (gyrostat, concept) ; contrôle d'attitude réparti dans chaque module |
 
@@ -80,7 +80,7 @@ Marge = valeur / seuil (au-dessus de 1, la limite est dépassée). « Réf. » =
 | `launch_volume` | 16 / 145 m³ | ~165 L/kW rangé | Ailes enroulables (déjà), radiateurs pliés |
 | `launch_cadence` | 1,9 / 3 ans (station) | Cadence des lanceurs | Plus de lanceurs réutilisables ; chiffre à suivre avec Starship |
 | `budget` | 23 / 100 G$ (station) | Coût du matériel et des lancements | Baisse du coût de lancement ; GPU moins chers ; **coût par MW utile** à intégrer (voir §5) |
-| `station_mass` : expérience d'assemblage | 4 487 / 420 t (mur ~9 MW) | Masse de l'ISS = record humain | Ce n'est pas une limite physique : assemblage robotisé (Rendezvous Robotics + Starcloud, 2026) ; garder ce mur comme « maturité », pas comme impossibilité |
+| `station_mass` : expérience d'assemblage | 4 487 / 420 t (repère ~9 MW) | Masse de l'ISS = record humain | **Repère seulement, ne bloque plus** (décision du 16 déc.) : assemblage robotisé (Rendezvous Robotics + Starcloud, 2026) |
 
 ## 3. Limites absentes du moteur
 

@@ -51,14 +51,16 @@ def test_wing_stiffness_law_matches_flown_wings():
     assert wing_mode_hz(solar, (310 * solar["aspect_ratio"]) ** 0.5) == pytest.approx(0.060, rel=0.15)
 
 
-def test_first_wall_of_a_single_satellite_is_flight_heritage_then_launcher():
-    walls = {w["id"]: w for w in scaling_walls(ref(), CAT)}
-    first = scaling_walls(ref(), CAT)[0]
-    assert first["id"] == "deployed_area"  # ~340 kW: more wing than has ever flown (ISS, ~3,000 m2)
-    assert 250 <= first["max_power_kw"] <= 450
-    # With the stiffness law fitted on flown wings (f ~ 1/L), two wings stay above 0.01 Hz up to a few MW
-    # (it was ~140 kW with the old 1/L2 law).
-    assert 1_500 <= walls["solar_wing_stiffness"]["max_power_kw"] <= 6_000
+def test_first_physical_wall_of_a_single_satellite_is_wing_stiffness_with_eight_wings():
+    from orbitalsim.scenario import first_hard_wall
+
+    walls = scaling_walls(ref(), CAT)
+    # Heritage (more wing than the ISS, ~340 kW) is shown but soft: it does not stop growth.
+    assert next(w for w in walls if w["id"] == "deployed_area")["soft"]
+    first = first_hard_wall(walls)
+    # Floor 0.06 Hz (ISS wings in flight), up to 8 wings: ~360 kW, close to SpaceX's 250 kW+ announcement.
+    assert first["id"] == "solar_wing_stiffness"
+    assert 280 <= first["max_power_kw"] <= 450
 
 
 def test_station_walls_follow_the_research():
@@ -108,12 +110,14 @@ def test_hotter_radiators_are_smaller():
 
 
 def test_more_wings_push_back_the_stiffness_wall():
-    two = scaling_walls(ref(), CAT)
-    four = ref()
-    four["satellite"]["solar_wings"] = 4
-    w4 = {w["id"]: w for w in scaling_walls(four, CAT)}
-    w2 = {w["id"]: w for w in two}
-    assert w4["solar_wing_stiffness"]["max_size"] > w2["solar_wing_stiffness"]["max_size"]
+    from orbitalsim.scenario import evaluate_satellite
+
+    # f ~ 1/L and L ~ 1/sqrt(wings): four wings are sqrt(2) stiffer than two at the same area.
+    two, four = ref()["satellite"], {**ref()["satellite"], "solar_wings": 4}
+    two = {**two, "solar_wings": 2}
+    f2 = evaluate_satellite(two, CAT)["geometry"]["wing_mode_hz"]
+    f4 = evaluate_satellite(four, CAT)["geometry"]["wing_mode_hz"]
+    assert f4 / f2 == pytest.approx(2**0.5, rel=1e-6)
 
 
 def test_explore_returns_a_pareto_front():

@@ -571,6 +571,8 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
     """Grow GPUs per satellite (or cells per station) until each limit binds. Sorted from first wall hit."""
     station = sc["node"]["type"] == "station"
     upper = max_size or (100000 if station else 20000)
+    # A growing satellite gets more, shorter wings, up to the most one satellite carries (the ISS flies eight).
+    wings = max(sc["satellite"]["solar_wings"], cat["limits"].get("max_solar_wings", sc["satellite"]["solar_wings"]))
 
     def make(size: int) -> dict:
         out = copy.deepcopy(sc)
@@ -579,6 +581,7 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
             out["node"]["cells"] = size
         else:
             out["satellite"]["gpu_count"] = size
+            out["satellite"]["solar_wings"] = wings
         return out
 
     cell_kw = evaluate_satellite(sc["satellite"], cat)["power"]["compute_kw"]
@@ -586,7 +589,7 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
     def kw(size: int) -> float:
         if station:
             return cell_kw * size
-        return evaluate_satellite({**sc["satellite"], "gpu_count": size}, cat)["power"]["compute_kw"]
+        return evaluate_satellite({**sc["satellite"], "gpu_count": size, "solar_wings": wings}, cat)["power"]["compute_kw"]
 
     probe = [
         lim
@@ -604,10 +607,10 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
     for l0 in probe:
         id_ = l0["id"]
         if ratio_at(1, id_) > 1:
-            walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=0, max_power_kw=0.0))
+            walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=0, max_power_kw=0.0, soft=l0["soft"]))
             continue
         if ratio_at(upper, id_) <= 1:
-            walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=None, max_power_kw=None))
+            walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=None, max_power_kw=None, soft=l0["soft"]))
             continue
         lo, hi = 1, upper
         while hi - lo > 1:
@@ -616,6 +619,11 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
                 lo = mid
             else:
                 hi = mid
-        walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=lo, max_power_kw=kw(lo)))
+        walls.append(dict(id=id_, label=l0["label"], group=l0["group"], max_size=lo, max_power_kw=kw(lo), soft=l0["soft"]))
     walls.sort(key=lambda w: INF if w["max_size"] is None else w["max_size"])
     return walls
+
+
+def first_hard_wall(walls: list[dict]) -> dict | None:
+    """The first wall physics imposes (heritage markers skipped)."""
+    return next((w for w in walls if not w["soft"]), None)

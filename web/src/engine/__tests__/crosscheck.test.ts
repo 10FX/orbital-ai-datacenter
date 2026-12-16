@@ -4,7 +4,7 @@
 import { describe, expect, test } from "vitest";
 import reference from "../../../../data/reference_results.json";
 import { catalog, presets } from "../catalog";
-import { evaluateScenario, scalingWalls } from "../scenario";
+import { evaluateScenario, scalingWalls, firstHardWall } from "../scenario";
 import type { Scenario } from "../types";
 
 type Cases = Record<string, { scenario: Scenario; values: Record<string, number | string[] | null> }>;
@@ -42,13 +42,13 @@ describe("physics sanity", () => {
     expect(r.sat.kpi.kg_per_kw).toBeLessThan(44);
     expect(r.sat.launch.binding).toBe("mass");
   });
-  test("first wall of one satellite is flight heritage near 340 kW; measured wings stay stiff to a few MW", () => {
+  test("heritage is only a marker: the first physical wall of one satellite is wing stiffness with eight wings, near 360 kW", () => {
     const walls = scalingWalls(ref, catalog);
-    expect(walls[0].id).toBe("deployed_area");
-    expect(walls[0].max_power_kw!).toBeGreaterThan(250);
-    expect(walls[0].max_power_kw!).toBeLessThan(450);
-    const stiff = walls.find((w) => w.id === "solar_wing_stiffness")!;
-    expect(stiff.max_power_kw!).toBeGreaterThan(1500);
-    expect(stiff.max_power_kw!).toBeLessThan(6000);
+    const area = walls.find((w) => w.id === "deployed_area")!;
+    expect(area.soft).toBe(true);
+    const first = firstHardWall(walls)!;
+    expect(first.id).toBe("solar_wing_stiffness");
+    expect(first.max_power_kw!).toBeGreaterThan(280);
+    expect(first.max_power_kw!).toBeLessThan(450);
   });
 });

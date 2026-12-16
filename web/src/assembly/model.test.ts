@@ -10,7 +10,7 @@ describe("modular station", () => {
   test("the interleaved preset passes every check", () => {
     const r = evaluateAssembly(make("distributed"), catalog);
     for (const c of r.checks) expect(c.ratio, c.id).toBeLessThanOrEqual(1);
-    expect(r.power.compute_kw).toBeGreaterThan(4000);
+    expect(r.power.compute_kw).toBeGreaterThan(3000);
   });
 
   test("grouping modules by kind costs line mass and stiffness", () => {

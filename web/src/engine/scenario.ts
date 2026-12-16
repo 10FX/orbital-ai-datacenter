@@ -325,7 +325,12 @@ export interface ScalingWall {
   /** Largest size (GPUs per satellite, or cells per station) that still respects this limit; null = never binds in range. */
   max_size: number | null;
   max_power_kw: number | null;
+  /** A heritage marker (what has been done before): shown, but it does not stop growth. */
+  soft: boolean;
 }
+
+/** The first wall physics imposes (heritage markers skipped). */
+export const firstHardWall = (walls: ScalingWall[]) => walls.find((w) => !w.soft);
 
 /**
  * Grow the design until each limit is reached. For a satellite we grow the GPU count,
@@ -334,12 +339,14 @@ export interface ScalingWall {
 export function scalingWalls(sc: Scenario, cat: Catalog, maxSize?: number): ScalingWall[] {
   const station = sc.node.type === "station";
   const upper = maxSize ?? (station ? 100000 : 20000);
+  // A growing satellite gets more, shorter wings, up to the most one satellite carries (the ISS flies eight).
+  const wings = Math.max(sc.satellite.solar_wings, cat.limits.max_solar_wings ?? sc.satellite.solar_wings);
   const make = (size: number): Scenario =>
     station
       ? { ...sc, fleet: { ...sc.fleet, planes: 1, per_plane: 1 }, node: { ...sc.node, cells: size } }
-      : { ...sc, fleet: { ...sc.fleet, planes: 1, per_plane: 1 }, satellite: { ...sc.satellite, gpu_count: size } };
+      : { ...sc, fleet: { ...sc.fleet, planes: 1, per_plane: 1 }, satellite: { ...sc.satellite, gpu_count: size, solar_wings: wings } };
   const kwPer = (size: number) =>
-    station ? evaluateSatellite(sc.satellite, cat).power.compute_kw * size : evaluateSatellite({ ...sc.satellite, gpu_count: size }, cat).power.compute_kw;
+    station ? evaluateSatellite(sc.satellite, cat).power.compute_kw * size : evaluateSatellite({ ...sc.satellite, gpu_count: size, solar_wings: wings }, cat).power.compute_kw;
 
   const cellLevel = new Set(["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat", "adcs_momentum"]);
   const probe = evaluateScenario(make(1), cat).limits.filter(
@@ -350,14 +357,15 @@ export function scalingWalls(sc: Scenario, cat: Catalog, maxSize?: number): Scal
 
   const walls: ScalingWall[] = ids.map((id) => {
     const l0 = probe.find((l) => l.id === id)!;
-    if (ratioAt(1, id) > 1) return { id, label: l0.label, group: l0.group, max_size: 0, max_power_kw: 0 };
-    if (ratioAt(upper, id) <= 1) return { id, label: l0.label, group: l0.group, max_size: null, max_power_kw: null };
+    const soft = !!l0.soft;
+    if (ratioAt(1, id) > 1) return { id, label: l0.label, group: l0.group, max_size: 0, max_power_kw: 0, soft };
+    if (ratioAt(upper, id) <= 1) return { id, label: l0.label, group: l0.group, max_size: null, max_power_kw: null, soft };
     let lo = 1, hi = upper;
     while (hi - lo > 1) {
       const mid = Math.floor((lo + hi) / 2);
       if (ratioAt(mid, id) <= 1) lo = mid; else hi = mid;
     }
-    return { id, label: l0.label, group: l0.group, max_size: lo, max_power_kw: kwPer(lo) };
+    return { id, label: l0.label, group: l0.group, max_size: lo, max_power_kw: kwPer(lo), soft };
   });
   walls.sort((a, b) => (a.max_size ?? Infinity) - (b.max_size ?? Infinity));
   return walls;

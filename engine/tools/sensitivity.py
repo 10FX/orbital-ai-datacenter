@@ -20,7 +20,7 @@ import json
 import math
 
 from orbitalsim.catalog import load_catalog, load_presets
-from orbitalsim.scenario import evaluate_scenario, scaling_walls
+from orbitalsim.scenario import evaluate_scenario, first_hard_wall, scaling_walls
 
 SKIP_PREFIX = (
     "physics.stefan_boltzmann",
@@ -45,7 +45,7 @@ def headline(cat: dict, presets: dict) -> dict[str, float]:
     return {
         "kg_per_kw": ref["kpi"]["kg_per_kw"],
         "sat_cost_vs_ground": ref["kpi"]["vs_ground"],
-        "sat_first_wall_kw": sat_walls[0]["max_power_kw"],
+        "sat_first_wall_kw": first_hard_wall(sat_walls)["max_power_kw"],
         "sat_stiffness_wall_kw": next(w["max_power_kw"] for w in sat_walls if w["id"] == "solar_wing_stiffness"),
         "station_iss_mass_mw": st["station_mass"],
         "station_radiation_mw": st["radiation_restarts"],
@@ -103,7 +103,7 @@ RANGES = [
     ("solar_w_per_kg", "solar.w_per_kg", 0.8, 1.3, "roll-out wings: 100-130 W/kg (NASA requirement > 125)"),
     ("wing_stiffness", "solar.ref_first_mode_hz", 0.7, 1.4, "ROSA flight vs. pre-flight models: -20 %; designs can stiffen booms"),
     ("stiffness_law", "solar.mode_length_exponent", 1.0, 1.5, "f ~ 1/L fitted on ROSA and the ISS wings; 1/L^1.5 if booms do not grow"),
-    ("stiffness_floor", "limits.min_first_mode_hz", 1.0, 6.0, "0.01 Hz (slow attitude control) to 0.06 Hz (ISS wings in flight)"),
+    ("stiffness_floor", "limits.min_first_mode_hz", 0.5, 1.67, "0.03 Hz (control slower than flown) to 0.1 Hz (NASA studies' upper ask)"),
     ("radiator_mass", "radiators.kg_per_m2", 0.7, 1.5, "honeycomb target 5 kg/m2; ISS panels 14 kg/m2"),
     ("absorbed_flux", "radiators.absorbed_w_m2_per_face", 0.4, 1.1, "250 W/m2 per face is a nadir-facing face; edge-on panels see ~60-120"),
     ("gpu_price", "gpus.price_usd", 0.7, 1.5, "list prices, volume discounts, space qualification"),

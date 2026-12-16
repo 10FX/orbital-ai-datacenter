@@ -81,7 +81,7 @@ const PRESET_FR: Record<string, [string, string]> = {
   ai1_150kw: ["Satellite classe AI1, 150 kW", "Proche de l'AI1 de SpaceX : ~150 kW de calcul (53 GPU Rubin) par satellite, lancé par Starship. L'onglet Station reconstruit aussi l'AI1 à partir des chiffres publiés."],
   biggest_starship: [
     "Le plus gros satellite pour un Starship",
-    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~17 700 m² d'ailes solaires, ~7 fois l'ISS. Avec 12 ailes, elles restent assez rigides (~0,03 Hz, la moitié des ailes de l'ISS) : le mur est l'expérience de vol, ni le lanceur ni la physique.",
+    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~17 700 m² d'ailes solaires, ~7 fois l'ISS, et même 12 ailes restent plus souples que celles de l'ISS (0,06 Hz) : il faut l'assembler en orbite.",
   ],
   constellation_sync: [
     "Constellation de 200 petits satellites, entraînement synchrone",

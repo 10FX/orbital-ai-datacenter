@@ -4142,7 +4142,7 @@
     "notes": "Wear over the lifetime (review of 15 Dec. 2026, docs/LIMITES-ET-SOLUTIONS.md). GPUs: lambda(t) = lambda0 x AF_T x (1 + dose(t) / HBM tolerance) + latch-up, AF_T = exp(Ea/kB (1/T_ref - 1/T_junction)): about 4.75 %/yr at 92 C and 150 rad/yr, the middle of a 3-12 %/yr range built from ground interruptions (Meta, Delta) and design assumptions in orbit (Turyshev: 0.12/yr per 5 kW cartridge). No flight measurement exists yet. Cold spares (powered off) wear at a quarter of the base rate and cannot latch up. Latch-up from galactic heavy ions: 0.01-0.1 per GPU-year without protection (estimate, no public data on recent GPUs), x0.05 with a current-limit cutoff, scaled by inclination (polar orbits see more). Laser terminals 5 %/yr (Turyshev). Robotic servicing: 3-4 robots per MW, failed GPUs replaced at each resupply. Solder fatigue: Coffin-Manson, ~2,000 cycles at 165 K swing (JEDEC -40/125 C), exponent 2. Atomic oxygen: density = O share of the drag atmosphere; protected films keep ~1 % of the Kapton erosion yield; a 25 um film may lose half its thickness. Radiator coatings: absorptance 0.08 to 0.20 over the life (Ag/FEP), on the share of sunlight the panels see (edge-on in a dawn-dusk orbit)."
   },
   "limits": {
-    "min_first_mode_hz": 0.01,
+    "min_first_mode_hz": 0.06,
     "max_deployed_area_heritage_m2": 3000,
     "max_propellant_fraction": 0.2,
     "max_expected_debris_hits_lifetime": 1,
@@ -4151,10 +4151,12 @@
       "iss_mass_t": 420,
       "max_rigid_span_m": 800,
       "structure_overhead": 0.12,
+      "min_truss_mode_hz": 0.01,
       "approx": [
         "max_rigid_span_m",
         "max_modules_lost_per_year",
-        "structure_overhead"
+        "structure_overhead",
+        "min_truss_mode_hz"
       ],
       "max_modules_lost_per_year": 1
     },
@@ -4167,12 +4169,14 @@
       "max_latchup_per_gpu_year"
     ],
     "sources": [
-      "estimate"
+      "estimate",
+      "iss_saw_modal_2010"
     ],
-    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart). Wear limits: at least 75 % of the GPUs must still work at the end of the design life (below that, a quarter of the compute paid for is gone); latch-up losses stay under 1 % of the GPUs a year; solder fatigue damage (Miner's rule) stays under 1.",
+    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart). Wear limits: at least 75 % of the GPUs must still work at the end of the design life (below that, a quarter of the compute paid for is gone); latch-up losses stay under 1 % of the GPUs a year; solder fatigue damage (Miner's rule) stays under 1. Stiffness floor (Dec. 2026): 0.06 Hz, the ISS solar wings measured in flight (the softest large wings ever operated; NASA studies ask 0.05-0.1 Hz). Was 0.01 Hz, which needs an attitude control 5-10x slower than anything flown. A growing satellite may carry up to 8 wings (the ISS flies eight): the scaling walls add wings up to that count. Heritage limits (deployed area, ISS mass) are shown but never block: they say what has been done, not what physics allows. The truss of a station assembled in orbit keeps the older 0.01 Hz floor: its core and docking control are designed around it, and no flown structure tells us more.",
     "min_eol_capacity": 0.75,
     "max_latchup_per_gpu_year": 0.01,
-    "max_cycling_damage": 1
+    "max_cycling_damage": 1,
+    "max_solar_wings": 8
   },
   "hosts": [
     {

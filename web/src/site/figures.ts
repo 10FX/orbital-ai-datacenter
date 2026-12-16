@@ -1,7 +1,7 @@
 // The headline figures of the project, computed by the engine. The landing page shows them live,
 // and `npm run figures` writes them into README.md and docs/MODEL.md so the text never drifts from the model.
 import { catalog, presets } from "../engine/catalog";
-import { evaluateScenario, scalingWalls } from "../engine/scenario";
+import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
 import { designScenario, type ParetoData } from "../components/pareto";
 
 export const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
@@ -37,8 +37,9 @@ export function keyFigures() {
   return {
     kgPerKw: refR.sat.kpi.kg_per_kw,
     wingShare: (refR.sat.mass_kg.solar + refR.sat.mass_kg.radiators) / refR.sat.mass_kg.total,
-    satWallKw: refWalls[0]?.max_power_kw ?? NaN,
-    satWallId: refWalls[0]?.id ?? "",
+    satWallKw: firstHardWall(refWalls)?.max_power_kw ?? NaN,
+    satWallId: firstHardWall(refWalls)?.id ?? "",
+    satHeritageKw: refWalls.find((w) => w.id === "deployed_area")?.max_power_kw ?? NaN,
     highKm: high,
     walls,
     issMw: get("high", "station_mass"),
@@ -58,9 +59,9 @@ export function keyFigures() {
 }
 export type KeyFigures = ReturnType<typeof keyFigures>;
 
-/** One design of the optimiser's heritage front (the one built from parts that have flown), re-evaluated live. */
+/** One design of the optimiser's front (parts that have flown; heritage size limits shown but not blocking), re-evaluated live. */
 export function frontPick(d: ParetoData, days: 60 | 100 | 180) {
-  const m = d.modes.heritage;
+  const m = d.modes.beyond_heritage;
   const pick = m.highlights.find((h) => new RegExp(`${days} days`).test(h.label)) ?? m.highlights[0];
   const sc = designScenario(d, m.designs[pick.index]);
   const r = evaluateScenario(sc, catalog);

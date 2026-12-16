@@ -18,11 +18,11 @@ const preset = (id: string, name: [string, string], blurb: [string, string], rec
 export const ASSEMBLY_PRESETS: AssemblyPreset[] = [
   preset("distributed", ["Specialised modules, interleaved", "Modules spécialisés, alternés"],
     ["Each compute module berths across from a radiator segment, next to a power segment, so cables and cooling lines stay short.", "Chaque module de calcul s'amarre en face d'un segment de radiateurs, à côté d'un segment d'énergie : câbles et tuyaux restent courts."],
-    { layout: "interleaved", count: 4, gpus: 400, cell: "ref_100kw" }, "Interleaved"),
+    { layout: "interleaved", count: 4, gpus: 300, cell: "ref_100kw" }, "Interleaved"),
   preset("centralised", ["Specialised modules, grouped by kind", "Modules spécialisés, groupés par type"],
     ["All power at one end, radiators at the other: every megawatt and every kilowatt of heat crosses the station.", "Toute l'énergie à un bout, les radiateurs à l'autre : chaque mégawatt et chaque kilowatt de chaleur traverse la station."],
-    { layout: "grouped", count: 4, gpus: 400, cell: "ref_100kw" }, "Grouped"),
+    { layout: "grouped", count: 4, gpus: 300, cell: "ref_100kw" }, "Grouped"),
   preset("cells", ["Self-contained cells", "Cellules autonomes"],
-    ["Today's station model: 46 identical 100 kW cells, each with its own wings and radiators, on one truss, alternating sides so their radiators clear each other.", "Le modèle de station actuel : 46 cellules identiques de 100 kW, chacune avec ses ailes et ses radiateurs, sur une poutre, en alternant les côtés pour que leurs radiateurs ne se touchent pas."],
-    { layout: "cells", count: 46, gpus: 400, cell: "ref_100kw" }, "Cells"),
+    ["Today's station model: 34 identical 100 kW cells, each with its own wings and radiators, on one truss, alternating sides so their radiators clear each other.", "Le modèle de station actuel : 34 cellules identiques de 100 kW, chacune avec ses ailes et ses radiateurs, sur une poutre, en alternant les côtés pour que leurs radiateurs ne se touchent pas."],
+    { layout: "cells", count: 34, gpus: 400, cell: "ref_100kw" }, "Cells"),
 ];

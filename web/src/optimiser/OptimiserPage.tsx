@@ -115,7 +115,7 @@ function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; on
 
 export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenario) => void; design?: Scenario }) {
   const [model, setModel] = useModel();
-  const [q, setQ] = useState<GridQuery>({ model, fleetMw: 100, heritage: true, merchantOnly: true });
+  const [q, setQ] = useState<GridQuery>({ model, fleetMw: 100, heritage: false, merchantOnly: true });
   // The model is chosen in the header, for every page.
   useEffect(() => setQ((x) => (x.model === model ? x : { ...x, model })), [model]);
   const [rank, setRank] = useState<Metric>("days");

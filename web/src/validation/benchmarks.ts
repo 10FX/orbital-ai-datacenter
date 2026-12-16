@@ -171,8 +171,8 @@ export const BENCHMARKS: Benchmark[] = [
     modelNote: ["Same law, extrapolated 6x in length from ROSA", "Même loi, extrapolée 6 fois en longueur depuis ROSA"],
     tolerance: 0.25, higherIsOptimistic: true,
     reading: [
-      "Not fitted: the law predicts it from ROSA. The old 1/L² law gave ~0.013 Hz, ~5x too soft, which is why one satellite used to stop at ~140 kW. Real wings grow their booms with their size, so stiffness falls about as 1/L. The single satellite now stops on flight heritage (more wing than has ever flown) and the launcher, and its wings stay above 0.01 Hz up to a few MW.",
-      "Non calé : la loi le prédit à partir de ROSA. L'ancienne loi en 1/L² donnait ~0,013 Hz, ~5 fois trop souple, d'où l'ancien mur d'un satellite à ~140 kW. Les vraies ailes grossissent leurs mâts avec leur taille, donc la rigidité baisse à peu près en 1/L. Le satellite seul s'arrête désormais sur l'expérience de vol (plus d'aile que jamais) et sur le lanceur, et ses ailes restent au-dessus de 0,01 Hz jusqu'à quelques MW.",
+      "Not fitted: the law predicts it from ROSA. The old 1/L² law gave ~0.013 Hz, ~5x too soft, which is why one satellite used to stop at ~140 kW. Real wings grow their booms with their size, so stiffness falls about as 1/L. With the 0.06 Hz floor of the ISS wings and up to eight wings, one satellite now stops near ~360 kW, then on the launcher.",
+      "Non calé : la loi le prédit à partir de ROSA. L'ancienne loi en 1/L² donnait ~0,013 Hz, ~5 fois trop souple, d'où l'ancien mur d'un satellite à ~140 kW. Les vraies ailes grossissent leurs mâts avec leur taille, donc la rigidité baisse à peu près en 1/L. Avec le plancher de 0,06 Hz des ailes de l'ISS et jusqu'à huit ailes, un satellite seul s'arrête désormais vers ~360 kW, puis sur le lanceur.",
     ],
     sources: ["iss_saw_modal_2010", "rosa_modal_2018"],
   },

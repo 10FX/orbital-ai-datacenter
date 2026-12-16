@@ -2,7 +2,7 @@
 // better side in green. The pinned design is kept in this browser.
 import { useEffect, useMemo, useState } from "react";
 import { catalog } from "../engine/catalog";
-import { evaluateScenario, scalingWalls, type ScenarioResult } from "../engine/scenario";
+import { evaluateScenario, firstHardWall, scalingWalls, type ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import { fmt, power, usd } from "../format";
 import { limitLabel } from "../i18n/domain";
@@ -55,8 +55,8 @@ export default function CompareTab({ scenario, result, onOpen }: { scenario: Sce
   const [pin, setPin] = useState<Scenario | null>(loadPin);
   useEffect(() => savePin(pin), [pin]);
   const ra = useMemo(() => (pin ? evaluateScenario(pin, catalog) : null), [pin]);
-  const wa = useMemo(() => (pin ? (scalingWalls(pin, catalog)[0]?.max_power_kw ?? null) : null), [pin]);
-  const wb = useMemo(() => scalingWalls(scenario, catalog)[0]?.max_power_kw ?? null, [scenario]);
+  const wa = useMemo(() => (pin ? (firstHardWall(scalingWalls(pin, catalog))?.max_power_kw ?? null) : null), [pin]);
+  const wb = useMemo(() => firstHardWall(scalingWalls(scenario, catalog))?.max_power_kw ?? null, [scenario]);
 
   if (!pin || !ra) {
     return (
