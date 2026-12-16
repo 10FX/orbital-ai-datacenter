@@ -64,10 +64,21 @@ export function orbitInfo(
   };
 }
 
-/** Exponential atmosphere fitted near solar maximum (approx.). */
+/** NRLMSIS 2.1 table at high solar activity, log-interpolated (log-extrapolated past its ends). */
 export function airDensity(altitudeKm: number, cat: Catalog): number {
-  const a = cat.physics.atmosphere;
-  return a.rho_ref_kg_m3 * Math.exp(-(altitudeKm - a.h_ref_km) / a.scale_height_km);
+  const pts = cat.physics.atmosphere.points;
+  let i = 0;
+  while (i < pts.length - 2 && altitudeKm > pts[i + 1][0]) i++;
+  const [h0, r0] = pts[i];
+  const [h1, r1] = pts[i + 1];
+  const t = (altitudeKm - h0) / (h1 - h0);
+  return Math.exp(Math.log(r0) + t * (Math.log(r1) - Math.log(r0)));
+}
+
+/** First bending mode of a wing (or panel) of length L: f_ref (L_ref / L)^n. */
+export function wingModeHz(solar: { ref_first_mode_hz: number; ref_wing_length_m: number; mode_length_exponent?: number }, lengthM: number): number {
+  const n = solar.mode_length_exponent ?? 2;
+  return solar.ref_first_mode_hz * (solar.ref_wing_length_m / Math.max(lengthM, 0.01)) ** n;
 }
 
 /** Linear interpolation in the debris flux table (impacts of 1-10 cm objects per km2 per year). */

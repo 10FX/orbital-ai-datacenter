@@ -3,6 +3,7 @@
 // choices (accelerator and count, solar cells, radiators, orbit, launcher) become modules that
 // each fit the launcher, docked along one truss, or several parallel trusses once one truss gets
 // too long or too soft. TS only, like the rest of the assembly model.
+import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
 import type { Catalog, Scenario } from "../engine/types";
 import { evaluateAssembly, type Assembly, type AssemblyResult, type Check } from "./model";
@@ -11,17 +12,24 @@ import { buildStation } from "./recipe";
 /** Satellite limits that mean "this cannot be one satellite": it is assembled instead. */
 export const ASSEMBLE_WHEN = ["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness"] as const;
 
-/** Most wings one satellite can carry (the ISS flies eight). Wing stiffness falls as 1/L², so more,
+/** Most wings one satellite can carry (the ISS flies eight). Wing stiffness falls as 1/L, so more,
  *  shorter wings fix a soft wing until this count: past it, the satellite has to be assembled. */
 export const MAX_WINGS = 8;
 
-export function assemblyReason(r: ScenarioResult, wings = 2) {
+/** A stiffness ratio (floor / first mode) with `wings` wings, recomputed with MAX_WINGS wings sharing
+ *  the same area: f ∝ (1/L)^n and L ∝ 1/√wings, so the ratio scales as wings^(n/2). */
+export function stiffnessAtMaxWings(ratio: number, wings: number, cat: Catalog = catalog): number {
+  const n = cat.solar[0]?.mode_length_exponent ?? 2; // every roll-out wing in the catalogue shares one law
+  return ratio * (Math.max(1, wings) / MAX_WINGS) ** (n / 2);
+}
+
+export function assemblyReason(r: ScenarioResult, wings = 2, cat: Catalog = catalog) {
   if (r.node.type !== "satellite") return null;
   const stiff = (id: string) => id === "solar_wing_stiffness" || id === "radiator_stiffness";
   // Stiffness the design would still miss with the most wings one satellite can carry (wing
-  // stiffness goes as 1/L², so the ratio scales with the wing count). Judged at MAX_WINGS whatever
+  // stiffness goes as (1/L)^n and L as 1/√wings, so the ratio scales as wings^(n/2)). Judged at MAX_WINGS whatever
   // the count, so raising the wings of an assembled design never turns it back into one satellite.
-  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? (l.ratio * Math.max(1, wings)) / MAX_WINGS : l.ratio);
+  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? stiffnessAtMaxWings(l.ratio, wings, cat) : l.ratio);
   return r.limits.filter((l) => (ASSEMBLE_WHEN as readonly string[]).includes(l.id) && at(l) > 1).sort((a, b) => at(b) - at(a))[0] ?? null;
 }
 

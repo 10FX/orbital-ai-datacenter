@@ -2,7 +2,7 @@
 // against what was measured or published. Nothing here tunes the engine: a gap is
 // shown as it is, so the reader knows where the simulator is optimistic.
 import { catalog, find, projects } from "../engine/catalog";
-import { orbitInfo } from "../engine/orbit";
+import { orbitInfo, wingModeHz } from "../engine/orbit";
 import { evaluateSatellite } from "../engine/satellite";
 import type { SatelliteDesign } from "../engine/types";
 
@@ -55,6 +55,16 @@ const ISS_RAD_T = 280;
 // iROSA: >28 kW at beginning of life on a 19 m x 6 m wing.
 const IROSA_KW = 28;
 const IROSA_M2 = 19 * 6;
+// ROSA flight experiment (ISS, 2017): one 4.67 m x 1.67 m blanket, first bending ~0.40 Hz on orbit.
+const ROSA_M2 = 4.67 * 1.67;
+const ROSA_HZ = 0.4;
+// ISS legacy wings: ~2,500 m2 of blankets over 8 wings; 2A wing measured on orbit at 0.060 Hz (out of plane).
+const SAW_M2 = 2500 / 8;
+const SAW_HZ = 0.06;
+const modeOf = (areaM2: number) => {
+  const solar = find(catalog.solar, "si_rollout");
+  return wingModeHz(solar, Math.sqrt(areaM2 * solar.aspect_ratio));
+};
 // ISS orbit on 9 Dec. 2026 (CelesTrak): semi-major axis and period.
 const ISS_A_KM = 6795.4;
 const ISS_PERIOD_MIN = 92.915;
@@ -137,6 +147,34 @@ export const BENCHMARKS: Benchmark[] = [
       "Calé sur iROSA en déc. 2026. Le moteur comptait environ 1,5 fois plus de puissance par m² d'aile, en oubliant l'échauffement des cellules, les mâts et les espaces entre cellules. Les ailes sont désormais ~1,5 fois plus grandes, et la limite de rigidité d'un satellite est passée de ~210 à ~140 kW.",
     ],
     sources: ["nasa_irosa", "americaspace_irosa"],
+  },
+  {
+    id: "rosa_first_mode", basis: "measured", craft: "ROSA (ISS, 2017)",
+    title: ["First bending mode of a roll-out wing", "Premier mode de flexion d'une aile déroulable"], unit: "Hz", digits: 2,
+    reality: ROSA_HZ,
+    realityNote: ["4.67 m x 1.67 m flight wing, accelerometers and photogrammetry on orbit", "Aile de vol de 4,67 m x 1,67 m, accéléromètres et photogrammétrie en orbite"],
+    model: () => modeOf(ROSA_M2),
+    modelNote: ["Engine stiffness law for the same blanket area", "Loi de rigidité du moteur pour la même surface"],
+    tolerance: 0.1, higherIsOptimistic: true, calibrated: true,
+    reading: [
+      "The reference point of the stiffness law since Dec. 2026. The law used to be 0.1 Hz at 12.5 m falling as 1/L², set on a design requirement rather than a flown wing.",
+      "Le point de référence de la loi de rigidité depuis déc. 2026. La loi était 0,1 Hz à 12,5 m et baissait en 1/L², calée sur une exigence de conception et non sur une aile qui a volé.",
+    ],
+    sources: ["rosa_modal_2018"],
+  },
+  {
+    id: "iss_wing_first_mode", basis: "measured", craft: "ISS 2A solar wing",
+    title: ["First bending mode of an ISS-size wing", "Premier mode de flexion d'une aile de la taille de l'ISS"], unit: "Hz", digits: 3,
+    reality: SAW_HZ,
+    realityNote: ["On-orbit modal test, Dec. 2009, ~310 m² of blankets", "Essai modal en orbite, déc. 2009, ~310 m² de couvertures"],
+    model: () => modeOf(SAW_M2),
+    modelNote: ["Same law, extrapolated 6x in length from ROSA", "Même loi, extrapolée 6 fois en longueur depuis ROSA"],
+    tolerance: 0.25, higherIsOptimistic: true,
+    reading: [
+      "Not fitted: the law predicts it from ROSA. The old 1/L² law gave ~0.013 Hz, ~5x too soft, which is why one satellite used to stop at ~140 kW. Real wings grow their booms with their size, so stiffness falls about as 1/L. The single satellite now stops on flight heritage (more wing than has ever flown) and the launcher, and its wings stay above 0.01 Hz up to a few MW.",
+      "Non calé : la loi le prédit à partir de ROSA. L'ancienne loi en 1/L² donnait ~0,013 Hz, ~5 fois trop souple, d'où l'ancien mur d'un satellite à ~140 kW. Les vraies ailes grossissent leurs mâts avec leur taille, donc la rigidité baisse à peu près en 1/L. Le satellite seul s'arrête désormais sur l'expérience de vol (plus d'aile que jamais) et sur le lanceur, et ses ailes restent au-dessus de 0,01 Hz jusqu'à quelques MW.",
+    ],
+    sources: ["iss_saw_modal_2010", "rosa_modal_2018"],
   },
   {
     id: "starcloud1_mass", basis: "measured", craft: "Starcloud-1",
@@ -261,3 +299,4 @@ export function runBench(list: Benchmark[] = BENCHMARKS): BenchResult[] {
     return { ...b, value, gap, verdict };
   });
 }
+

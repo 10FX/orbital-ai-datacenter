@@ -42,7 +42,7 @@ const en = {
     f1Alt: "3D model of a 100 kW AI satellite with two solar wings",
     f1Caption: "Reference satellite, 100 kW, drawn at real scale.",
     f1Body: (kg: string, pct: string) =>
-      `The rocket is not the limit. The solar wings are: past that size they get so long and flexible that the satellite cannot point them. A good design launches about **${kg} kg per kilowatt** of compute, and ${pct} % of that is wings and radiators.`,
+      `Past that size it needs more solar wing than has ever flown (the ISS's ~3,000 m²), then more than a Falcon 9 lifts. Measured wings stay stiff enough for a few MW, so the wall is experience and launch, not physics. A good design launches about **${kg} kg per kilowatt** of compute, and ${pct} % of that is wings and radiators.`,
     f2Kicker: "A swarm of small satellites",
     f2Title: "Small satellites can’t train a frontier model together.",
     f2VizTitle: "Laser bandwidth per satellite, synchronous training of a GPT-6-class model",
@@ -111,7 +111,7 @@ const en = {
     wings: (n: number) => `${n} wings`,
     solarCells: "Solar cells",
     solarWings: "Solar wings",
-    wingsHint: "More, shorter wings are stiffer: the first vibration mode goes as 1/L².",
+    wingsHint: "More, shorter wings are stiffer: the first vibration mode goes about as 1/L.",
     battery: "Battery",
     eclipseLoad: "Load kept in eclipse",
     thermal: "Thermal",

@@ -23,7 +23,7 @@ test.each([1600, 8000])("%i GPUs become a station of modules that each fit one l
 });
 
 test("past ~12 parallel trusses the station hits a real wall instead of growing forever", () => {
-  const b = stationFromScenario(ref(20000), catalog);
+  const b = stationFromScenario(ref(30000), catalog);
   expect(b.trusses.length).toBe(12);
   expect(b.merged.checks.some((c) => c.ratio > 1)).toBe(true);
 });

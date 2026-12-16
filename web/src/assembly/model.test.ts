@@ -20,7 +20,7 @@ describe("modular station", () => {
     expect(g.mass.pipes).toBeGreaterThan(3 * i.mass.pipes);
     expect(g.power.cable_loss_kw).toBeGreaterThan(2.5 * i.power.cable_loss_kw);
     expect(g.mode_hz).toBeLessThan(i.mode_hz);
-    expect(g.com.offset_m).toBeGreaterThan(20);
+    expect(g.com.offset_m).toBeGreaterThan(10);
   });
 
   test("cable mass follows P x L / (V x J)", () => {

@@ -1,7 +1,7 @@
 // Budgets of one satellite (or one "cell" of an assembled station).
 // Every step is documented in docs/MODEL.md; the Python twin is engine/src/orbitalsim/satellite.py.
 import type { Catalog, SatelliteDesign } from "./types";
-import { airDensity, debrisFlux, orbitInfo, type OrbitInfo } from "./orbit";
+import { airDensity, debrisFlux, orbitInfo, wingModeHz, type OrbitInfo } from "./orbit";
 import { find } from "./catalog";
 import { radiationEffects, solarDegradation, type RadiationEffects } from "./radiation";
 import { coatingDelta, evaluateReliability, type Reliability } from "./reliability";
@@ -195,12 +195,12 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   const wings = Math.max(1, d.solar_wings);
   const wingArea = solar_area / wings;
   const wing_length = Math.sqrt(wingArea * solar.aspect_ratio);
-  const wing_mode = solar.ref_first_mode_hz * (solar.ref_wing_length_m / Math.max(wing_length, MIN_LENGTH_M)) ** 2;
+  const wing_mode = wingModeHz(solar, Math.max(wing_length, MIN_LENGTH_M));
   const radPanels = wings; // one radiator wing per solar wing, flown edge-on to the sun
   const radArea = radiator_area / radPanels; // planform area of one radiator wing
   const rad_length = Math.sqrt(radArea * rad.aspect_ratio);
   const rad_width = rad_length / rad.aspect_ratio;
-  const rad_mode = solar.ref_first_mode_hz * (solar.ref_wing_length_m / Math.max(rad_length, MIN_LENGTH_M)) ** 2;
+  const rad_mode = wingModeHz(solar, Math.max(rad_length, MIN_LENGTH_M));
 
   // ---- Masses (kg) -------------------------------------------------------
   const m: Breakdown = {

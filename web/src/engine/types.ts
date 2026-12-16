@@ -41,7 +41,7 @@ export interface Solar extends Sourced {
   id: string; name: string;
   efficiency: number; packing: number; w_per_kg: number; kw_per_m3_stowed: number;
   degradation_per_year: number; usd_per_w: number;
-  aspect_ratio: number; ref_wing_length_m: number; ref_first_mode_hz: number;
+  aspect_ratio: number; ref_wing_length_m: number; ref_first_mode_hz: number; mode_length_exponent?: number;
 }
 export interface Radiator extends Sourced {
   id: string; name: string;
@@ -115,7 +115,7 @@ export interface Catalog {
     solar_constant_w_m2: number; stefan_boltzmann: number;
     earth_radius_km: number; mu_km3_s2: number; j2: number; g0: number;
     seconds_per_year: number;
-    atmosphere: { rho_ref_kg_m3: number; h_ref_km: number; scale_height_km: number } & Sourced;
+    atmosphere: { points: [number, number][] } & Sourced;
     drag: { cd: number; frontal_area_fraction: number } & Sourced;
     debris_flux_1_10cm_per_km2_yr: { points: [number, number][] } & Sourced;
     debris_lethality: { specific_energy_j_per_g: number; impact_velocity_km_s: number; projectile_density_kg_m3: number; size_exponent: number } & Sourced;

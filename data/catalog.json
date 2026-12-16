@@ -401,6 +401,26 @@
       "title": "Epoch AI, Hardware failures won't limit AI scaling (Llama 3: ~0.17 unplanned interruptions per GPU-year)",
       "url": "https://epoch.ai/blog/hardware-failures-wont-limit-ai-scaling",
       "date": "2024"
+    },
+    "rosa_modal_2018": {
+      "title": "Chamberlain, Kiefer, Banik: structural dynamics of the ROSA flight experiment on the ISS (first bending ~0.40 Hz on orbit, 4.67 m x 1.67 m wing)",
+      "url": "https://ntrs.nasa.gov/citations/20200002441",
+      "date": "2020-04"
+    },
+    "iss_saw_modal_2010": {
+      "title": "Boeing/NASA, on-orbit modal test of the ISS 2A solar array wing (out-of-plane 0.060 Hz)",
+      "url": "https://ntrs.nasa.gov/api/citations/20120016966/downloads/20120016966.pdf",
+      "date": "2010"
+    },
+    "nrlmsis_21": {
+      "title": "NRLMSIS 2.1 empirical atmosphere (Emmert et al. 2022, via pymsis), year-average at F10.7 = 200",
+      "url": "https://swxtrec.github.io/pymsis/",
+      "date": "checked 2026-12"
+    },
+    "spaceflightnow_f9_price": {
+      "title": "Spaceflight Now: Falcon 9 list price 74 M USD (SpaceX Capabilities and Services, 2026)",
+      "url": "https://spaceflightnow.com/2026/02/24/live-coverage-spacex-to-launch-29-starlink-satellites-on-falcon-9-rocket-from-cape-canaveral-8/",
+      "date": "2026-02"
     }
   },
   "physics": {
@@ -412,17 +432,87 @@
     "g0": 9.80665,
     "seconds_per_year": 31557600,
     "atmosphere": {
-      "rho_ref_kg_m3": 1e-12,
-      "h_ref_km": 550,
-      "scale_height_km": 65,
+      "points": [
+        [
+          200,
+          3.11e-10
+        ],
+        [
+          250,
+          9.52e-11
+        ],
+        [
+          300,
+          3.59e-11
+        ],
+        [
+          350,
+          1.52e-11
+        ],
+        [
+          400,
+          6.91e-12
+        ],
+        [
+          450,
+          3.33e-12
+        ],
+        [
+          500,
+          1.67e-12
+        ],
+        [
+          550,
+          8.65e-13
+        ],
+        [
+          600,
+          4.61e-13
+        ],
+        [
+          650,
+          2.52e-13
+        ],
+        [
+          700,
+          1.42e-13
+        ],
+        [
+          800,
+          4.89e-14
+        ],
+        [
+          900,
+          1.93e-14
+        ],
+        [
+          1000,
+          8.98e-15
+        ],
+        [
+          1200,
+          3.07e-15
+        ],
+        [
+          1400,
+          1.53e-15
+        ],
+        [
+          1600,
+          8.8e-16
+        ],
+        [
+          2000,
+          3.45e-16
+        ]
+      ],
       "approx": [
-        "rho_ref_kg_m3",
-        "scale_height_km"
+        "points"
       ],
       "sources": [
-        "estimate"
+        "nrlmsis_21"
       ],
-      "notes": "Single exponential fitted to ~1e-12 kg/m3 at 550 km near solar maximum."
+      "notes": "Mass density (kg/m3) from NRLMSIS 2.1, averaged over latitude, longitude, local time and season at high solar activity (F10.7 = 200, Ap = 20), log-interpolated. Replaces a single exponential (1e-12 at 550 km, H = 65 km) that matched below 600 km but was 2x too thin at 700 km and 9x at 1,000 km. Solar minimum is ~10-25x thinner below 600 km."
     },
     "drag": {
       "cd": 2.2,
@@ -830,28 +920,32 @@
       "degradation_per_year": 0.025,
       "usd_per_w": 10,
       "aspect_ratio": 3,
-      "ref_wing_length_m": 12.5,
-      "ref_first_mode_hz": 0.1,
+      "ref_wing_length_m": 4.83,
+      "ref_first_mode_hz": 0.4,
       "approx": [
         "efficiency",
         "degradation_per_year",
         "usd_per_w",
         "aspect_ratio",
-        "packing"
+        "packing",
+        "mode_length_exponent"
       ],
       "sources": [
         "nasa_saw",
         "rosa",
         "turyshev",
-        "nasa_irosa"
+        "nasa_irosa",
+        "rosa_modal_2018",
+        "iss_saw_modal_2010"
       ],
-      "notes": "Same wing as iROSA (packing 0.65 of the wing area) with silicon cells, which lose more when hot (~14 % at 60 C vs ~8 % for III-V): packing 0.56, ~170 W/m2 at beginning of life. ~100 W/kg at wing level. A rigid panel takes ~4x the stowed volume.",
+      "notes": "Same wing as iROSA (packing 0.65 of the wing area) with silicon cells, which lose more when hot (~14 % at 60 C vs ~8 % for III-V): packing 0.56, ~170 W/m2 at beginning of life. ~100 W/kg at wing level. A rigid panel takes ~4x the stowed volume. Stiffness: first mode f = f_ref (L_ref/L)^n, fitted on two flown roll-out/mast wings: ROSA flight experiment 0.40 Hz at L = 4.83 m (engine length of its 4.67 m x 1.67 m blanket) and the ISS 2A wing 0.060 Hz measured (law: 0.061 Hz at ~31 m), n = 1: booms grow with the wing at constant W/kg. The previous law (n = 2, 0.1 Hz at 12.5 m) was ~5x too soft for an ISS-size wing.",
       "evidence": {
         "status": "qualified",
         "trl": 6,
         "heritage": "Roll-out wings fly on the ISS (iROSA, since 2021) with III-V cells; silicon cells fly on Starlink. The pairing at this scale has not flown.",
         "heritage_fr": "Les ailes déroulables volent sur l'ISS (iROSA, depuis 2021) avec des cellules III-V ; le silicium vole sur Starlink. L'association à cette échelle n'a pas volé."
-      }
+      },
+      "mode_length_exponent": 1
     },
     {
       "id": "iii_v_rollout",
@@ -863,29 +957,33 @@
       "degradation_per_year": 0.01,
       "usd_per_w": 150,
       "aspect_ratio": 3,
-      "ref_wing_length_m": 12.5,
-      "ref_first_mode_hz": 0.1,
+      "ref_wing_length_m": 4.83,
+      "ref_first_mode_hz": 0.4,
       "approx": [
         "w_per_kg",
         "kw_per_m3_stowed",
         "degradation_per_year",
         "usd_per_w",
         "aspect_ratio",
-        "packing"
+        "packing",
+        "mode_length_exponent"
       ],
       "sources": [
         "nasa_saw",
         "rosa",
         "nasa_irosa",
-        "americaspace_irosa"
+        "americaspace_irosa",
+        "rosa_modal_2018",
+        "iss_saw_modal_2010"
       ],
-      "notes": "Packing = share of the whole wing that turns light into power at cell efficiency, including booms, gaps between cells and the loss of hot cells (~60 C). Calibrated on iROSA: >28 kW on 19 m x 6 m, i.e. ~246 W/m2 at beginning of life. Much more expensive per watt than silicon.",
+      "notes": "Packing = share of the whole wing that turns light into power at cell efficiency, including booms, gaps between cells and the loss of hot cells (~60 C). Calibrated on iROSA: >28 kW on 19 m x 6 m, i.e. ~246 W/m2 at beginning of life. Much more expensive per watt than silicon. Stiffness: first mode f = f_ref (L_ref/L)^n, fitted on two flown roll-out/mast wings: ROSA flight experiment 0.40 Hz at L = 4.83 m (engine length of its 4.67 m x 1.67 m blanket) and the ISS 2A wing 0.060 Hz measured (law: 0.061 Hz at ~31 m), n = 1: booms grow with the wing at constant W/kg. The previous law (n = 2, 0.1 Hz at 12.5 m) was ~5x too soft for an ISS-size wing.",
       "evidence": {
         "status": "flown",
         "trl": 9,
         "heritage": "Six iROSA wings on the ISS since 2021, >28 kW each at beginning of life; also DART and Gateway PPE.",
         "heritage_fr": "Six ailes iROSA sur l'ISS depuis 2021, plus de 28 kW chacune en début de vie ; aussi DART et Gateway PPE."
-      }
+      },
+      "mode_length_exponent": 1
     }
   ],
   "radiators": [
@@ -1384,17 +1482,19 @@
       "usable_volume_m3": 145,
       "fairing_diameter_m": 4.6,
       "fairing_height_m": 11,
-      "usd_per_kg": 3000,
+      "usd_per_kg": 4200,
       "launches_per_year": 170,
       "approx": [
         "payload_t",
         "usable_volume_m3",
-        "launches_per_year"
+        "launches_per_year",
+        "usd_per_kg"
       ],
       "sources": [
-        "spacex_f9"
+        "spacex_f9",
+        "spaceflightnow_f9_price"
       ],
-      "notes": "22.8 t advertised (expendable); ~17.5 t with booster recovery.",
+      "notes": "22.8 t advertised (expendable); ~17.5 t with booster recovery. Price: 74 M USD list (2026) / 17.5 t = ~4,200 USD/kg (was 3,000).",
       "evidence": {
         "status": "flown",
         "trl": 9,

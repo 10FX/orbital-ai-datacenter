@@ -19,7 +19,7 @@ import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
 import { AssemblyResults, asmVerdict } from "../assembly/AssemblyPanels";
-import { assemblyReason, MAX_WINGS, stationFromScenario } from "../assembly/fromScenario";
+import { assemblyReason, MAX_WINGS, stationFromScenario, stiffnessAtMaxWings } from "../assembly/fromScenario";
 import { fmt, power } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
 import { useModel } from "../app/model";
@@ -200,7 +200,7 @@ export default function Lab() {
   const why = reason
     ? reason.id === "launch_mass" || reason.id === "launch_volume"
       ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
-      : tr(`Too big for its wings, even with ${MAX_WINGS} of them (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× too soft): it is assembled in orbit.`, `Trop grand pour ses ailes, même avec ${MAX_WINGS} ailes (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× trop souples) : il est assemblé en orbite.`)
+      : tr(`Too big for its wings, even with ${MAX_WINGS} of them (${fmt(stiffnessAtMaxWings(reason.ratio, Math.min(scenario.satellite.solar_wings, MAX_WINGS)), 1)}× too soft): it is assembled in orbit.`, `Trop grand pour ses ailes, même avec ${MAX_WINGS} ailes (${fmt(stiffnessAtMaxWings(reason.ratio, Math.min(scenario.satellite.solar_wings, MAX_WINGS)), 1)}× trop souples) : il est assemblé en orbite.`)
     : null;
   const pw = built?.results[0].modules.find((m) => m.kind === "power");
   const wingsNote = pw && built

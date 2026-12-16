@@ -81,7 +81,7 @@ const PRESET_FR: Record<string, [string, string]> = {
   ai1_150kw: ["Satellite classe AI1, 150 kW", "Proche de l'AI1 de SpaceX : ~150 kW de calcul (53 GPU Rubin) par satellite, lancé par Starship. L'onglet Station reconstruit aussi l'AI1 à partir des chiffres publiés."],
   biggest_starship: [
     "Le plus gros satellite pour un Starship",
-    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~11 000 m² d'ailes solaires, 4 à 5 fois l'ISS, et des ailes trop souples. Ce sont les structures déployables, pas le lanceur, qui sont le vrai mur.",
+    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~17 700 m² d'ailes solaires, ~7 fois l'ISS. Avec 12 ailes, elles restent assez rigides (~0,03 Hz, la moitié des ailes de l'ISS) : le mur est l'expérience de vol, ni le lanceur ni la physique.",
   ],
   constellation_sync: [
     "Constellation de 200 petits satellites, entraînement synchrone",
@@ -204,9 +204,9 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
     case "launch_volume":
       return "Volume replié (avec ~50 % de remplissage) face au volume utile de la coiffe.";
     case "solar_wing_stiffness":
-      return `Premier mode de flexion de chaque aile de ${fmt(s.geometry.wing_length_m, 0)} m (varie en 1/L²) face au minimum que le contrôle d'attitude tolère. Ajoutez des ailes pour le repousser.`;
+      return `Premier mode de flexion de chaque aile de ${fmt(s.geometry.wing_length_m, 0)} m (varie à peu près en 1/L, calé sur ROSA et les ailes de l'ISS) face au minimum que le contrôle d'attitude tolère. Ajoutez des ailes pour le repousser.`;
     case "radiator_stiffness":
-      return "Même loi en 1/L² pour les radiateurs déployables.";
+      return "Même loi pour les radiateurs déployables.";
     case "deployed_area":
       return "La plus grande surface jamais déployée en orbite est celle de l'ISS (~3 000 m² de panneaux). Au-delà, rien n'a été conçu ni n'a volé.";
     case "power_supply":

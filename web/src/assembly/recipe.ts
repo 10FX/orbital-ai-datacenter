@@ -55,6 +55,8 @@ export function sizeStation(base: Omit<Assembly, "modules">, modules: StationMod
   const nR = modules.filter((m) => m.kind === "radiator").length;
   if (!nP && !nR && !modules.some((m) => m.kind === "core")) return a;
   const floor = cat.limits.min_first_mode_hz;
+  // f ∝ (L_ref / L)^n and L ∝ 1/√pairs, so f ∝ pairs^(n/2): pairs needed scale as (floor / f)^(2/n).
+  const modeExp = 2 / (cat.solar.find((s) => s.id === a.solar)?.mode_length_exponent ?? 2);
   for (let i = 0; i < 6; i++) {
     const r = evaluateAssembly(a, cat);
     const byUid = new Map(r.modules.map((m) => [m.uid, m]));
@@ -67,7 +69,7 @@ export function sizeStation(base: Omit<Assembly, "modules">, modules: StationMod
         // Enough Hall thrusters on the core(s) to beat drag, with 10 % margin.
         if (m.kind === "core") return { ...m, thrusters: Math.max(2, Math.ceil((m.thrusters ?? 4) * check("reboost") * 1.1)) };
         if (!res || (m.kind !== "power" && m.kind !== "radiator")) return m;
-        const pairs = res.wing_mode_hz ? Math.max(1, Math.ceil((m.wing_pairs ?? 1) * (floor / res.wing_mode_hz) * 1.02 - 1e-9)) : m.wing_pairs;
+        const pairs = res.wing_mode_hz ? Math.max(1, Math.ceil((m.wing_pairs ?? 1) * (floor / res.wing_mode_hz) ** modeExp * 1.02 - 1e-9)) : m.wing_pairs;
         const keep = Math.max(pairs ?? 1, m.wing_pairs_min ?? 1, 1);
         if (m.kind === "power") return { ...m, solar_kw: round(m.solar_kw! * pScale, 10), wing_pairs: keep };
         return { ...m, radiator_m2: round(m.radiator_m2! * hScale, 10), wing_pairs: keep };
