@@ -30,6 +30,9 @@ import { useModel } from "../app/model";
 import { loadPareto } from "../components/pareto";
 import { frontPick } from "../site/figures";
 
+/** "Too many GPUs dead" -> "too many GPUs dead" (acronyms kept). */
+const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+
 const KEY = "orbital.orbit.v1";
 
 type Group = OrbitGroup & { auto?: boolean };
@@ -493,7 +496,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                     {now.alive
                       ? tr(`of full compute at ${clockLabel(age)}.`, `du calcul complet à ${clockLabel(age)}.`)
                       : tr("Drag brought it down: it burned up in the atmosphere.", "La traînée l'a fait redescendre : il a brûlé dans l'atmosphère.")}
-                    {now.next && now.alive ? tr(` Next: ${EVENT[now.next.id][0].toLowerCase()} at ${years(now.next.years)}.`, ` Prochain : ${EVENT[now.next.id][1].toLowerCase()} à ${years(now.next.years)}.`) : ""}
+                    {now.next && now.alive ? tr(` Next: ${lowerFirst(EVENT[now.next.id][0])} at ${years(now.next.years)}.`, ` Prochain : ${lowerFirst(EVENT[now.next.id][1])} à ${years(now.next.years)}.`) : ""}
                   </p>
                 </div>
                 <div className="og-tiles">
@@ -512,6 +515,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                       ["dose", tr("Dose", "Dose"), "#00a888"],
                       ["propellant", tr("Propellant", "Ergol"), "#d28e05"],
                       ["debris", tr("Debris", "Débris"), "#e24d8b"],
+                      ["gpus", tr("GPUs lost", "GPU perdus"), "#8b6cf0"],
                     ] as const).filter(([k]) => life.samples.some((x) => x.use[k] > 0.001)).map(([k, label, color]) => ({ id: k, label, color, values: life.samples.map((x) => Math.min(200, x.use[k] * 100)) }))}
                     yMin={0}
                     yMax={150}

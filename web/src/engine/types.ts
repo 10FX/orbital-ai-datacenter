@@ -156,6 +156,22 @@ export interface Catalog {
   economics: {
     bus_usd_per_kg: number; opex_fraction_per_year: number; availability: number;
     ground_usd_per_mw_20y: number; space_bcg_usd_per_mw_20y: number;
+    /** Years after which the GPUs are economically obsolete: a longer life is not amortised. */
+    economic_life_years: number;
+  } & Sourced;
+  /** Wear over the lifetime (engine/reliability.ts). */
+  reliability: {
+    gpu: { failures_per_year: number; ref_junction_k: number; activation_ev: number; cold_spare_factor: number };
+    latchup: { per_gpu_year_unprotected: number; protection_coverage: number; inclination_factor: [number, number][] };
+    isl_failures_per_year: number;
+    steps_per_life: number;
+    maintenance: {
+      robots_per_mw: number; min_robots: number; robot_mass_kg: number; robot_usd: number;
+      robot_failures_per_year: number; resupply_per_year: number; packaging_mass_fraction: number;
+    };
+    thermal_cycling: { ref_cycles: number; ref_dt_k: number; exponent: number };
+    atomic_oxygen: { o_mass_fraction: number; erosion_yield_cm3_per_atom: number; protected_yield_fraction: number; film_um: number; max_eroded_fraction: number };
+    radiator_coating: { alpha_bol: number; alpha_eol: number; sun_view_fraction: Record<string, number> };
   } & Sourced;
   radiation: {
     environment: RadiationEnvironment;
@@ -169,6 +185,11 @@ export interface Catalog {
   limits: {
     min_first_mode_hz: number; max_deployed_area_heritage_m2: number; min_cluster_spacing_spans?: number;
     max_propellant_fraction: number; max_expected_debris_hits_lifetime: number;
+    /** Share of the GPUs that must still work at end of life. */
+    min_eol_capacity: number;
+    max_latchup_per_gpu_year: number;
+    /** Solder fatigue damage (Miner's sum) allowed over the life. */
+    max_cycling_damage: number;
     station: {
       iss_mass_t: number; max_rigid_span_m: number;
       max_modules_lost_per_year: number; structure_overhead: number;
@@ -212,6 +233,13 @@ export interface SatelliteDesign {
   radiator_m2?: number | null;
   /** Installed battery energy, kWh. */
   battery_kwh?: number | null;
+  // ---- Wear (v3). Left out: no spares, latch-up protection on, nobody services it.
+  /** Powered-off spare GPUs, as a share of the working ones (0.2 = 20 % more GPUs on board). */
+  spare_gpu_fraction?: number;
+  /** Current-limit cutoff that stops a heavy-ion latch-up before it burns the chip. */
+  latchup_protection?: boolean;
+  /** "robotic": robots swap failed GPUs, resupplied a few times a year; "none": disposable. */
+  maintenance?: "none" | "robotic";
 }
 
 export interface Scenario {
@@ -226,7 +254,7 @@ export interface Scenario {
   deploy_years: number;
 }
 
-export type LimitGroup = "launch" | "structure" | "thermal" | "network" | "orbit" | "economics" | "workload" | "assembly" | "radiation" | "power";
+export type LimitGroup = "launch" | "structure" | "thermal" | "network" | "orbit" | "economics" | "workload" | "assembly" | "radiation" | "power" | "wear";
 
 export interface Limit {
   id: string;

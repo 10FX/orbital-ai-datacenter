@@ -85,6 +85,8 @@ def design_space(tech: str = "current", cat: Catalog | None = None) -> list[Var]
         Var("planes_exp", "real", lo=0, hi=1),  # planes = nodes ** planes_exp
         Var("cluster_spacing_km", "real", lo=0.1, hi=500, log=True),
         Var("strategy", "choice", ("diloco", "sync")),
+        Var("spare_gpu_fraction", "real", lo=0, hi=0.6),  # cold spare GPUs on board (GPUs die at ~4-10 %/yr)
+        Var("maintenance", "choice", ("none", "robotic")),  # robots swap dead GPUs at each resupply
     ]
 
 
@@ -102,6 +104,8 @@ def encode(sc: dict, space: list[Var]) -> list[float]:
         "planes_exp": math.log(f["planes"]) / math.log(nodes) if nodes > 1 else 0.0,
         "cluster_spacing_km": f["cluster_spacing_km"],
         "strategy": sc["strategy"],
+        "spare_gpu_fraction": s.get("spare_gpu_fraction") or 0.0,
+        "maintenance": s.get("maintenance") or "none",
     }
     u = []
     for var in space:
@@ -125,12 +129,17 @@ def archetype_seeds(base: dict) -> list[dict]:
         ("station", 55, 60, 2, 6, "cluster", "diloco"),  # research hybrid
         ("station", 55, 400, 4, 1, "cluster", "diloco"),  # one big station
         ("station", 55, 30, 2, 40, "walker", "sync"),  # many stations, synchronous
+        ("station", 106, 16, 12, 25, "cluster", "diloco"),  # ~5 MW stations, as many as a 2-month run needs
     ):
         sc = copy.deepcopy(base)
-        sc["satellite"].update(gpu_count=gpus, solar_wings=wings, isl="lct_100g", isl_count=4, altitude_km=650)
+        # Radiators at 350 K (junction 92 C): hotter chips die ~2x faster every 10 K.
+        sc["satellite"].update(gpu_count=gpus, solar_wings=wings, isl="lct_100g", isl_count=4, altitude_km=650, radiator_temp_k=350)
         sc["node"] = {"type": node_type, "cells": cells}
         sc["fleet"] = {"layout": layout, "planes": 1, "per_plane": nodes, "phasing": 0, "cluster_spacing_km": 10.0}
         sc["strategy"] = strategy
+        if (node_type, gpus, cells, nodes) == ("station", 106, 16, 25):
+            # Last front's 2-month design, cooled to 355 K (it ran at 363 K) with two terminals per cell.
+            sc["satellite"].update(radiator="iss_heritage", radiator_temp_k=355, isl_count=2, altitude_km=520, shielding_kg_per_gpu=6.7)
         out.append(sc)
     return out
 
@@ -145,6 +154,8 @@ def decode(u, space: list[Var], base: dict) -> dict:
     s["radiator_temp_k"] = round(v["radiator_temp_k"], 1)
     s["altitude_km"] = round(v["altitude_km"])
     s["shielding_kg_per_gpu"] = round(v["shielding_kg_per_gpu"], 2)
+    s["spare_gpu_fraction"] = round(v["spare_gpu_fraction"], 3)
+    s["maintenance"] = v["maintenance"]
     s["inclination_deg"] = 53.0 if v["orbit"] == "inclined" else s.get("inclination_deg", 98.0)
     s["thruster_count"] = max(2, math.ceil(s["gpu_count"] / 200))  # one Hall thruster per ~360 kW, min 2
     station = v["node_type"] == "station"

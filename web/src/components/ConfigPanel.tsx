@@ -237,6 +237,44 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
             hint={z && !z.radiator_m2.auto && result ? tr(`Runs at ${fmt(result.sat.thermal.radiator_temp_k, 0)} K to reject the heat.`, `Tourne à ${fmt(result.sat.thermal.radiator_temp_k, 0)} K pour évacuer la chaleur.`) : undefined} />
         </Group>
 
+        <Group
+          title={tr("Wear & servicing", "Usure et entretien")}
+          summary={result ? tr(`${fmt(result.sat.reliability.capacity_eol * 100, 0)} % of GPUs at end of life`, `${fmt(result.sat.reliability.capacity_eol * 100, 0)} % des GPU en fin de vie`) : ""}
+          open={open === "wear"}
+          onToggle={() => toggle("wear")}
+        >
+          <Slider
+            label={tr("Spare GPUs on board", "GPU de réserve à bord")}
+            unit="%"
+            value={Math.round((s.spare_gpu_fraction ?? 0) * 100)}
+            min={0}
+            max={100}
+            onChange={(v) => sat("spare_gpu_fraction", Math.max(0, v) / 100)}
+            hint={result ? tr(
+              `Powered off until a GPU dies. GPUs die at ~${fmt(result.sat.reliability.gpu_failures_per_yr * 100, 1)} %/yr here (heat, dose, latch-up).`,
+              `Éteints jusqu'à ce qu'un GPU meure. Ici, les GPU meurent à ~${fmt(result.sat.reliability.gpu_failures_per_yr * 100, 1)} %/an (chaleur, dose, latch-up).`,
+            ) : undefined}
+          />
+          <Select
+            label={tr("Servicing", "Entretien")}
+            value={s.maintenance ?? "none"}
+            options={[
+              { id: "none", name: tr("None: dead GPUs stay dead", "Aucun : un GPU mort reste mort") },
+              { id: "robotic", name: tr("Robots swap GPUs at each resupply", "Des robots changent les GPU à chaque ravitaillement") },
+            ]}
+            onChange={(v) => sat("maintenance", v as SatelliteDesign["maintenance"])}
+          />
+          <Select
+            label={tr("Latch-up protection", "Protection contre le latch-up")}
+            value={s.latchup_protection === false ? "off" : "on"}
+            options={[
+              { id: "on", name: tr("Current-limit cutoff (<1 ms)", "Coupure sur surintensité (<1 ms)") },
+              { id: "off", name: tr("None", "Aucune") },
+            ]}
+            onChange={(v) => sat("latchup_protection", v === "on")}
+          />
+        </Group>
+
         <Group title={tr("Attitude & avionics", "Attitude et avionique")} summary={result ? `${result.sat.adcs.units} × ${short(itemName(catalog.adcs.find((a) => a.id === result.sat.parts.adcs)!)).split(" ").slice(0, 2).join(" ")}` : ""} open={open === "adcs"} onToggle={() => toggle("adcs")}>
           <Select
             label={tr("Attitude control", "Contrôle d'attitude")}

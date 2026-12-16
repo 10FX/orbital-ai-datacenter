@@ -29,7 +29,7 @@ export function stateAt(l: LifeRun, years: number): GroupState {
   const a = S[i], b = S[Math.min(S.length - 1, i + 1)];
   const k = b.years > a.years ? Math.min(1, Math.max(0, (years - a.years) / (b.years - a.years))) : 0;
   const lerp = (x: number, y: number) => (Number.isFinite(x) && Number.isFinite(y) ? x + (y - x) * k : x);
-  const use = { power: lerp(a.use.power, b.use.power), battery: lerp(a.use.battery, b.use.battery), dose: lerp(a.use.dose, b.use.dose), propellant: lerp(a.use.propellant, b.use.propellant), debris: lerp(a.use.debris, b.use.debris) };
+  const use = { power: lerp(a.use.power, b.use.power), battery: lerp(a.use.battery, b.use.battery), dose: lerp(a.use.dose, b.use.dose), propellant: lerp(a.use.propellant, b.use.propellant), debris: lerp(a.use.debris, b.use.debris), gpus: lerp(a.use.gpus, b.use.gpus) };
   const passed = l.events.filter((e) => e.years <= years);
   const reentered = passed.some((e) => e.id === "reentry");
   return { years, compute: reentered ? 0 : lerp(a.compute, b.compute), alive: !reentered, passed, next: l.events.find((e) => e.years > years) ?? null, use };
@@ -38,6 +38,7 @@ export function stateAt(l: LifeRun, years: number): GroupState {
 /** Each life event: title and what it means, EN then FR. */
 export const EVENT: Record<LifeEventId, [string, string, string, string]> = {
   compute: ["Compute starts to drop", "Le calcul commence à baisser", "The arrays or the battery no longer carry full compute through every orbit.", "Les panneaux ou la batterie ne tiennent plus le calcul complet sur toute l'orbite."],
+  gpus: ["Too many GPUs dead", "Trop de GPU morts", "Fewer than three in four GPU slots still compute: wear, dose and latch-up have outrun the spares.", "Moins de trois emplacements de GPU sur quatre calculent encore : l'usure, la dose et le latch-up ont dépassé les réserves."],
   power: ["Arrays fall short", "Panneaux insuffisants", "Radiation-aged cells no longer feed the load and recharge the battery.", "Les cellules usées par les radiations ne couvrent plus les charges et la recharge."],
   battery: ["Battery too small for the eclipse", "Batterie trop petite pour l'éclipse", "Cycling has worn the pack below what one eclipse and the safe-mode reserve need.", "Les cycles ont usé la batterie sous le besoin d'une éclipse et de la réserve de survie."],
   dose: ["Dose limit reached", "Limite de dose atteinte", "Total dose, with the ×2 design margin, reaches what commercial HBM tolerates.", "La dose cumulée, avec la marge ×2, atteint ce que tolère la HBM commerciale."],

@@ -6,6 +6,7 @@ import { evaluateSatellite, type SatelliteResult } from "./satellite";
 import { debrisLossesPerYear, lethalDebrisCm, neighbourDistanceKm } from "./orbit";
 import { find } from "./catalog";
 import { restartWaste, type RestartWaste } from "./radiation";
+import { meanCapacity } from "./reliability";
 
 export interface ScenarioResult {
   sat: SatelliteResult;
@@ -28,10 +29,20 @@ export interface ScenarioResult {
     sync_gbit: number; sync_interval_s: number;
     /** Dense training throughput of one GPU for this model's FP8/FP4 mix, PFLOPS. */
     pflops_per_gpu: number;
+    /** Share of the GPU slots filled, on average over the training run (dead GPUs without spares). */
+    gpu_capacity: number;
     train_days: number | null; feasible: boolean; note: string;
   };
   radiation: RestartWaste & { domain_gpus: number };
-  cost_usd: { capex: number; total: number; per_mw_20y: number; vs_ground: number };
+  cost_usd: {
+    capex: number;
+    /** Robots, replacement GPUs and their launches over the life (serviced designs only). */
+    maintenance: number;
+    total: number; per_mw_20y: number;
+    /** Per MW that still computes, averaged over the life: the honest figure. */
+    per_useful_mw_20y: number; vs_ground: number;
+  };
+  maintenance: { robots_per_node: number; gpus_replaced_per_node_yr: number };
   limits: Limit[];
   first: Limit | null;
 }
@@ -103,14 +114,39 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
     lim("deployed_area", "Deployed area vs. heritage", "structure", sat.area_m2.total, L.max_deployed_area_heritage_m2, "m²", true,
       "Largest area ever deployed in orbit is the ISS (~3,000 m² of arrays). Beyond it, nothing has been designed or flown.", true, false, true),
     lim("junction_temp", "GPU junction temperature", "thermal", sat.thermal.junction_k - 273.15, sat.thermal.junction_max_k - 273.15, "°C", false,
-      "Radiator temperature + cold plate and loop drop. Hotter radiators are smaller (T⁴) but the chips cook."),
+      `Radiator temperature + cold plate and loop drop, at end of life (the coating has darkened: ${sat.thermal.absorbed_w_m2.toFixed(0)} W/m² absorbed per face). Hotter radiators are smaller (T⁴) but the chips cook and die faster (×2 every ~10 °C).`),
     lim("propellant", "Propellant fraction", "orbit", sat.propulsion.propellant_kg / sat.mass_kg.total, L.max_propellant_fraction, "", false,
       `Drag makeup over the lifetime (${sat.propulsion.dv_total_m_s.toFixed(0)} m/s). Low orbits burn fuel fast.`),
     lim("debris_sat", "Debris impacts (≥1 cm) over lifetime", "orbit", sat.kpi.debris_hits_lifetime, L.max_expected_debris_hits_lifetime, "hits", true,
       "Expected impacts by objects too small to track and avoid, on the whole deployed area.", true, false, true),
     lim("tid_lifetime", "Total ionising dose over lifetime (x2 margin)", "radiation", sat.radiation.design_krad, sat.radiation.tid_tolerance_krad, "krad", false,
       `Trapped-belt dose behind ${sat.radiation.shield_mm.toFixed(1)} mm of aluminium, x2 design margin, against the dose where commercial HBM starts to fail (~2 krad). More shielding or a lower orbit.`),
+    ...wearLimits(sat, sc, cat),
   ];
+}
+
+/** Limits on what wears out over the life: dead GPUs, latch-up, solder fatigue, atomic oxygen, obsolescence. */
+export function wearLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog): Limit[] {
+  const L = cat.limits;
+  const rel = sat.reliability;
+  const d = sc.satellite;
+  const pct = (x: number) => (x * 100).toFixed(x < 0.1 ? 1 : 0);
+  const out: Limit[] = [
+    lim("eol_capacity", "GPUs still working at end of life", "wear", rel.capacity_eol, L.min_eol_capacity, "", false,
+      `GPUs die at ~${pct(rel.gpu_failures_per_yr)} %/yr on day one and ~${pct(rel.gpu_failures_per_yr_eol)} %/yr at the end (junction ${(sat.thermal.junction_k - 273.15).toFixed(0)} °C, dose, latch-up)${rel.repairable ? ", robots swap them at each resupply" : ", nobody replaces them"}${rel.spare_fraction > 0 ? `, ${pct(rel.spare_fraction)} % cold spares on board` : ""}. ${pct(rel.capacity_eol)} % of the slots still compute after ${d.lifetime_years} years.`, true, true),
+    lim("latchup", "Heavy-ion latch-up losses", "wear", rel.latchup_per_gpu_yr * 100, L.max_latchup_per_gpu_year * 100, "%/yr", false,
+      `Galactic heavy ions can short a chip (latch-up) and burn it unless the power is cut within a millisecond. ${d.latchup_protection === false ? "No current-limit cutoff" : "A current-limit cutoff saves most of them"}; polar orbits see more ions.`),
+    lim("ao_erosion", "Atomic oxygen erosion of the array films", "wear", rel.ao_erosion_um, rel.ao_allowed_um, "µm", false,
+      `Atomic oxygen hits the films at 7.7 km/s (${rel.ao_fluence_cm2_yr.toExponential(1)} atoms/cm² a year here). Protected films still lose ~${rel.ao_erosion_um.toFixed(1)} µm over the life.`),
+  ];
+  if (rel.cycles_per_yr > 0) out.push(
+    lim("thermal_cycling", "Solder fatigue (eclipse power cycles)", "wear", rel.cycling_damage, L.max_cycling_damage, "", false,
+      `${Math.round(rel.cycles_per_yr)} eclipses a year swing the junction by ~${rel.cycle_dt_k.toFixed(0)} K; the solder joints survive ~${Math.round(rel.cycles_allowed)} such cycles (Coffin-Manson).`));
+  const econ = cat.economics.economic_life_years;
+  if (econ && d.lifetime_years > econ) out.push(
+    lim("obsolescence", "Physical life vs. economic life", "economics", d.lifetime_years, econ, "years", false,
+      `Newer GPUs do 2-3× more per watt every few years: past ~${econ} years the hardware is obsolete, so the cost is not spread over more years than that.`, true, false, true));
+  return out;
 }
 
 export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
@@ -182,7 +218,8 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     note = "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.";
     feasible = fleet.gpus >= minGpus;
   }
-  const provided = node.isl_gbps;
+  // Laser terminals fail too: the link must still carry the traffic at end of life.
+  const provided = node.isl_gbps * sat.reliability.isl_alive_eol;
   const bwFactor = required > 0 ? Math.min(1, provided / required) : 1;
   // Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
   const domain = nodes === 1 || (fits && sc.strategy === "diloco") ? node.gpus : fleet.gpus;
@@ -194,12 +231,36 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   const flops = trainingFlops(wl);
   const pfPerGpu = trainPflopsPerGpu(gpu, wl);
   const rate = fleet.gpus * pfPerGpu * 1e15 * efficiency * avail;
-  const trainDays = rate > 0 ? flops / rate / 86400 : null;
+  const days0 = rate > 0 ? flops / rate / 86400 : null;
+  // GPUs die during the run: average the slots still filled over its length (two passes; a run
+  // longer than the life is capped at the life).
+  let gpuCapacity = 1;
+  if (days0 !== null) for (let k = 0; k < 2; k++) gpuCapacity = meanCapacity(sat.reliability, Math.min(sc.satellite.lifetime_years, days0 / gpuCapacity / 365.25));
+  const trainDays = days0 !== null ? days0 / gpuCapacity : null;
 
   // ---- Cost ------------------------------------------------------------------
   const capex = sat.cost_usd.capex * cells * overhead * nodes;
-  const total = sat.cost_usd.total * cells * overhead * nodes;
-  const per_mw_20y = fleet.power_mw > 0 ? (total / fleet.power_mw) * (20 / sc.satellite.lifetime_years) : 0;
+  const rel = sat.reliability;
+  const life = sc.satellite.lifetime_years;
+  let maintenance = 0;
+  let robots = 0;
+  let replacedPerYr = 0;
+  if (rel.repairable) {
+    // Robots on each node swap failed GPUs; replacements and new robots ride up with the resupplies.
+    const M = cat.reliability.maintenance;
+    const host = find(cat.hosts, sat.parts.host);
+    robots = Math.max(M.min_robots, Math.ceil((M.robots_per_mw * node.power_kw) / 1000));
+    const r = rel.rates;
+    const meanHot = r.base * r.af * (1 + (r.dose_krad_yr * life) / (2 * r.tolerance_krad)) + r.sel;
+    replacedPerYr = node.gpus * meanHot;
+    const robotUnit = M.robot_usd + M.robot_mass_kg * launcher.usd_per_kg;
+    const gpuUnit = gpu.price_usd + host.usd_per_gpu + (gpu.mass_kg + host.kg_per_gpu) * (1 + M.packaging_mass_fraction) * launcher.usd_per_kg;
+    maintenance = (robots * robotUnit * (1 + M.robot_failures_per_year * life) + replacedPerYr * life * gpuUnit) * nodes;
+  }
+  const total = sat.cost_usd.total * cells * overhead * nodes + maintenance;
+  const amortYears = Math.min(life, cat.economics.economic_life_years ?? life);
+  const per_mw_20y = fleet.power_mw > 0 ? (total / fleet.power_mw) * (20 / amortYears) : 0;
+  const per_useful_mw_20y = per_mw_20y / Math.max(1e-9, rel.capacity_mean);
 
   // ---- Limits -------------------------------------------------------------
   const limits: Limit[] = satelliteLimits(sat, sc, cat);
@@ -249,10 +310,11 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     workload: {
       id: wl.id, name: wl.name, kind: "training", min_gpus_per_replica: minGpus, fits_in_node: fits,
       required_gbps_per_node: required, provided_gbps_per_node: provided, efficiency,
-      flops, step_s: stepS, sync_gbit: syncGbit, sync_interval_s: syncIntervalS, pflops_per_gpu: pfPerGpu, train_days: trainDays, feasible, note,
+      flops, step_s: stepS, sync_gbit: syncGbit, sync_interval_s: syncIntervalS, pflops_per_gpu: pfPerGpu, gpu_capacity: gpuCapacity, train_days: trainDays, feasible, note,
     },
     radiation: { domain_gpus: domain, ...rw },
-    cost_usd: { capex, total, per_mw_20y, vs_ground: per_mw_20y / cat.economics.ground_usd_per_mw_20y },
+    cost_usd: { capex, maintenance, total, per_mw_20y, per_useful_mw_20y, vs_ground: per_useful_mw_20y / cat.economics.ground_usd_per_mw_20y },
+    maintenance: { robots_per_node: robots, gpus_replaced_per_node_yr: replacedPerYr },
     limits,
     first: limits[0] ?? null,
   };

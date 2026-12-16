@@ -59,6 +59,18 @@ REFERENCE_KEYS = [
     "sat.cost_usd.bus",
     "workload.flops",
     "workload.pflops_per_gpu",
+    "workload.gpu_capacity",
+    "sat.thermal.junction_k",
+    "sat.thermal.junction_bol_k",
+    "sat.reliability.capacity_eol",
+    "sat.reliability.capacity_mean",
+    "sat.reliability.gpu_failures_per_yr",
+    "sat.reliability.cycling_damage",
+    "sat.reliability.ao_erosion_um",
+    "sat.reliability.isl_alive_eol",
+    "sat.perf.gpus_installed",
+    "cost_usd.maintenance",
+    "cost_usd.per_useful_mw_20y",
 ]
 
 
@@ -108,6 +120,18 @@ def bom_variants(presets: list[dict], cat: Catalog) -> list[dict]:
     variant("bom_h100", workload="deepseek_v41_flash", gpu="h100", gpu_count=8, solar_wings=2)
     variant("bom_tpu_v7", workload="mistral_large_4", gpu="tpu_v7", gpu_count=120, host="tpu_host")
     variant("bom_b300", workload="next_frontier_1e28", gpu="b300", gpu_count=60)
+    # Wear: spares + robotic servicing; and a hot, low, inclined design with no latch-up cutoff that cycles every eclipse.
+    variant("wear_serviced", spare_gpu_fraction=0.3, maintenance="robotic")
+    variant(
+        "wear_exposed",
+        latchup_protection=False,
+        orbit="inclined",
+        inclination_deg=53,
+        altitude_km=420,
+        eclipse_load_fraction=0,
+        lifetime_years=7,
+        radiator_temp_k=362,
+    )
     return out
 
 

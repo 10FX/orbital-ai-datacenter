@@ -50,7 +50,9 @@ export function designCsv(sc: Scenario, r: ScenarioResult): string {
   kv("fleet nodes", r.fleet.nodes, "");
   kv("fleet power", r.fleet.power_mw, "MW");
   kv("lifetime cost", r.cost_usd.total, "USD");
-  kv("cost per MW vs ground", r.cost_usd.vs_ground, "x");
+  kv("cost per working MW vs ground", r.cost_usd.vs_ground, "x");
+  kv("GPUs working at end of life", r.sat.reliability.capacity_eol * 100, "%");
+  kv("GPUs working, average over the life", r.sat.reliability.capacity_mean * 100, "%");
   kv("training days", r.workload.train_days, "days");
   for (const l of r.limits) rows.push(["limit", l.label, l.value, l.limit, l.unit, l.ratio]);
   for (const [k, v] of Object.entries(r.sat.mass_kg)) if (k !== "total" && typeof v === "number") rows.push(["mass", k, v, "", "kg", ""]);
