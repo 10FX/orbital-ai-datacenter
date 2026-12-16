@@ -43,7 +43,7 @@ const fr: Dict = {
     f1Alt: "Modèle 3D d'un satellite d'IA de 100 kW avec deux ailes solaires",
     f1Caption: "Satellite de référence, 100 kW, à l'échelle réelle.",
     f1Body: (kg, pct) =>
-      `La fusée n'est pas la limite. Ce sont les ailes solaires : au-delà, elles deviennent si longues et si souples que le satellite ne peut plus les pointer. Un bon design lance environ **${kg} kg par kilowatt** de calcul, dont ${pct} % d'ailes et de radiateurs.`,
+      `Au-delà, il lui faut plus d'ailes solaires que tout ce qui a déjà volé (les ~3 000 m² de l'ISS), puis plus qu'un Falcon 9 ne peut emporter. D'après les ailes mesurées en vol, la rigidité tiendrait jusqu'à quelques MW : le mur est l'expérience et le lancement, pas la physique. Un bon design lance environ **${kg} kg par kilowatt** de calcul, dont ${pct} % d'ailes et de radiateurs.`,
     f2Kicker: "Un essaim de petits satellites",
     f2Title: "Des petits satellites ne peuvent pas entraîner ensemble un modèle de pointe.",
     f2VizTitle: "Débit laser par satellite, entraînement synchrone d'un modèle classe GPT-6",
@@ -111,7 +111,7 @@ const fr: Dict = {
     wings: (n) => `${n} ailes`,
     solarCells: "Cellules solaires",
     solarWings: "Ailes solaires",
-    wingsHint: "Des ailes plus nombreuses et plus courtes sont plus rigides : le premier mode de vibration varie en 1/L².",
+    wingsHint: "Des ailes plus nombreuses et plus courtes sont plus rigides : le premier mode de vibration varie à peu près en 1/L.",
     battery: "Batterie",
     eclipseLoad: "Charge gardée en éclipse",
     thermal: "Thermique",

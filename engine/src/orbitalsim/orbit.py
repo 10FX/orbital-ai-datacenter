@@ -54,8 +54,20 @@ def orbit_info(altitude_km: float, kind: str, inclination_deg: float, beta_worst
 
 
 def air_density(altitude_km: float, cat: Catalog) -> float:
-    a = cat["physics"]["atmosphere"]
-    return a["rho_ref_kg_m3"] * math.exp(-(altitude_km - a["h_ref_km"]) / a["scale_height_km"])
+    """NRLMSIS 2.1 table at high solar activity, log-interpolated (log-extrapolated past its ends)."""
+    pts = cat["physics"]["atmosphere"]["points"]
+    i = 0
+    while i < len(pts) - 2 and altitude_km > pts[i + 1][0]:
+        i += 1
+    (h0, r0), (h1, r1) = pts[i], pts[i + 1]
+    t = (altitude_km - h0) / (h1 - h0)
+    return math.exp(math.log(r0) + t * (math.log(r1) - math.log(r0)))
+
+
+def wing_mode_hz(solar: dict, length_m: float) -> float:
+    """First bending mode of a wing (or panel) of length L: f_ref (L_ref / L)^n."""
+    n = solar.get("mode_length_exponent", 2)
+    return solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / max(length_m, 0.01)) ** n
 
 
 def debris_flux(altitude_km: float, cat: Catalog) -> float:

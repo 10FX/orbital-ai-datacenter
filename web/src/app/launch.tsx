@@ -39,7 +39,7 @@ const CELL_KW = 100;
 export function asAssembled(sc: Scenario): Scenario {
   if (sc.node.type === "station") return sc;
   const r = evaluateScenario(sc, catalog);
-  if (!assemblyReason(r, sc.satellite.solar_wings)) return sc;
+  if (!assemblyReason(r, sc.satellite.solar_wings, sc.satellite.solar)) return sc;
   const s = sc.satellite;
   const kwPerGpu = r.node.power_kw / Math.max(1, s.gpu_count);
   const perCell = Math.max(1, Math.floor(CELL_KW / Math.max(1e-6, kwPerGpu)));
@@ -69,7 +69,7 @@ if (typeof window !== "undefined") window.addEventListener("orbital-assumptions"
 
 /** One launch, or assembled in orbit: then as many launches as the builder's modules need. */
 export function launchKind(r: ScenarioResult, sc: Scenario): LaunchKind {
-  const assembled = r.node.type === "station" || !!assemblyReason(r, sc.satellite.solar_wings);
+  const assembled = r.node.type === "station" || !!assemblyReason(r, sc.satellite.solar_wings, sc.satellite.solar);
   if (!assembled) return { assembled, launches: 1 };
   const flat = flatten(sc);
   const key = JSON.stringify(flat.satellite);

@@ -24,6 +24,8 @@ describe("validation bench", () => {
       iss_radiator_flux: "pessimistic",
       iss_radiator_mass: "optimistic",
       irosa_power_density: "calibrated",
+      rosa_first_mode: "calibrated",
+      iss_wing_first_mode: "match",
       starcloud1_mass: "pessimistic",
       suncatcher_tpus: "match",
       ai1_radiator: "pessimistic",

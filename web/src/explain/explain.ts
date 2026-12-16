@@ -99,7 +99,7 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
           ? T("How fast each solar wing sways back after a push (its first bending frequency).", "La vitesse à laquelle chaque aile solaire oscille après une poussée (sa première fréquence de flexion).")
           : T("Same, for each deployable radiator wing.", "Pareil, pour chaque aile de radiateurs déployable."),
         why: T("A very soft wing sways for minutes after every thruster pulse or attitude move: the controller fights it and can go unstable. Spacecraft keep the first mode above ~0.01 Hz.", "Une aile trop souple oscille des minutes après chaque impulsion ou manœuvre : le contrôle d'attitude lutte contre elle et peut devenir instable. On garde le premier mode au-dessus de ~0,01 Hz."),
-        formula: ["wing length L = √(area per wing × aspect ratio)", `f = f_ref × (L_ref / L)²   (iROSA: ${n(solar.ref_first_mode_hz, 3)} Hz at ${n(solar.ref_wing_length_m, 1)} m)`, `ratio = ${n(L.min_first_mode_hz, 2)} Hz / f`],
+        formula: ["wing length L = √(area per wing × aspect ratio)", `f = f_ref × (L_ref / L)^${n(solar.mode_length_exponent ?? 2, 1)}   (ROSA in flight: ${n(solar.ref_first_mode_hz, 2)} Hz at ${n(solar.ref_wing_length_m, 1)} m; ISS wing check: 0.060 Hz measured)`, `ratio = ${n(L.min_first_mode_hz, 2)} Hz / f`],
         steps: [
           S("Area to deploy", "Surface à déployer", solarWing ? `${n(sat.area_m2.solar, 0)} m² of solar wings` : `${n(sat.area_m2.radiators, 0)} m² of radiators`),
           S("Wings", "Ailes", `${s.solar_wings}`),
@@ -107,7 +107,7 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
           S("First mode", "Premier mode", `${n(hz, 4)} Hz`),
           S("Floor", "Plancher", `${n(L.min_first_mode_hz, 3)} Hz`),
         ],
-        levers: T("More, shorter wings (stiffness grows as 1/L²: twice the wings, ~2× stiffer), higher-efficiency cells, or assembling a truss with many short wings.", "Plus d'ailes, plus courtes (la rigidité suit 1/L² : deux fois plus d'ailes, ~2× plus rigide), des cellules plus efficaces, ou un assemblage sur poutre avec beaucoup d'ailes courtes."),
+        levers: T("More, shorter wings (stiffness grows as 1/L: twice the wings, ~1.4× stiffer), stiffer booms, higher-efficiency cells, or assembling a truss with many short wings.", "Plus d'ailes, plus courtes (la rigidité suit 1/L : deux fois plus d'ailes, ~1,4× plus rigide), des mâts plus rigides, des cellules plus efficaces, ou un assemblage sur poutre avec beaucoup d'ailes courtes."),
         caveat: T("Scaled from the ISS iROSA wings, not a finite-element model.", "Extrapolé des ailes iROSA de l'ISS, pas un modèle par éléments finis."),
         sources: sourcesOf(solar.sources, "nasa_irosa", "americaspace_irosa"),
       };
@@ -607,7 +607,7 @@ export function explainCheck(c: Check, a: Assembly, r: AssemblyResult): Explanat
         steps: [S("Truss", "Poutre", `${truss.name}, ${n(r.length_m, 0)} m, ${n(r.truss.kg_per_m, 1)} kg/m`), S("Bending stiffness EI", "Rigidité en flexion EI", `${n(r.truss.ei_n_m2 / 1e9, 2)} GN·m²`), S("Mass on the truss", "Masse sur la poutre", `${n(r.mass.total / 1000, 0)} t`), S("First mode", "Premier mode", `${n(c.value * 1000, 2)} mHz`), S("Floor", "Plancher", `${n(c.limit * 1000, 1)} mHz`)],
         levers: T("Shorter trusses (spread the modules over parallel trusses), heavy modules near the core, or a stiffer truss.", "Des poutres plus courtes (répartir les modules sur des poutres parallèles), les modules lourds près du cœur, ou une poutre plus rigide."), sources: sourcesOf(cat.assembly.sources, "iss_eps") };
     case "wing_mode":
-      return { ...base, formula: ["f = f_ref × (L_ref / L)²   (iROSA-calibrated)"], steps: [S("Softest wing", "Aile la plus souple", vs(c.value, 4)), S("Floor", "Plancher", vs(c.limit, 3))],
+      return { ...base, formula: ["f = f_ref × (L_ref / L)^n   (fitted on ROSA and the ISS wings)"], steps: [S("Softest wing", "Aile la plus souple", vs(c.value, 4)), S("Floor", "Plancher", vs(c.limit, 3))],
         levers: T("Sized automatically: each wing is split into more pairs until it clears the floor.", "Dimensionné tout seul : chaque aile est découpée en plus de paires jusqu'au plancher."), sources: sourcesOf("nasa_irosa") };
     case "docking_moment":
       return { ...base, formula: ["F = m v² / (2 × 0.15 m)   (attenuator stroke)", "M = F × distance to the centre of mass built so far", "capacity = 2 w × min(yield, Euler buckling over one bay) × A"],

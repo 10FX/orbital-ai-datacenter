@@ -10,7 +10,7 @@ import math
 from typing import Any
 
 from .catalog import Catalog, find
-from .orbit import air_density, debris_flux, orbit_info
+from .orbit import air_density, debris_flux, orbit_info, wing_mode_hz
 from .radiation import radiation_effects, solar_degradation
 from .reliability import coating_delta, evaluate_reliability
 
@@ -180,11 +180,11 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     # ---- Geometry & stiffness (first mode ~ 1/L^2) ------------------------
     wings = max(1, d["solar_wings"])
     wing_length = math.sqrt(solar_area / wings * solar["aspect_ratio"])
-    wing_mode = solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / max(wing_length, MIN_LENGTH_M)) ** 2
+    wing_mode = wing_mode_hz(solar, max(wing_length, MIN_LENGTH_M))
     rad_panels = wings
     rad_length = math.sqrt(radiator_area / rad_panels * rad["aspect_ratio"])
     rad_width = rad_length / rad["aspect_ratio"]
-    rad_mode = solar["ref_first_mode_hz"] * (solar["ref_wing_length_m"] / max(rad_length, MIN_LENGTH_M)) ** 2
+    rad_mode = wing_mode_hz(solar, max(rad_length, MIN_LENGTH_M))
 
     # ---- Masses (kg) ----------------------------------------------------
     m = {

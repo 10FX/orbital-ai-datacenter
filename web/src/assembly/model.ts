@@ -4,7 +4,7 @@
 // station as a structure: centre of mass, inertia, first bending mode, docking and
 // launch loads, attitude control. TS only (like the Orbit and Test-in-orbit pages).
 import { find, presets } from "../engine/catalog";
-import { airDensity, debrisLossesPerYear, lethalDebrisCm, orbitInfo } from "../engine/orbit";
+import { airDensity, debrisLossesPerYear, lethalDebrisCm, orbitInfo, wingModeHz } from "../engine/orbit";
 import { evaluateSatellite, partsOf } from "../engine/satellite";
 import type { Catalog, OrbitKind, SatelliteDesign } from "../engine/types";
 import type { Recipe } from "./recipe";
@@ -188,7 +188,7 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
     out.wing_kg = kg;
     out.wing_len_m = len;
     out.wing_width_m = len / aspect;
-    out.wing_mode_hz = solar.ref_first_mode_hz * (solar.ref_wing_length_m / Math.max(len, 0.01)) ** 2;
+    out.wing_mode_hz = wingModeHz(solar, len);
   };
   switch (m.kind) {
     case "compute": {
@@ -545,7 +545,7 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
     lim("truss_mode", ["First bending mode of the truss", "Premier mode de flexion de la poutre"], modeHz, cat.limits.min_first_mode_hz, "Hz", false,
       ["Rayleigh estimate: each half of the truss cantilevered from the core, modules as point masses. Below ~0.01 Hz attitude control and docking shocks excite the structure.", "Estimation de Rayleigh : chaque moitié de la poutre encastrée sur le module cœur, les modules en masses ponctuelles. Sous ~0,01 Hz, le contrôle d'attitude et les chocs d'amarrage font vibrer la structure."]),
     ...(wingMode !== null ? [lim("wing_mode", ["First mode of the softest wing", "Premier mode de l'aile la plus souple"], wingMode, cat.limits.min_first_mode_hz, "Hz", false,
-      ["Solar and radiator wings follow the iROSA-calibrated 1/L² law.", "Les ailes solaires et de radiateurs suivent la loi en 1/L² calée sur iROSA."])] : []),
+      ["Solar and radiator wings follow the stiffness law fitted on ROSA and the ISS wings (about 1/L).", "Les ailes solaires et de radiateurs suivent la loi de rigidité calée sur ROSA et les ailes de l\u2019ISS (environ 1/L)."])] : []),
     lim("docking_moment", ["Docking: bending moment on the truss", "Amarrage : moment de flexion sur la poutre"], worstM, mCap, "kN·m", true,
       [
         `A module ${a.joining === "dock" ? "docks at 0.1 m/s" : "is berthed by the arm at 1 cm/s"}; the attenuators stop it over 15 cm. The push, times its distance to the centre of mass already built, bends the truss; longerons yield or buckle at the limit.`,

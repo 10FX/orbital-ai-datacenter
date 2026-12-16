@@ -41,11 +41,24 @@ def test_reference_satellite_matches_research():
     assert 0.01 <= s["mass_kg"]["propellant"] / s["mass_kg"]["total"] <= 0.03  # 1-2 %
 
 
-def test_first_wall_of_a_single_satellite_is_around_140_kw():
-    walls = scaling_walls(ref(), CAT)
-    first = walls[0]
-    assert first["id"] == "solar_wing_stiffness"
-    assert 110 <= first["max_power_kw"] <= 170  # ~140 kW with real (iROSA) wing power per m2; ~210 kW before
+def test_wing_stiffness_law_matches_flown_wings():
+    from orbitalsim.orbit import wing_mode_hz
+
+    solar = CAT["solar"][0]
+    # ROSA flight experiment on the ISS (2017): 4.67 m x 1.67 m blanket, ~0.40 Hz measured on orbit.
+    assert wing_mode_hz(solar, (4.67 * 1.67 * solar["aspect_ratio"]) ** 0.5) == pytest.approx(0.40, rel=0.05)
+    # ISS 2A wing (on-orbit modal test, 2009): ~310 m2 of blankets, 0.060 Hz out of plane. Not fitted.
+    assert wing_mode_hz(solar, (310 * solar["aspect_ratio"]) ** 0.5) == pytest.approx(0.060, rel=0.15)
+
+
+def test_first_wall_of_a_single_satellite_is_flight_heritage_then_launcher():
+    walls = {w["id"]: w for w in scaling_walls(ref(), CAT)}
+    first = scaling_walls(ref(), CAT)[0]
+    assert first["id"] == "deployed_area"  # ~340 kW: more wing than has ever flown (ISS, ~3,000 m2)
+    assert 250 <= first["max_power_kw"] <= 450
+    # With the stiffness law fitted on flown wings (f ~ 1/L), two wings stay above 0.01 Hz up to a few MW
+    # (it was ~140 kW with the old 1/L2 law).
+    assert 1_500 <= walls["solar_wing_stiffness"]["max_power_kw"] <= 6_000
 
 
 def test_station_walls_follow_the_research():

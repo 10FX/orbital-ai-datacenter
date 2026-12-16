@@ -35,6 +35,11 @@ export const KNOBS: Knob[] = [
     apply: (c, m, s) => c.solar.forEach((x) => s(x, "ref_first_mode_hz", m)),
   },
   {
+    id: "stiffness_floor", label: ["Wing stiffness floor", "Plancher de rigidité des ailes"], low: 1, high: 6, min: 0.5, max: 10,
+    note: ["Lowest first mode the attitude control accepts: 0.01 Hz (slow control) to 0.06 Hz (ISS wings in flight).", "Premier mode le plus bas que le contrôle d'attitude accepte : 0,01 Hz (contrôle lent) à 0,06 Hz (ailes de l'ISS en vol)."],
+    apply: (c, m, s) => s(c.limits, "min_first_mode_hz", m),
+  },
+  {
     id: "radiator_mass", label: ["Radiator kg/m²", "kg/m² des radiateurs"], low: 0.7, high: 1.5, min: 0.4, max: 2,
     note: ["Areal mass of every radiator.", "Masse surfacique de chaque radiateur."],
     apply: (c, m, s) => c.radiators.forEach((x) => s(x, "kg_per_m2", m)),
@@ -61,6 +66,21 @@ export const KNOBS: Knob[] = [
     id: "mfu", label: ["Training efficiency (MFU)", "Efficacité d'entraînement (MFU)"], low: 0.6, high: 1.2, min: 0.4, max: 1.4,
     note: ["Share of peak FLOPS a training run uses (best 2026 runs 30–40 %).", "Part des FLOPS de pointe qu'un entraînement utilise (meilleurs runs 2026 : 30–40 %)."],
     apply: (c, m, s) => c.models.forEach((x) => s(x, "mfu", m)),
+  },
+  {
+    id: "absorbed_flux", label: ["Sun and Earth glow on radiators", "Soleil et Terre sur les radiateurs"], low: 0.4, high: 1.1, min: 0.2, max: 1.5,
+    note: ["250 W/m² per face is a face looking at the Earth; a panel flown edge-on sees ~60-120 W/m².", "250 W/m² par face, c'est une face tournée vers la Terre ; un panneau vu de profil en reçoit ~60-120 W/m²."],
+    apply: (c, m, s) => c.radiators.forEach((x) => s(x, "absorbed_w_m2_per_face", m)),
+  },
+  {
+    id: "gpu_failures", label: ["GPU failure rate", "Taux de panne des GPU"], low: 0.75, high: 3, min: 0.25, max: 4,
+    note: ["Base failures per GPU-year: 3-12 %/yr scenario, nothing measured in orbit yet.", "Pannes de base par GPU et par an : scénario 3-12 %/an, rien de mesuré en orbite."],
+    apply: (c, m, s) => s((c as unknown as { reliability: { gpu: object } }).reliability.gpu, "failures_per_year", m),
+  },
+  {
+    id: "atmosphere", label: ["Air density", "Densité de l'air"], low: 0.1, high: 1.7, min: 0.05, max: 3,
+    note: ["Drag atmosphere: solar minimum (×0.1) to an extreme maximum (NRLMSIS 2.1).", "Atmosphère de traînée : minimum solaire (×0,1) à un maximum extrême (NRLMSIS 2.1)."],
+    apply: (c, m, s) => c.physics.atmosphere.points.forEach((p) => s(p, "1", m)),
   },
   {
     id: "debris_flux", label: ["Debris flux", "Flux de débris"], low: 0.33, high: 3, min: 0.2, max: 5,

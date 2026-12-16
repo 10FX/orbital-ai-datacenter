@@ -19,7 +19,7 @@ import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
 import { AssemblyResults, asmVerdict } from "../assembly/AssemblyPanels";
-import { assemblyReason, MAX_WINGS, stationFromScenario } from "../assembly/fromScenario";
+import { assemblyReason, MAX_WINGS, stationFromScenario, stiffnessAtMaxWings } from "../assembly/fromScenario";
 import { fmt, power } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
 import { useModel } from "../app/model";
@@ -191,16 +191,16 @@ export default function Lab() {
   const walls = useMemo(() => scalingWalls(deferred, catalog), [deferred]);
   // One builder: once a satellite no longer fits one Starship (mass, volume) or one pair of wings
   // and radiators (stiffness), the same design is assembled in orbit from modules on trusses.
-  const reason = view === "satellite" ? assemblyReason(result, scenario.satellite.solar_wings) : null;
+  const reason = view === "satellite" ? assemblyReason(result, scenario.satellite.solar_wings, scenario.satellite.solar) : null;
   const deferredResult = useMemo(() => evaluateScenario(deferred, catalog), [deferred]);
-  const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
+  const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings, deferred.satellite.solar) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
   const assembling = view === "satellite" && !!reason && !!built;
   // Stable between renders, so hovering the station does not rebuild its 3D tree.
   const builtMore = useMemo(() => (built ? built.trusses.slice(1).map((a, i) => ({ a, r: built.results[i + 1] })) : []), [built]);
   const why = reason
     ? reason.id === "launch_mass" || reason.id === "launch_volume"
       ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
-      : tr(`Too big for its wings, even with ${MAX_WINGS} of them (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× too soft): it is assembled in orbit.`, `Trop grand pour ses ailes, même avec ${MAX_WINGS} ailes (${fmt((reason.ratio * scenario.satellite.solar_wings) / Math.max(scenario.satellite.solar_wings, MAX_WINGS), 1)}× trop souples) : il est assemblé en orbite.`)
+      : tr(`Too big for its wings, even with ${MAX_WINGS} of them (${fmt(stiffnessAtMaxWings(reason.ratio, Math.min(scenario.satellite.solar_wings, MAX_WINGS), scenario.satellite.solar), 1)}× too soft): it is assembled in orbit.`, `Trop grand pour ses ailes, même avec ${MAX_WINGS} ailes (${fmt(stiffnessAtMaxWings(reason.ratio, Math.min(scenario.satellite.solar_wings, MAX_WINGS), scenario.satellite.solar), 1)}× trop souples) : il est assemblé en orbite.`)
     : null;
   const pw = built?.results[0].modules.find((m) => m.kind === "power");
   const wingsNote = pw && built

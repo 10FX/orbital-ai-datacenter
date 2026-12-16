@@ -46,13 +46,15 @@ All electrical power ends up as heat: *Q = P_load + PMAD losses*.
 
 ## 4. Structure and stiffness
 
-Each wing is a rectangle of aspect ratio 3. Its first bending mode scales as *f = f_ref (L_ref / L)²* with *f_ref = 0.1 Hz* at *L_ref = 12.5 m* (ROSA-class wing). The attitude control needs *f ≥ 0.01 Hz* (approx.). This single law reproduces the research finding that nothing has been designed above ~150–200 kW per satellite: with two wings the wall sits at ~<!--f:sat_wall_kw-->140<!--/f--> kW (wings sized like iROSA; ~210 kW before the December 2026 calibration). More, shorter wings push it back (with *n* wings, *f ∝ n*).
+Each wing is a rectangle of aspect ratio 3. Its first bending mode follows *f = f_ref (L_ref / L)ⁿ*, fitted on two wings measured in flight: the ROSA experiment on the ISS (0.40 Hz on orbit for a 4.67 m × 1.67 m blanket, *L_ref* = 4.83 m in the engine's length) and the ISS 2A wing (0.060 Hz in a 2009 on-orbit modal test; the law gives 0.063 Hz for its ~310 m², not fitted). The two give *n* ≈ 1: real wings grow their booms with their size, at about constant W/kg (a boom of diameter ∝ L has EI ∝ L³ for a mass per length ∝ L, so *f ∝ 1/L*). The attitude control needs *f ≥ 0.01 Hz* (approx.; the ISS wings fly at 0.06 Hz).
+
+Until 16 Dec. 2026 the law was *n* = 2 from 0.1 Hz at 12.5 m (a design requirement, not a flight): it made an ISS-size wing ~5× too soft and put the wall of one satellite at ~140 kW. With the measured law, two wings stay above 0.01 Hz up to ~3 MW. A single satellite now stops on **flight heritage** at ~<!--f:sat_wall_kw-->340<!--/f--> kW (more wing than the ISS's ~3,000 m²), then on the Falcon 9's mass (~440 kW). The floor is the open question: at 0.06 Hz (what has flown) the stiffness wall would be ~90 kW (section 16). More, shorter wings push it back (with *w* wings, *f ∝ wⁿ ᐟ ²*).
 
 ADCS, frame, harness, hinges = 25 % of the mass of everything else (Turyshev).
 
 ## 5. Drag and propellant
 
-*F = ½ ρ(h) v² C_D A_front*, with an exponential atmosphere fitted to 1×10⁻¹² kg/m³ at 550 km near solar maximum, and *A_front = 15 %* of the deployed area (panels flown edge-on). Δv over life plus a fixed budget (deorbit, avoidance), propellant from the rocket equation with a Hall thruster at 2,000 s. Mass and drag are iterated to convergence.
+*F = ½ ρ(h) v² C_D A_front*, with the density from NRLMSIS 2.1 averaged over the globe, local time and season at high solar activity (F10.7 = 200; 8.7×10⁻¹³ kg/m³ at 550 km, log-interpolated in a table from 200 to 2,000 km; it replaced a single exponential that was 2× too thin at 700 km and 9× at 1,000 km; solar minimum is 10-25× thinner below 600 km), and *A_front = 15 %* of the deployed area (panels flown edge-on). Δv over life plus a fixed budget (deorbit, avoidance), propellant from the rocket equation with a Hall thruster at 2,000 s. Mass and drag are iterated to convergence.
 
 ## 6. Launch
 
@@ -166,12 +168,12 @@ The Station builder (TS only; `web/src/assembly/fromScenario.ts` decides when; t
 
 - **Lines.** Along each truss segment the engine sums what crosses it. Power cables (aluminium, DC, go and return) are sized at a current density J: `mass = 2 rho L P / (V J) x harness`, `loss = 2 resistivity L J / V` (1 kV, 2 A/mm²). Cooling lines carry single-phase ammonia: flow `Q / (cp dT)`, bore from 2 m/s, mass of fluid plus tube, pump power from the Darcy pressure drop.
 - **Truss.** Square truss of four longerons: `kg/m = 4 A rho x bracing`, `EI = E x 4 A (w/2)^2`; bending capacity `2 w x min(yield, Euler buckling over one bay)`.
-- **Everything is a satellite.** The site shows one distinction only: a satellite fits one launch, or it is assembled in orbit over several. There is no separate mode: the builder keeps the same controls. When a design no longer fits one launch (mass or stowed volume over the launcher, Starship V3 by default) or its wings stay too soft even with 8 of them (stiffness falls as 1/L², the ISS flies eight), it is assembled in orbit instead (`fromScenario.ts`). Designs saved as N docked modules (the engines' `node.type = "station"`) open as one satellite with all their GPUs. The same choices (GPU and count, shielding, solar cells, radiators, temperature, orbit, launcher, laser terminals) become compute modules as large as still fit one launch, each with its own power and radiator segments, interleaved on a truss. When one truss gets softer than the 10 mHz floor or longer than the rigid span, the modules are spread over up to 12 parallel trusses joined at their cores by a cross truss, spaced by two wing spans plus margins. The station's checks keep the worst truss; mass and span count the whole station. Past ~12 trusses (about 50 MW in the reference design) the station stops growing and the limit shows.
+- **Everything is a satellite.** The site shows one distinction only: a satellite fits one launch, or it is assembled in orbit over several. There is no separate mode: the builder keeps the same controls. When a design no longer fits one launch (mass or stowed volume over the launcher, Starship V3 by default) or its wings stay too soft even with 8 of them (stiffness falls about as 1/L, the ISS flies eight), it is assembled in orbit instead (`fromScenario.ts`). Designs saved as N docked modules (the engines' `node.type = "station"`) open as one satellite with all their GPUs. The same choices (GPU and count, shielding, solar cells, radiators, temperature, orbit, launcher, laser terminals) become compute modules as large as still fit one launch, each with its own power and radiator segments, interleaved on a truss. When one truss gets softer than the 10 mHz floor or longer than the rigid span, the modules are spread over up to 12 parallel trusses joined at their cores by a cross truss, spaced by two wing spans plus margins. The station's checks keep the worst truss; mass and span count the whole station. Past ~12 trusses (about 50 MW in the reference design) the station stops growing and the limit shows.
 - **Sizing each truss** (`recipe.ts`): the power and radiator segments are sized so supply covers demand and the radiators reject the heat (3 % margin), each wing is split into pairs until it clears the stiffness floor, the core gets enough Hall thrusters for drag and the gyroscopes are sized for the attitude.
 - **Mounting, as on the ISS.** Power and radiator modules are truss segments: an ORU pallet bolted on one face of the truss (as wide as the truss, at least 1.6 m deep, no longer than 90 % of the fairing or its wings), wings on 1.2 m masts off the truss's two other faces. Compute, core and laser modules are cylinders (radius 2.9 m, within the fairing) berthed end-on to a port on the truss face, axis pointing away from it; a compute module is at least long enough for its ground-size NVL72 racks lying radially, and every docked module at least 3 m.
 - **Spacing along the truss.** Modules keep their order and only need truss length clear of what they would hit (footprint + 2 m): segments hit each other through their wings; a docked module hits what sits on its own side (other docked modules, a pallet), so it can berth across from a segment, between its wing masts (the wings start beyond its radius). A self-contained cell hits everything; its radiators open along the truss, edge-on to the sun, so they only have to clear the previous module on the same side: cells alternate sides.
 - **Centre of mass and inertia** from module bodies (offset on their side), wings (rods), truss and lines.
-- **First bending mode:** Rayleigh, each half cantilevered from the core, mode shape `1 - cos(pi x / 2a)`, modules as point masses. Wings keep the iROSA-calibrated 1/L² law.
+- **First bending mode:** Rayleigh, each half cantilevered from the core, mode shape `1 - cos(pi x / 2a)`, modules as point masses. Wings keep the stiffness law of section 4.
 - **Attitude:** quarter-orbit momentum (x2) from drag and light pressure off the centre of mass, plus the gravity gradient at 1° when flown inertially; a truss pointing at Earth (dawn-dusk orbits) is held by the gradient instead. Core CMGs are auto-sized unless set.
 - **Docking / berthing:** the core first, then modules outward. Each arrives at 0.1 m/s (IDSS docking) or 1 cm/s (robotic berthing); the attenuators stop it over 15 cm. The force times its distance to the built centre of mass bends the truss; the angular momentum goes to the gyroscopes already there.
 - **Launch:** each module in one piece (mass, stowed length vs fairing), quasi-static 6 g axial (Falcon 9 guide).
@@ -189,11 +191,40 @@ Before 16 Dec. 2026 the engine judged every design new, except the arrays (%/yr)
 - **New limits.** `eol_capacity` (≥ 75 % of the slots still computing at end of life), `latchup` (≤ 1 % of the GPUs a year), `ao_erosion` (atomic oxygen: the O share of the drag atmosphere, 80 %, × 7.7 km/s × Kapton yield 3×10⁻²⁴ cm³/atom × 1 % through protective coatings; at most half of a 25 µm film over the life), `thermal_cycling` (solder fatigue, Coffin-Manson: 2,000 cycles at 165 K, exponent 2, Miner's sum ≤ 1; one cycle per eclipse, during the eclipse season of a dawn-dusk orbit; the swing is the radiator's cool-down over the eclipse with time constant *C / (4 ε σ T³ A)* plus the cold-plate drop) and `obsolescence` (soft: physical life longer than the economic life).
 - **Findings.** The reference satellite keeps ~79 % of its GPUs after 5 years (89 % on average), so the honest cost per working MW is ~12 % higher than per installed MW. The previous optimum pushed radiators to 363 K (junction 105 °C): its GPUs died ~2× faster and only ~64 % were left after 5 years. Now it trades a cooler junction or ~10-20 % spares against radiator area. Cold spares are the cheapest fix: 25 % more GPUs keep ~99 % of the slots filled for ~6 % more cost, and lower the cost per working MW by ~6 %. With Turyshev's figures (3.5 robots per MW), robotic servicing costs ~+40 % on a 5 MW node (+180 % on a 100 kW satellite, which still needs 2 robots), so it never beats spares over a 5-year life; it only makes sense to stretch the life or swap in newer GPUs. Below ~420 km atomic oxygen erodes the protected films close to the limit.
 
+## 16. Precision and sensitivity (review of 16 Dec. 2026)
+
+**How the figures were checked.** [`engine/tools/sensitivity.py`](../engine/tools/sensitivity.py) moves every number of the catalogue by ±25 %, one at a time, and measures how much nine headline outputs move (elasticity *d ln output / d ln figure*). Of ~700 figures, about 25 move an output by more than 0.05; those were checked against sources first. It then moves the most uncertain hypotheses to the ends of what the sources allow.
+
+**What the review changed.**
+
+| Figure | Before | After | Evidence | Effect |
+| --- | --- | --- | --- | --- |
+| Wing stiffness law | 0.1 Hz at 12.5 m, *f ∝ 1/L²* (design requirement) | 0.40 Hz at 4.83 m, *f ∝ 1/L* | ROSA on orbit 0.40 Hz; ISS 2A wing 0.060 Hz measured, law 0.063 Hz | one satellite's stiffness wall ~140 kW → ~3.3 MW; first wall is now flight heritage (~340 kW) |
+| Atmosphere | exponential, 1×10⁻¹² at 550 km, H = 65 km | NRLMSIS 2.1 table, F10.7 = 200 | the exponential was right below 600 km, 2× too thin at 700 km, 9× at 1,000 km | drag, propellant and atomic oxygen above 600 km; no headline moves |
+| Falcon 9 price | 3,000 USD/kg | 4,200 USD/kg | 74 M USD list (2026) / 17.5 t reusable | Falcon 9 designs cost ~20 % more per MW |
+
+**Precision against real cases** (page `/validation`, section 12). Geometry (ISS period), the training arithmetic (MFU, DiLoCo bandwidth) and wing stiffness extrapolated 6× in length (ISS wing, +5 %) land within ~15 % without fitting. Radiators are the weak point: the ISS radiators reject 147 W/m² where the engine gives ~95 (end-of-life coating, 280 K), and SpaceX announces 110 m² for AI1 where the engine sizes ~150 m². Both point the same way: the 250 W/m² absorbed per face is a face looking at the Earth; a panel flown edge-on to it sees ~60-120 W/m², which would cut radiator area by up to ~25 % at 350 K. It is kept as the prudent side. Small demonstrators come out heavy (Starcloud-1 +70 %).
+
+**Plausible ranges** (each hypothesis at the ends of its range; *combined* takes them as independent, in log-quadrature, so it is a rough 1-σ-like band):
+
+| Output | Engine | Drivers (range) | Combined |
+| --- | --- | --- | --- |
+| Reference satellite, kg/kW | 42 | wing W/kg (38-46), radiator kg/m² (40-45), GPU power (40-44) | 37-48 |
+| Reference satellite, cost per MW vs ground | 5.8× | launch price (4.1-7.5), GPU failures (5.7-7.1), ground cost (5.1-6.8) | 3.9-8.6× |
+| One satellite, first wall | 340 kW | stiffness floor 0.01 → 0.06 Hz (90-340), law 1/L → 1/L^1.5 (280-340) | 90-360 kW |
+| Station, ISS mass wall | 9.1 MW | wing W/kg, radiator kg/m² | 7.8-10 MW |
+| Station, radiation restarts wall (700 km) | 18 MW | radiation error rates ÷3-×3 (6.5-40) | 6-41 MW |
+| Station, span wall | 72 MW | the 800 m span itself (elasticity 2) | set by that estimate |
+| Hybrid 6 × 6 MW, GPT-6 class | 221 days | MFU (184-372), radiation errors (193-348) | 176-441 days |
+
+What it means: the *ranking* of the walls is robust (mass and heritage first, then radiation, then span), but three single figures carry most of the doubt: the stiffness floor of the attitude control (one satellite: 90 to 340 kW), the radiation error rates of NVIDIA parts, measured only on a Google TPU (radiation wall ÷3 to ×2), and MFU in orbit (training time ×0.8 to ×1.7). The span limit of a station (800 m) is an order-of-magnitude estimate with an elasticity of 2. Debris flux, atmosphere and battery figures barely move any headline output. The site's sensitivity chart and Assumptions sheet use the same ranges (`web/src/engine/assumptions.ts`).
+
 ## Known simplifications
 
 - Circular orbits, no J2 drift in the 3D view, cylindrical shadow.
 - Body-mounted radiators are capped at 4 × V^(2/3) (four side walls of a cube the size of the packed bus); real buses vary in shape.
-- Single-law stiffness; real wings depend on boom design and tension.
+- Single-law stiffness fitted on two flown wings (ROSA, ISS); real wings depend on boom design and tension, and the 0.01 Hz floor is an estimate.
+- Radiators absorb a fixed 250 W/m² per face (Earth infrared and albedo on a nadir-facing face). A panel flown edge-on to the Earth sees ~60-120 W/m²: the engine may oversize radiators by up to ~25 % at 350 K (section 16).
 - Costs are order-of-magnitude (GPU list prices, 1,000 USD/kg bus, 3 %/year operations).
 - Debris flux is a coarse table to recalibrate with ESA MASTER.
 - Radiation: AP8/AE8 are static 1970s-era models (AP9/AE9 give somewhat different numbers); no solar flares; cosmic-ray latch-up is a single estimated rate scaled by inclination (no public heavy-ion test of a recent GPU); single-event rates come from one Google TPU test and are applied to NVIDIA parts; sphere shielding geometry.
