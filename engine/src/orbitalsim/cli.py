@@ -158,7 +158,8 @@ def main(argv: list[str] | None = None) -> None:
             if w["max_size"] is None:
                 print(f"  never in range          {w['label']}")
             else:
-                print(f"  {w['max_size']:>7,} {unit:5s} {_fmt(w['max_power_kw'] / 1000, ' MW', 2):>10s}  {w['label']}")
+                tag = "  (indicative: soft limit, does not block)" if w["soft"] else ""
+                print(f"  {w['max_size']:>7,} {unit:5s} {_fmt(w['max_power_kw'] / 1000, ' MW', 2):>10s}  {w['label']}{tag}")
     elif args.cmd == "explore":
         rows = explore(sc, cat)
         front = pareto(rows)

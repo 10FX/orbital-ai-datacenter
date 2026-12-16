@@ -42,7 +42,7 @@ const en = {
     f1Alt: "3D model of a 100 kW AI satellite with two solar wings",
     f1Caption: "Reference satellite, 100 kW, drawn at real scale.",
     f1Body: (kg: string, pct: string) =>
-      `Past that size it needs more solar wing than has ever flown (the ISS's ~3,000 m²), then more than a Falcon 9 lifts. Measured wings stay stiff enough for a few MW, so the wall is experience and launch, not physics. A good design launches about **${kg} kg per kilowatt** of compute, and ${pct} % of that is wings and radiators.`,
+      `Past that size even eight solar wings, as many as the ISS flies, sway slower than the ISS wings (0.06 Hz), the softest large wings ever flown; then a Falcon 9 can no longer lift it. Carrying more wing than has ever flown is only flagged: never done is not impossible. A good design launches about **${kg} kg per kilowatt** of compute, and ${pct} % of that is wings and radiators.`,
     f2Kicker: "A swarm of small satellites",
     f2Title: "Small satellites can’t train a frontier model together.",
     f2VizTitle: "Laser bandwidth per satellite, synchronous training of a GPT-6-class model",
@@ -65,7 +65,7 @@ const en = {
     title1: (n: number, mw: string) => `${n} assembled satellites of ${mw}\u00a0MW,`,
     title2: "trained with DiLoCo.",
     lede: (alt: string, km: string) =>
-      `Each one holds a full copy of the model and flies low, at ${alt} km, where radiation rarely crashes the chips, about ${km} km from the next. They only sync now and then, so ordinary lasers are enough. Every one stays close to what the ISS has already proven.`,
+      `Each one holds a full copy of the model and flies low, at ${alt} km, where radiation rarely crashes the chips, about ${km} km from the next. They only sync now and then, so ordinary lasers are enough. Every part has flown; only the size goes past the ISS, which is experience, not physics.`,
     alt: "An assembled AI satellite in orbit above the Earth",
     stats: ["to train a GPT-6-class model", "GPUs in orbit", "over the fleet’s life", "the cost per MW of a ground data center"],
     explore: "Explore this design",
@@ -276,13 +276,13 @@ const en = {
     yAxis: "Total cost over 5 years (log)",
     frontTitle: "What the front says",
     heritageNotes: [
-      "Every winning design is a set of **assembled satellites of 4–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: about 8 for six months, where the lasers bind (each node must send ~1.1 Tbit/s of 4-bit outer gradients), 10 for 100 days, 25 for two months. Every pick sits on the GPU wear limit (75 % alive after 5 years): radiators at ~356 K instead of 363 K, plus a few percent of spare GPUs. The ISS mass and the ISS array area bind together, and the radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
+      "Every winning design is a set of **assembled satellites of 4–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: about 5 for six months, where the lasers bind (each node must send ~1.1 Tbit/s of 4-bit outer gradients), 10 for 100 days, 25 for two months. Every pick sits on the GPU wear limit (75 % alive after 5 years): radiators at ~356 K instead of 363 K, plus a few percent of spare GPUs. The ISS mass and the ISS array area bind together, and the radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
       "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~70× the laser bandwidth available.",
       "**Radiation pulls every design down to ~460–520 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW satellite, under 10 % at 420 km).",
       "Cost per MW hardly changes along the front (~$0.9 B per MW over 20 years, ~3× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.",
     ],
     beyondNotes: [
-      "If assembled satellites may grow past the ISS, a single one reaches ~77 MW (a run in ~80 days); for two months **a few big ones come out cheaper** (3 × 35 MW), for 100 days one of 61 MW and for six months one of 32 MW. Radiation restarts in one huge synchronous group cost more than the DiLoCo loss.",
+      "Once size past the ISS is a marker rather than a wall, a single assembled satellite reaches ~65 MW (a run in ~90 days), where its power wings can no longer hold 0.06 Hz. For two months **five of 21 MW with DiLoCo** are cheapest, the lasers binding; for 100 days one of 60 MW, for six months one of 32 MW.",
       "A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an uncorrectable HBM error crashes the job is the other deciding assumption: if not, a single assembled satellite can grow much larger.",
     ],
     edges: "Model edges: radiation uses static AP8/AE8 belts and error rates measured on a Google TPU, without solar flares; cosmic-ray latch-up and GPU deaths (3-12 %/yr) are estimates, never measured in orbit; radiators stop at 363 K where the GPU junction reaches 105 °C; in-orbit assembly has no cost beyond 12 % of extra structure.",

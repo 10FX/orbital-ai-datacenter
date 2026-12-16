@@ -35,8 +35,8 @@ export const KNOBS: Knob[] = [
     apply: (c, m, s) => c.solar.forEach((x) => s(x, "ref_first_mode_hz", m)),
   },
   {
-    id: "stiffness_floor", label: ["Wing stiffness floor", "Plancher de rigidité des ailes"], low: 1, high: 6, min: 0.5, max: 10,
-    note: ["Lowest first mode the attitude control accepts: 0.01 Hz (slow control) to 0.06 Hz (ISS wings in flight).", "Premier mode le plus bas que le contrôle d'attitude accepte : 0,01 Hz (contrôle lent) à 0,06 Hz (ailes de l'ISS en vol)."],
+    id: "stiffness_floor", label: ["Wing stiffness floor", "Plancher de rigidité des ailes"], low: 0.5, high: 1.67, min: 0.15, max: 2,
+    note: ["Lowest first mode the attitude control accepts: 0.06 Hz is the ISS wings in flight; 0.03 Hz needs a control slower than anything flown, 0.1 Hz is the upper end NASA studies ask for.", "Premier mode le plus bas que le contrôle d'attitude accepte : 0,06 Hz pour les ailes de l'ISS en vol ; 0,03 Hz demande un contrôle plus lent que tout ce qui a volé, 0,1 Hz est le haut de ce que demandent les études de la NASA."],
     apply: (c, m, s) => s(c.limits, "min_first_mode_hz", m),
   },
   {

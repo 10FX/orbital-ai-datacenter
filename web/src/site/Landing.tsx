@@ -49,7 +49,7 @@ function useFigures() {
 }
 type Figures = ReturnType<typeof useFigures>;
 
-/** The optimiser's pick for a 60-day run (heritage mode), re-evaluated live. */
+/** The optimiser's pick for a 60-day run (heritage size limits not blocking), re-evaluated live. */
 function useAnswer() {
   const [a, setA] = useState<ReturnType<typeof answerFigures> | null>(null);
   useEffect(() => {

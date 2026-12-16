@@ -183,7 +183,7 @@ export interface Catalog {
     training: { checkpoint_s: number; restart_s: number; step_s: number; uecc_restart_fraction: number };
   } & Sourced;
   limits: {
-    min_first_mode_hz: number; max_deployed_area_heritage_m2: number; min_cluster_spacing_spans?: number;
+    min_first_mode_hz: number; max_solar_wings?: number; max_deployed_area_heritage_m2: number; min_cluster_spacing_spans?: number;
     max_propellant_fraction: number; max_expected_debris_hits_lifetime: number;
     /** Share of the GPUs that must still work at end of life. */
     min_eol_capacity: number;
@@ -191,7 +191,7 @@ export interface Catalog {
     /** Solder fatigue damage (Miner's sum) allowed over the life. */
     max_cycling_damage: number;
     station: {
-      iss_mass_t: number; max_rigid_span_m: number;
+      iss_mass_t: number; max_rigid_span_m: number; min_truss_mode_hz?: number;
       max_modules_lost_per_year: number; structure_overhead: number;
     };
   } & Sourced;

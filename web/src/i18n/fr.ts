@@ -43,7 +43,7 @@ const fr: Dict = {
     f1Alt: "Modèle 3D d'un satellite d'IA de 100 kW avec deux ailes solaires",
     f1Caption: "Satellite de référence, 100 kW, à l'échelle réelle.",
     f1Body: (kg, pct) =>
-      `Au-delà, il lui faut plus d'ailes solaires que tout ce qui a déjà volé (les ~3 000 m² de l'ISS), puis plus qu'un Falcon 9 ne peut emporter. D'après les ailes mesurées en vol, la rigidité tiendrait jusqu'à quelques MW : le mur est l'expérience et le lancement, pas la physique. Un bon design lance environ **${kg} kg par kilowatt** de calcul, dont ${pct} % d'ailes et de radiateurs.`,
+      `Au-delà, même huit ailes solaires, autant que l'ISS, oscillent plus lentement que les ailes de l'ISS (0,06 Hz), les plus souples jamais pilotées ; puis un Falcon 9 ne peut plus l'emporter. Porter plus d'ailes que tout ce qui a volé est seulement signalé : jamais fait ne veut pas dire impossible. Un bon design lance environ **${kg} kg par kilowatt** de calcul, dont ${pct} % d'ailes et de radiateurs.`,
     f2Kicker: "Un essaim de petits satellites",
     f2Title: "Des petits satellites ne peuvent pas entraîner ensemble un modèle de pointe.",
     f2VizTitle: "Débit laser par satellite, entraînement synchrone d'un modèle classe GPT-6",
@@ -66,7 +66,7 @@ const fr: Dict = {
     title1: (n, mw) => `${n} satellites assemblés de ${mw}\u00a0MW,`,
     title2: "entraînées avec DiLoCo.",
     lede: (alt, km) =>
-      `Chacun porte une copie complète du modèle et vole bas, à ${alt} km, où les radiations font rarement planter les puces, à environ ${km} km de la suivante. Elles ne se synchronisent que de temps en temps, donc des lasers ordinaires suffisent. Chacune reste proche de ce que l'ISS a déjà prouvé.`,
+      `Chacun porte une copie complète du modèle et vole bas, à ${alt} km, où les radiations font rarement planter les puces, à environ ${km} km de la suivante. Elles ne se synchronisent que de temps en temps, donc des lasers ordinaires suffisent. Chaque pièce a déjà volé ; seule la taille dépasse l'ISS, ce qui relève de l'expérience, pas de la physique.`,
     alt: "Un satellite d'IA assemblé en orbite au-dessus de la Terre",
     stats: ["pour entraîner un modèle classe GPT-6", "GPU en orbite", "sur la durée de vie de la flotte", "le coût par MW d'un data center au sol"],
     explore: "Explorer ce design",
@@ -273,13 +273,13 @@ const fr: Dict = {
     yAxis: "Coût total sur 5 ans (log)",
     frontTitle: "Ce que dit le front",
     heritageNotes: [
-      "Tous les designs gagnants sont des **satellites assemblés de 4 à 7 MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : environ 8 pour six mois, où les lasers limitent (chaque nœud doit envoyer ~1,1 Tbit/s de gradients externes sur 4 bits), 10 pour 100 jours, 25 pour deux mois. Chaque choix est sur la limite d'usure des GPU (75 % en vie après 5 ans) : radiateurs vers 356 K au lieu de 363 K, plus quelques pour cent de GPU de réserve. La masse et la surface de panneaux de l'ISS sont atteintes ensemble, et les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
+      "Tous les designs gagnants sont des **satellites assemblés de 4 à 7 MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : environ 5 pour six mois, où les lasers limitent (chaque nœud doit envoyer ~1,1 Tbit/s de gradients externes sur 4 bits), 10 pour 100 jours, 25 pour deux mois. Chaque choix est sur la limite d'usure des GPU (75 % en vie après 5 ans) : radiateurs vers 356 K au lieu de 363 K, plus quelques pour cent de GPU de réserve. La masse et la surface de panneaux de l'ISS sont atteintes ensemble, et les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
       "**Aucun design à base de satellites n'entre dans le front.** Le modèle classe GPT-6 demande ~334 GPU Rubin (~0,9 MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~70× le débit laser disponible.",
       "**Les radiations ramènent tous les designs vers 460–520 km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (la moitié du temps perdu à 800 km pour un satellite de 6 MW, moins de 10 % à 420 km).",
       "Le coût par MW change à peine le long du front (~0,9 Md$ par MW sur 20 ans, ~3× un data center au sol). L'architecture décide de ce qui est faisable et en combien de temps, pas du coût unitaire.",
     ],
     beyondNotes: [
-      "Si les satellites assemblés peuvent dépasser l'ISS, un seul atteint ~77 MW (un entraînement en ~80 jours) ; pour deux mois, **quelques gros reviennent moins cher** (3 × 35 MW), pour 100 jours un seul de 61 MW et pour six mois un seul de 32 MW. Les redémarrages dus aux radiations dans un énorme groupe synchrone coûtent plus que la perte DiLoCo.",
+      "Dès que dépasser l'ISS est un repère et non un mur, un seul satellite assemblé atteint ~65 MW (un entraînement en ~90 jours), là où ses ailes ne tiennent plus 0,06 Hz. Pour deux mois, **cinq de 21 MW avec DiLoCo** reviennent le moins cher, les lasers limitant ; pour 100 jours un seul de 60 MW, pour six mois un seul de 32 MW.",
       "Un essaim de satellites de ~1 MW portant chacun une copie coûte plus cher, car DiLoCo se dégrade avec des dizaines de répliques. L'autre hypothèse qui tranche : une erreur HBM non corrigible fait-elle planter le travail ? Si non, un seul satellite assemblé peut grandir bien davantage.",
     ],
     edges: "Limites du modèle : les radiations utilisent les ceintures statiques AP8/AE8 et des taux d'erreur mesurés sur un TPU Google, sans éruptions solaires ; le latch-up dû aux rayons cosmiques et la mort des GPU (3 à 12 %/an) sont des estimations, jamais mesurées en orbite ; les radiateurs s'arrêtent à 363 K, où la jonction des GPU atteint 105 °C ; l'assemblage en orbite ne coûte que 12 % de structure en plus.",

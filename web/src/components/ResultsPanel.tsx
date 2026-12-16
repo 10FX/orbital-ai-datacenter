@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import type { ScenarioResult, ScalingWall } from "../engine/scenario";
+import { firstHardWall, type ScenarioResult, type ScalingWall } from "../engine/scenario";
 import type { Limit, Scenario } from "../engine/types";
 import { COMPONENT_COLORS, COMPONENT_LABELS, fmt, mass, power, ratioColor } from "../format";
 import Seg from "../ui/Seg";
@@ -86,6 +86,8 @@ export function satVerdict(r: ScenarioResult): { status: "ok" | "warn" | "bad"; 
 }
 
 export default function ResultsPanel({ scenario, result: r, walls, highlight, onHighlight, onOpenDesign }: Props) {
+  // Heritage markers are listed, but the first wall is the first one physics imposes.
+  const firstWall = firstHardWall(walls);
   const [tab, setTab] = useState<Tab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const s = r.sat;
@@ -129,11 +131,11 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                 : t.results.missionNo(modelName(scenario))}
           </p>
         ) : null}
-        {!hardFail && walls[0]?.max_power_kw ? (
+        {!hardFail && firstWall?.max_power_kw ? (
           <p className="verdict-d">
             {t.results.firstWall1}
-            <b>{limitLabel(walls[0], scenario)}</b>
-            {t.results.firstWall2(power(walls[0].max_power_kw))}
+            <b>{limitLabel(firstWall, scenario)}</b>
+            {t.results.firstWall2(power(firstWall.max_power_kw))}
           </p>
         ) : null}
       </div>
@@ -231,7 +233,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                 return (
                   <div key={w.id} className="wall" title={w.max_size === null ? t.results.neverBinds : `${fmt(w.max_size, 0)} ${unit}`}>
                     <div className="limit-top">
-                      <span className="limit-name">{limitLabel(w, scenario)}</span>
+                      <span className="limit-name">{limitLabel(w, scenario)}{w.soft ? <span className="tag">{t.results.heritage}</span> : null}</span>
                       <span className="limit-val num">{w.max_power_kw === null ? t.results.never : power(w.max_power_kw)}</span>
                     </div>
                     <div className="bar">
@@ -246,8 +248,8 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                 );
               })}
               <p className="tab-note">
-                {walls[0] && walls[0].max_power_kw !== null
-                  ? t.results.firstWallNote(limitLabel(walls[0], scenario), power(walls[0].max_power_kw), fmt(walls[0].max_size, 0), unit)
+                {firstWall && firstWall.max_power_kw !== null
+                  ? t.results.firstWallNote(limitLabel(firstWall, scenario), power(firstWall.max_power_kw), fmt(firstWall.max_size, 0), unit)
                   : t.results.noWall}
               </p>
               <Sensitivity scenario={scenario} />

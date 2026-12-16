@@ -32,7 +32,7 @@ function ticks(lo: number, hi: number): number[] {
 
 export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void }) {
   const [data, setData] = useState<ParetoData | null>(null);
-  const [mode, setMode] = useState<"heritage" | "beyond_heritage">("heritage");
+  const [mode, setMode] = useState<"heritage" | "beyond_heritage">("beyond_heritage");
   const [hover, setHover] = useState<number | null>(null);
   const [sel, setSel] = useState<number | null>(null);
 

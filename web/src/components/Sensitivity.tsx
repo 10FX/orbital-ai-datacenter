@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { catalog } from "../engine/catalog";
 import { KNOBS, withAssumptions } from "../engine/assumptions";
-import { evaluateScenario, scalingWalls } from "../engine/scenario";
+import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
 import Seg from "../ui/Seg";
 import type { Scenario } from "../engine/types";
 import { fmt, power } from "../format";
@@ -15,7 +15,7 @@ interface Row { id: string; label: [string, string]; low: number; high: number; 
 
 function measure(sc: Scenario, cat = catalog): Values {
   const r = evaluateScenario(sc, cat);
-  return { wall: scalingWalls(sc, cat)[0]?.max_power_kw ?? null, cost: r.cost_usd.vs_ground, mass: r.sat.kpi.kg_per_kw };
+  return { wall: firstHardWall(scalingWalls(sc, cat))?.max_power_kw ?? null, cost: r.cost_usd.vs_ground, mass: r.sat.kpi.kg_per_kw };
 }
 const SHOW: Record<Metric, { label: [string, string]; f: (x: number) => string; title: [string, string] }> = {
   wall: { label: ["First wall", "Premier mur"], f: power, title: ["What moves the first wall", "Ce qui déplace le premier mur"] },

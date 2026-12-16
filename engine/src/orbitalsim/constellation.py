@@ -182,7 +182,8 @@ def assess(sc: dict, cat: Catalog, strict: bool) -> dict:
     """Objectives, constraint violation and summary of one scenario."""
     r = evaluate_scenario(sc, cat)
     w = r["workload"]
-    physical = [lim for lim in r["limits"] if lim["scales"] and lim["id"] not in PROGRAMME_LIMITS]
+    # Beyond heritage, "never done bigger" markers are not physics: they neither block nor count in the margin.
+    physical = [lim for lim in r["limits"] if lim["scales"] and lim["id"] not in PROGRAMME_LIMITS and (strict or not lim["soft"])]
     blocking = [lim for lim in r["limits"] if not lim["soft"] or strict]
     violation = sum(max(0.0, lim["ratio"] - 1) for lim in blocking if math.isfinite(lim["ratio"]))
     violation += sum(10.0 for lim in blocking if not math.isfinite(lim["ratio"]))
@@ -195,6 +196,7 @@ def assess(sc: dict, cat: Catalog, strict: bool) -> dict:
         "objectives": [r["cost_usd"]["total"] / 1e9, days, min(margin, 1e3)],
         "violation": violation,
         "result": r,
+        "physical": physical,
         "soft_over": soft_over,
     }
 
@@ -220,7 +222,7 @@ def summarise(sc: dict, a: dict) -> dict:
     r = a["result"]
     s, n, f, w = r["sat"], r["node"], r["fleet"], r["workload"]
     lifetime_days = sc["satellite"]["lifetime_years"] * 365.25
-    physical = [lim for lim in r["limits"] if lim["scales"] and lim["id"] not in PROGRAMME_LIMITS]
+    physical = a["physical"]
     worst = max(physical, key=lambda lim: lim["ratio"]) if physical else None
     return {
         "archetype": archetype(sc, r),
