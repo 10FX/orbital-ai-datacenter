@@ -18,18 +18,19 @@ export const MAX_WINGS = 8;
 
 /** A stiffness ratio (floor / first mode) with `wings` wings, recomputed with MAX_WINGS wings sharing
  *  the same area: f ∝ (1/L)^n and L ∝ 1/√wings, so the ratio scales as wings^(n/2). */
-export function stiffnessAtMaxWings(ratio: number, wings: number, cat: Catalog = catalog): number {
-  const n = cat.solar[0]?.mode_length_exponent ?? 2; // every roll-out wing in the catalogue shares one law
+export function stiffnessAtMaxWings(ratio: number, wings: number, solar?: string, cat: Catalog = catalog): number {
+  // Same fallback as wingModeHz, so custom parts saved before the exponent existed keep 1/L².
+  const n = cat.solar.find((s) => s.id === solar)?.mode_length_exponent ?? 2;
   return ratio * (Math.max(1, wings) / MAX_WINGS) ** (n / 2);
 }
 
-export function assemblyReason(r: ScenarioResult, wings = 2, cat: Catalog = catalog) {
+export function assemblyReason(r: ScenarioResult, wings = 2, solar?: string, cat: Catalog = catalog) {
   if (r.node.type !== "satellite") return null;
   const stiff = (id: string) => id === "solar_wing_stiffness" || id === "radiator_stiffness";
   // Stiffness the design would still miss with the most wings one satellite can carry (wing
   // stiffness goes as (1/L)^n and L as 1/√wings, so the ratio scales as wings^(n/2)). Judged at MAX_WINGS whatever
   // the count, so raising the wings of an assembled design never turns it back into one satellite.
-  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? stiffnessAtMaxWings(l.ratio, wings, cat) : l.ratio);
+  const at = (l: { id: string; ratio: number }) => (stiff(l.id) ? stiffnessAtMaxWings(l.ratio, wings, solar, cat) : l.ratio);
   return r.limits.filter((l) => (ASSEMBLE_WHEN as readonly string[]).includes(l.id) && at(l) > 1).sort((a, b) => at(b) - at(a))[0] ?? null;
 }
 
