@@ -12,6 +12,7 @@ from typing import Any
 from .catalog import Catalog, find
 from .orbit import debris_losses_per_year, neighbour_distance_km
 from .radiation import restart_waste
+from .reliability import mean_capacity
 from .satellite import evaluate_satellite
 
 INF = float("inf")
@@ -215,7 +216,77 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
             False,
             "Trapped-belt dose behind the shield, x2 design margin, vs. where COTS HBM starts to fail.",
         ),
+        *wear_limits(sat, sc, cat),
     ]
+
+
+def wear_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
+    """Limits on what wears out over the life: dead GPUs, latch-up, solder fatigue, atomic oxygen, obsolescence."""
+    L = cat["limits"]
+    rel = sat["reliability"]
+    d = sc["satellite"]
+    out = [
+        _lim(
+            "eol_capacity",
+            "GPUs still working at end of life",
+            "wear",
+            rel["capacity_eol"],
+            L["min_eol_capacity"],
+            "",
+            False,
+            "Share of the powered GPU slots still filled at end of life (deaths from heat, dose, latch-up; spares; servicing).",
+            inverse=True,
+        ),
+        _lim(
+            "latchup",
+            "Heavy-ion latch-up losses",
+            "wear",
+            rel["latchup_per_gpu_yr"] * 100,
+            L["max_latchup_per_gpu_year"] * 100,
+            "%/yr",
+            False,
+            "Galactic heavy ions short a chip unless the power is cut within a millisecond.",
+        ),
+        _lim(
+            "ao_erosion",
+            "Atomic oxygen erosion of the array films",
+            "wear",
+            rel["ao_erosion_um"],
+            rel["ao_allowed_um"],
+            "µm",
+            False,
+            "Protected films still erode a little under the atomic-oxygen flux.",
+        ),
+    ]
+    if rel["cycles_per_yr"] > 0:
+        out.append(
+            _lim(
+                "thermal_cycling",
+                "Solder fatigue (eclipse power cycles)",
+                "wear",
+                rel["cycling_damage"],
+                L["max_cycling_damage"],
+                "",
+                False,
+                "Eclipse power cycles against the Coffin-Manson life of the solder joints.",
+            )
+        )
+    econ = cat["economics"].get("economic_life_years")
+    if econ and d["lifetime_years"] > econ:
+        out.append(
+            _lim(
+                "obsolescence",
+                "Physical life vs. economic life",
+                "economics",
+                d["lifetime_years"],
+                econ,
+                "years",
+                False,
+                "Past the economic life the GPUs are obsolete; the cost is not spread beyond it.",
+                soft=True,
+            )
+        )
+    return out
 
 
 def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
@@ -302,7 +373,8 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         required = net["sync_gbps_per_gpu"] * node["gpus"]
         feasible = fleet["gpus"] >= min_gpus
         note = "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them."
-    provided = node["isl_gbps"]
+    # Laser terminals fail too: the link must still carry the traffic at end of life.
+    provided = node["isl_gbps"] * sat["reliability"]["isl_alive_eol"]
     bw_factor = min(1.0, provided / required) if required > 0 else 1.0
     # Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
     domain = node["gpus"] if nodes == 1 or (fits and sc["strategy"] == "diloco") else fleet["gpus"]
@@ -313,11 +385,38 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     flops = training_flops(wl)
     pf_per_gpu = train_pflops_per_gpu(gpu, wl)
     rate = fleet["gpus"] * pf_per_gpu * 1e15 * efficiency * cat["economics"]["availability"]
-    train_days = flops / rate / 86400 if rate > 0 else None
+    days0 = flops / rate / 86400 if rate > 0 else None
+    # GPUs die during the run: average the slots still filled over its length (two passes; a run
+    # longer than the life is capped at the life).
+    gpu_capacity = 1.0
+    if days0 is not None:
+        for _ in range(2):
+            gpu_capacity = mean_capacity(sat["reliability"], min(s["lifetime_years"], days0 / gpu_capacity / 365.25))
+    train_days = days0 / gpu_capacity if days0 is not None else None
 
     capex = sat["cost_usd"]["capex"] * cells * overhead * nodes
-    total = sat["cost_usd"]["total"] * cells * overhead * nodes
-    per_mw_20y = total / fleet["power_mw"] * (20 / s["lifetime_years"]) if fleet["power_mw"] > 0 else 0.0
+    rel = sat["reliability"]
+    life = s["lifetime_years"]
+    maintenance, robots, replaced_per_yr = 0.0, 0, 0.0
+    if rel["repairable"]:
+        # Robots on each node swap failed GPUs; replacements and new robots ride up with the resupplies.
+        M = cat["reliability"]["maintenance"]
+        host = find(cat["hosts"], sat["parts"]["host"])
+        robots = max(M["min_robots"], math.ceil(M["robots_per_mw"] * node["power_kw"] / 1000))
+        r = rel["rates"]
+        mean_hot = r["base"] * r["af"] * (1 + r["dose_krad_yr"] * life / (2 * r["tolerance_krad"])) + r["sel"]
+        replaced_per_yr = node["gpus"] * mean_hot
+        robot_unit = M["robot_usd"] + M["robot_mass_kg"] * launcher["usd_per_kg"]
+        gpu_unit = (
+            gpu["price_usd"]
+            + host["usd_per_gpu"]
+            + (gpu["mass_kg"] + host["kg_per_gpu"]) * (1 + M["packaging_mass_fraction"]) * launcher["usd_per_kg"]
+        )
+        maintenance = (robots * robot_unit * (1 + M["robot_failures_per_year"] * life) + replaced_per_yr * life * gpu_unit) * nodes
+    total = sat["cost_usd"]["total"] * cells * overhead * nodes + maintenance
+    amort_years = min(life, cat["economics"].get("economic_life_years", life))
+    per_mw_20y = total / fleet["power_mw"] * (20 / amort_years) if fleet["power_mw"] > 0 else 0.0
+    per_useful_mw_20y = per_mw_20y / max(1e-9, rel["capacity_mean"])
 
     limits = satellite_limits(sat, sc, cat)
     if is_station:
@@ -445,12 +544,21 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             sync_gbit=sync_gbit,
             sync_interval_s=sync_interval_s,
             pflops_per_gpu=pf_per_gpu,
+            gpu_capacity=gpu_capacity,
             train_days=train_days,
             feasible=feasible,
             note=note,
         ),
         "radiation": dict(domain_gpus=domain, **rw),
-        "cost_usd": dict(capex=capex, total=total, per_mw_20y=per_mw_20y, vs_ground=per_mw_20y / cat["economics"]["ground_usd_per_mw_20y"]),
+        "cost_usd": dict(
+            capex=capex,
+            maintenance=maintenance,
+            total=total,
+            per_mw_20y=per_mw_20y,
+            per_useful_mw_20y=per_useful_mw_20y,
+            vs_ground=per_useful_mw_20y / cat["economics"]["ground_usd_per_mw_20y"],
+        ),
+        "maintenance": dict(robots_per_node=robots, gpus_replaced_per_node_yr=replaced_per_yr),
         "limits": limits,
         "first": limits[0] if limits else None,
     }

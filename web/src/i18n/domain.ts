@@ -157,6 +157,11 @@ const LIMIT_FR: Record<string, string> = {
   radiation_restarts: "Redémarrages dus aux radiations (calcul marginal)",
   launch_cadence: "Cadence de lancement",
   budget: "Budget",
+  eol_capacity: "GPU encore en service en fin de vie",
+  latchup: "Pertes par latch-up (ions lourds)",
+  ao_erosion: "Érosion des films solaires par l'oxygène atomique",
+  thermal_cycling: "Fatigue des soudures (cycles d'éclipse)",
+  obsolescence: "Durée de vie physique vs. économique",
 };
 
 /** Limit or growth-wall label in the page language. */
@@ -168,7 +173,7 @@ export function limitLabel(l: { id: string; label: string }, sc?: Scenario): str
   return LIMIT_FR[l.id] ?? l.label;
 }
 
-const UNIT_FR: Record<string, string> = { hits: "impacts", "hits/yr": "impacts/an", "modules/yr": "modules/an", years: "ans", "B USD": "Md USD" };
+const UNIT_FR: Record<string, string> = { "%/yr": "%/an", hits: "impacts", "hits/yr": "impacts/an", "modules/yr": "modules/an", years: "ans", "B USD": "Md USD" };
 export const unit = (u: string) => (isFr() && UNIT_FR[u]) || u;
 
 const NOTE_FR: Record<string, string> = {
@@ -213,7 +218,20 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
     case "body_radiator_area":
       return "Des panneaux simple face collés sur les parois de la plateforme ne peuvent pas être plus grands que ces parois : environ 4 × V^(2/3) pour une caisse de volume V. Au-delà, il faut des radiateurs déployables.";
     case "junction_temp":
-      return "Température des radiateurs + écart de la plaque froide et de la boucle. Des radiateurs plus chauds sont plus petits (T⁴), mais les puces cuisent.";
+      return `Température des radiateurs + écart de la plaque froide et de la boucle, en fin de vie (le revêtement a foncé : ${fmt(s.thermal.absorbed_w_m2, 0)} W/m² absorbés par face). Des radiateurs plus chauds sont plus petits (T⁴), mais les puces cuisent et meurent plus vite (×2 tous les ~10 °C).`;
+    case "eol_capacity": {
+      const rel = s.reliability;
+      const pct = (x: number) => fmt(x * 100, x < 0.1 ? 1 : 0);
+      return `Les GPU meurent à ~${pct(rel.gpu_failures_per_yr)} %/an au premier jour et ~${pct(rel.gpu_failures_per_yr_eol)} %/an à la fin (jonction ${fmt(s.thermal.junction_k - 273.15, 0)} °C, dose, latch-up)${rel.repairable ? ", des robots les remplacent à chaque ravitaillement" : ", personne ne les remplace"}${rel.spare_fraction > 0 ? `, ${pct(rel.spare_fraction)} % de GPU de réserve à bord` : ""}. ${pct(rel.capacity_eol)} % des emplacements calculent encore après ${sc.satellite.lifetime_years} ans.`;
+    }
+    case "latchup":
+      return `Les ions lourds galactiques peuvent court-circuiter une puce (latch-up) et la griller si le courant n'est pas coupé en moins d'une milliseconde. ${sc.satellite.latchup_protection === false ? "Aucune coupure sur surintensité" : "Une coupure sur surintensité en sauve la plupart"} ; les orbites polaires voient plus d'ions.`;
+    case "ao_erosion":
+      return `L'oxygène atomique frappe les films à 7,7 km/s (${s.reliability.ao_fluence_cm2_yr.toExponential(1)} atomes/cm² par an ici). Même protégés, les films perdent ~${fmt(s.reliability.ao_erosion_um, 1)} µm sur la vie.`;
+    case "thermal_cycling":
+      return `${fmt(s.reliability.cycles_per_yr, 0)} éclipses par an font varier la jonction de ~${fmt(s.reliability.cycle_dt_k, 0)} K ; les soudures tiennent ~${fmt(s.reliability.cycles_allowed, 0)} cycles de ce type (Coffin-Manson).`;
+    case "obsolescence":
+      return `Les GPU récents font 2 à 3 fois plus par watt tous les quelques ans : au-delà de ~${catalog.economics.economic_life_years} ans le matériel est dépassé, donc le coût n'est pas réparti sur plus d'années.`;
     case "propellant":
       return `Compensation de la traînée sur la durée de vie (${fmt(s.propulsion.dv_total_m_s, 0)} m/s). Les orbites basses consomment vite.`;
     case "debris_sat":

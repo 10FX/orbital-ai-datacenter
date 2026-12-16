@@ -82,10 +82,12 @@ export function simulateOrbit(d: SatelliteDesign, cat: Catalog, age: Age = { yea
   const area = Math.max(sat.area_m2.radiators, 0.01) * rad.faces;
   const C = Math.max(1, heatCapacity(sat, cat));
   const dtLoop = cat.thermal_loop.chip_to_radiator_dt_k;
+  // The coating darkens over the life (UV, atomic oxygen): linear from new to end of life.
+  const absorbedSun = rad.absorbed_w_m2_per_face + sat.reliability.coating_delta_w_m2 * Math.min(1, age.years / Math.max(0.1, d.lifetime_years));
   const heatDesign = Math.max(1e-6, sat.thermal.heat_kw);
   const heatOf = (load: number) => load / pmad.efficiency;
   // Start from the sunlit steady state at full load.
-  let T = ((heatOf(base + computeFull) * 1000) / area / rad.emissivity / sb + rad.absorbed_w_m2_per_face / (rad.emissivity * sb)) ** 0.25;
+  let T = ((heatOf(base + computeFull) * 1000) / area / rad.emissivity / sb + absorbedSun / (rad.emissivity * sb)) ** 0.25;
   if (!Number.isFinite(T)) T = d.radiator_temp_k;
   let E = cap;
 
@@ -117,7 +119,7 @@ export function simulateOrbit(d: SatelliteDesign, cat: Catalog, age: Age = { yea
       E = net > 0 ? Math.min(cap, E + net * bat.round_trip * h) : Math.max(0, E + net * h);
 
       const heat = heatOf(load) * 1000;
-      const absorbed = rad.absorbed_w_m2_per_face * (sun ? 1 : M.eclipse_absorbed_fraction);
+      const absorbed = absorbedSun * (sun ? 1 : M.eclipse_absorbed_fraction);
       const out = area * (rad.emissivity * sb * T ** 4 - absorbed);
       T += ((heat - out) * (P / steps)) / C;
       const junction = T + dtLoop * (heat / 1000 / heatDesign);
@@ -143,15 +145,19 @@ export function simulateOrbit(d: SatelliteDesign, cat: Catalog, age: Age = { yea
 
 export interface LifeSample {
   years: number;
-  /** Compute delivered over an orbit at that age, share of full. */
+  /** Compute delivered over an orbit at that age, share of full (live GPUs x what power allows). */
   compute: number;
+  /** Share of the GPU slots still filled (dead GPUs, spares, servicing). */
+  gpus: number;
+  /** What power and the battery allow over one orbit, share of full. */
+  orbit_compute: number;
   array_share: number;
   battery_share: number;
   /** Each limit as a share of what it allows (1 = limit reached). */
-  use: { power: number; battery: number; dose: number; propellant: number; debris: number };
+  use: { power: number; battery: number; dose: number; propellant: number; debris: number; gpus: number };
 }
 
-export type LifeEventId = "power" | "battery" | "dose" | "propellant" | "debris" | "compute" | "reentry";
+export type LifeEventId = "power" | "battery" | "dose" | "propellant" | "debris" | "compute" | "gpus" | "reentry";
 export interface LifeEvent { id: LifeEventId; years: number }
 
 export interface LifeRun {
@@ -215,6 +221,15 @@ export function simulateLife(d: SatelliteDesign, cat: Catalog, sat = evaluateSat
   const propYears = !hasThrust ? Infinity : sat.propulsion.dv_per_year_m_s > 0 ? Math.max(0, sat.propulsion.dv_total_m_s - d.extra_dv_m_s) / sat.propulsion.dv_per_year_m_s : Infinity;
   const hitsPerYear = debrisFlux(d.altitude_km, cat) * (sat.area_m2.total / 1e6);
   const maxHits = cat.limits.max_expected_debris_hits_lifetime;
+  // GPU slots filled, sampled every 1/20 of the design life up to 1.5x (engine/reliability.ts).
+  const curve = sat.reliability.curve;
+  const gpusAt = (y: number) => {
+    const x = (y / life) * 20;
+    const i = Math.min(curve.length - 2, Math.max(0, Math.floor(x)));
+    const w = Math.min(1, Math.max(0, x - i));
+    return curve[i] * (1 - w) + curve[i + 1] * w;
+  };
+  const minGpus = cat.limits.min_eol_capacity;
 
   const samples: LifeSample[] = [];
   for (let i = 0; i <= months; i++) {
@@ -225,9 +240,12 @@ export function simulateLife(d: SatelliteDesign, cat: Catalog, sat = evaluateSat
     const run = simulateOrbit(d, cat, { years: y, array_share, battery_share }, sat);
     const arrayBus = sat.power.array_bol_kw * array_share * pmad.efficiency;
     const usable = sat.battery.energy_kwh * battery_share * bat.depth_of_discharge;
+    const gpus = gpusAt(y);
     samples.push({
       years: y,
-      compute: run.compute_delivered,
+      compute: run.compute_delivered * gpus,
+      gpus,
+      orbit_compute: run.compute_delivered,
       array_share,
       battery_share,
       use: {
@@ -237,6 +255,8 @@ export function simulateLife(d: SatelliteDesign, cat: Catalog, sat = evaluateSat
         propellant: Number.isFinite(propYears) && propYears > 0 ? y / propYears : 0,
         // Debris hits as a share of the hits the design rule allows over the same time.
         debris: maxHits > 0 ? (hitsPerYear * y) / maxHits : 0,
+        // GPUs lost, as a share of the losses the end-of-life rule allows.
+        gpus: minGpus < 1 ? (1 - gpus) / (1 - minGpus) : 0,
       },
     });
   }
@@ -246,7 +266,8 @@ export function simulateLife(d: SatelliteDesign, cat: Catalog, sat = evaluateSat
     return s ? { id, years: s.years } : null;
   };
   const events: LifeEvent[] = [
-    first("compute", (s) => s.compute < 0.98 * samples[0].compute),
+    first("compute", (s) => s.orbit_compute < 0.98 * samples[0].orbit_compute),
+    first("gpus", (s) => s.use.gpus > 1),
     first("power", (s) => s.use.power > 1),
     first("battery", (s) => s.use.battery > 1),
     first("dose", (s) => s.use.dose > 1),

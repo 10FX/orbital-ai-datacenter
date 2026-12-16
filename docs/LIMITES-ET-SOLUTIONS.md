@@ -2,6 +2,8 @@
 
 *Revue du 15 décembre 2026, moteur `main` 5a0c7bb. Chiffres du moteur pour le satellite de référence (`ref_100kw`, 600 km, 5 ans) et la station (`station_100mw`, 700 km, 5 ans). Les taux d'usure viennent des sources en fin de document ; quand c'est une estimation, c'est écrit.*
 
+> **Mis en œuvre le 16 décembre 2026.** Les propositions du §5 sont dans les deux moteurs (TypeScript et Python, identiques). Voir « Ce qui a été fait » à la fin et `docs/MODEL.md`, section 15. Les chiffres de cette revue restent ceux du moteur du 15 décembre.
+
 ## Résumé
 
 1. **Le moteur vérifie 22 limites, toutes « à neuf ».** Seules trois tiennent compte du temps : les panneaux solaires (perte par an), la batterie (perte par cycle) et la dose totale (oui ou non en fin de vie). Les GPU, eux, sont supposés tous vivants pendant 5 ans.
@@ -180,6 +182,29 @@ Taux de pannes **supposés** par Turyshev (2026, tableau VI), par unité et par 
 7. **Obsolescence** : durée de vie économique (3-5 ans) distincte de la durée physique.
 
 Paramètres de départ proposés (à marquer « approx. ») : GPU 5 %/an à 92 °C et 150 rad/an (fourchette 3-12 %), pompes 4 %/an, terminaux laser 5 %/an, commutateurs 8 %/an, latch-up 0,01-0,1 par GPU et par an sans détecteur (estimation à confirmer, aucune mesure publique sur GPU récents).
+
+## Ce qui a été fait (16 décembre 2026)
+
+Fichiers : `web/src/engine/reliability.ts` et son jumeau `engine/src/orbitalsim/reliability.py`, bloc `reliability` de `data/catalog.json`, tests `engine/tests/test_reliability.py`.
+
+| Proposition (§5) | Fait | Détail |
+| --- | --- | --- |
+| 1. Durée de vie par équipement | Oui | GPU (taux de base 4 %/an, 0,7 eV, sensibilité à la dose), latch-up, terminaux laser (5 %/an), robots, revêtements, soudures, oxygène atomique. Pompes, commutateurs et distribution supposés redondants |
+| 2. Capacité au cours du temps | Oui | λ(t) = λ₀ · AF_T · (1 + dose(t) / 2 krad) + latch-up, intégré en 240 pas ; capacité en fin de vie, moyenne sur la vie, courbe jusqu'à 1,5× la vie |
+| 3. Nouvelles limites | Oui | `eol_capacity` (≥ 75 % des GPU en fin de vie), `latchup` (≤ 1 %/an), `ao_erosion` (≤ moitié d'un film de 25 µm), `thermal_cycling` (Coffin-Manson, somme de Miner ≤ 1), `obsolescence` (souple) |
+| 4. Limites en fin de vie | Oui | Radiateurs dimensionnés avec le revêtement vieilli (+16 W/m² par face en aube-crépuscule, +41 ailleurs), jonction vérifiée en fin de vie, débit laser avec les terminaux encore vivants. Sur la page Orbite, le curseur temps montre les GPU perdus mois par mois, avec un événement « Trop de GPU morts » |
+| 5. GPU en réserve, mode réparable | Oui | Curseur « GPU de réserve à bord » (éteints, s'usent 4× moins, pas de latch-up), choix « Entretien : robots » (tout est remplacé à chaque ravitaillement, 2 par an ; 3,5 robots par MW, au moins 2 par nœud), protection contre le latch-up. L'optimiseur cherche aussi ces deux leviers |
+| 6. Coût par MW utile | Oui | `cost_usd.per_useful_mw_20y` = coût par MW installé / part moyenne de GPU vivants. Le « coût par MW vs sol » du site l'utilise |
+| 7. Obsolescence | Oui | Durée de vie économique de 5 ans : le coût n'est jamais amorti sur plus longtemps ; limite souple si la vie prévue la dépasse |
+
+Ce que ça change :
+
+- **Satellite de référence** (600 km, 92 °C, 5 ans) : 79 % des GPU encore en service au bout de 5 ans, 89 % en moyenne. Le coût par MW utile est ~12 % au-dessus du coût par MW installé. Cette limite est à 95 % : c'est la plus serrée de ses limites physiques.
+- **L'ancien optimum de l'optimiseur** (radiateurs à 363 K, jonction 105 °C) perdait ses GPU ~2× plus vite : 64 % restants après 5 ans, sous la limite. La nouvelle recherche refroidit les radiateurs ou embarque des GPU de réserve. Résultats, dans les limites de l'expérience (ISS) : 60 jours pour ~26,9 G$ (25 × 4,8 MW, contre 25,7 G$ avant), 100 jours pour ~14,8 G$ (10 × 6,5 MW), 180 jours pour ~7,9 G$ (8 × 4,4 MW).
+- **GPU de réserve contre robots** : 25 % de GPU en réserve gardent ~99 % des emplacements remplis pour ~6 % de coût en plus, et baissent le coût par MW utile de ~6 %. Avec les chiffres de Turyshev (3,5 robots par MW), l'entretien robotisé coûte ~+40 % sur un nœud de 5 MW et ~+180 % sur un satellite de 100 kW : sur 5 ans, il ne bat jamais les réserves. Il ne se justifie que pour allonger la vie ou installer des GPU plus récents. C'est une correction de la piste du §5 (« rentable à partir de ~1 MW »).
+- **Oxygène atomique** : près de la limite seulement vers 400-420 km (air du maximum solaire).
+- **Cyclage thermique** : faible en aube-crépuscule (~700 éclipses par an à 600 km, aucune à 700 km) ; une orbite inclinée qui coupe les GPU à chaque éclipse (~5 800 cycles par an) atteint la limite en quelques années.
+- **Banc de validation** : le flux des radiateurs de l'ISS passe de « proche » à « pessimiste » (-36 %) : à 280 K, le revêtement vieilli enlève un quart du flux net. Les 250 W/m² absorbés du moteur sont donc prudents.
 
 ## Sources
 

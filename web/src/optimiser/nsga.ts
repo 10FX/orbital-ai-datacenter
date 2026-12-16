@@ -40,6 +40,8 @@ export function designSpace(cat: Catalog, minTrl: number): Var[] {
     { name: "planes_exp", kind: "real", lo: 0, hi: 1 },
     { name: "cluster_spacing_km", kind: "real", lo: 0.1, hi: 500, log: true },
     { name: "strategy", kind: "choice", options: ["diloco", "sync"] },
+    { name: "spare_gpu_fraction", kind: "real", lo: 0, hi: 0.6 },
+    { name: "maintenance", kind: "choice", options: ["none", "robotic"] },
   ];
 }
 
@@ -52,6 +54,8 @@ export function decode(u: number[], space: Var[], base: Scenario): Scenario {
   sc.satellite.radiator_temp_k = Math.round((v.radiator_temp_k as number) * 10) / 10;
   sc.satellite.altitude_km = Math.round(v.altitude_km as number);
   sc.satellite.shielding_kg_per_gpu = Math.round((v.shielding_kg_per_gpu as number) * 100) / 100;
+  sc.satellite.spare_gpu_fraction = Math.round((v.spare_gpu_fraction as number) * 1000) / 1000;
+  sc.satellite.maintenance = v.maintenance as "none" | "robotic";
   if (v.orbit === "inclined") sc.satellite.inclination_deg = 53;
   sc.satellite.thruster_count = Math.max(2, Math.ceil(sc.satellite.gpu_count / 200));
   const station = v.node_type === "station";
@@ -81,6 +85,8 @@ export function encode(sc: Scenario, space: Var[]): number[] {
     planes_exp: nodes > 1 ? Math.log(sc.fleet.planes) / Math.log(nodes) : 0,
     cluster_spacing_km: sc.fleet.cluster_spacing_km,
     strategy: sc.strategy,
+    spare_gpu_fraction: sc.satellite.spare_gpu_fraction ?? 0,
+    maintenance: sc.satellite.maintenance ?? "none",
   };
   return space.map((v) => {
     const x = val[v.name];
@@ -102,10 +108,16 @@ export function archetypeSeeds(base: Scenario): Scenario[] {
     ["station", 55, 60, 2, 6, "cluster", "diloco"],
     ["station", 55, 400, 4, 1, "cluster", "diloco"],
     ["station", 55, 30, 2, 40, "walker", "sync"],
+    ["station", 106, 16, 12, 25, "cluster", "diloco"],
   ];
   return rows.map(([type, gpus, cells, wings, nodes, layout, strategy]) => {
     const sc = structuredClone(base);
-    Object.assign(sc.satellite, { gpu_count: gpus, solar_wings: wings, isl: "lct_100g", isl_count: 4, altitude_km: 650 });
+    // Radiators at 350 K (junction 92 °C): hotter chips die ~2× faster every 10 K.
+    Object.assign(sc.satellite, { gpu_count: gpus, solar_wings: wings, isl: "lct_100g", isl_count: 4, altitude_km: 650, radiator_temp_k: 350 });
+    if (type === "station" && gpus === 106 && cells === 16 && nodes === 25) {
+      // Last front's 2-month design, cooled to 355 K (it ran at 363 K) with two terminals per cell.
+      Object.assign(sc.satellite, { radiator: "iss_heritage", radiator_temp_k: 355, isl_count: 2, altitude_km: 520, shielding_kg_per_gpu: 6.7 });
+    }
     sc.node = { ...sc.node, type, cells };
     sc.fleet = { layout, planes: 1, per_plane: nodes, phasing: 0, cluster_spacing_km: 10 };
     sc.strategy = strategy;

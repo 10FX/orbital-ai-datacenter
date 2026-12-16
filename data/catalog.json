@@ -366,6 +366,41 @@
       "title": "NASA standard breakup model: catastrophic fragmentation above ~40 J/g (Johnson et al. 2001)",
       "url": "https://doi.org/10.1016/S0273-1177(01)00423-9",
       "date": "2001"
+    },
+    "turyshev_ops": {
+      "title": "S. Turyshev (JPL), Operations, maintenance, and industrial scaling of MW-class orbital data centers (arXiv 2608.27499): assumed failure rates per unit-year, ~400 robotic operations per MW-year, 3-4 robots per MW",
+      "url": "https://arxiv.org/pdf/2608.27499",
+      "date": "2026-08"
+    },
+    "gpu_resilience": {
+      "title": "A story of two GPUs: H100 and A100 resilience on Delta, 11.7 M GPU-hours (arXiv 2503.11901): ~5 % spare GPUs recommended",
+      "url": "https://arxiv.org/abs/2503.11901",
+      "date": "2025-03"
+    },
+    "ti_sprabx4": {
+      "title": "Texas Instruments SPRABX4, calculating useful lifetimes of embedded processors (Arrhenius, 0.7 eV: 10 years at 105 C)",
+      "url": "https://www.ti.com/lit/SPRABX4",
+      "date": "2014"
+    },
+    "nasa_coatings": {
+      "title": "NASA GSFC Coatings Committee, thermal control coatings course, TFAWS 2023 (solar absorptance at beginning and end of life: Ag/FEP 0.08 to 0.20)",
+      "url": "https://tfaws.nasa.gov/wp-content/uploads/17.TFAWS-2023-Nithin-Abraham-GSFC-Coatings-Committee-Technical-Course.pdf",
+      "date": "2023"
+    },
+    "nasa_nepp_ao": {
+      "title": "NASA NEPP / LDEF, space environment effects on materials (atomic oxygen erosion yield of Kapton ~3e-24 cm3/atom, thermal cycling)",
+      "url": "https://ntrs.nasa.gov/api/citations/20000060832/downloads/20000060832.pdf",
+      "date": "2000"
+    },
+    "osti_finfet_tid": {
+      "title": "Sandia / ASU, total ionising dose response of 12 nm FinFET transistors (leakage only above ~200 krad)",
+      "url": "https://www.osti.gov/servlets/purl/2001871",
+      "date": "2023"
+    },
+    "epoch_failures": {
+      "title": "Epoch AI, Hardware failures won't limit AI scaling (Llama 3: ~0.17 unplanned interruptions per GPU-year)",
+      "url": "https://epoch.ai/blog/hardware-failures-wont-limit-ai-scaling",
+      "date": "2024"
     }
   },
   "physics": {
@@ -1485,13 +1520,15 @@
     "approx": [
       "bus_usd_per_kg",
       "opex_fraction_per_year",
-      "availability"
+      "availability",
+      "economic_life_years"
     ],
     "sources": [
       "bcg_2026",
       "estimate"
     ],
-    "notes": "Ground: 230-300 M USD per MW over 20 years. Space (BCG): 660-750 M USD per MW."
+    "notes": "Ground: 230-300 M USD per MW over 20 years. Space (BCG): 660-750 M USD per MW. GPUs are economically obsolete after ~5 years (hyperscalers depreciate servers over 5-6 years; perf per watt doubles every ~2-3 years): a longer physical life is not amortised beyond it.",
+    "economic_life_years": 5
   },
   "radiation": {
     "inherent_shielding_mm_al": 3,
@@ -3914,6 +3951,96 @@
       ]
     }
   },
+  "reliability": {
+    "gpu": {
+      "failures_per_year": 0.04,
+      "ref_junction_k": 365.15,
+      "activation_ev": 0.7,
+      "cold_spare_factor": 0.25
+    },
+    "latchup": {
+      "per_gpu_year_unprotected": 0.03,
+      "protection_coverage": 0.95,
+      "inclination_factor": [
+        [
+          0,
+          0.1
+        ],
+        [
+          30,
+          0.25
+        ],
+        [
+          52,
+          0.5
+        ],
+        [
+          70,
+          0.85
+        ],
+        [
+          90,
+          1.0
+        ]
+      ]
+    },
+    "isl_failures_per_year": 0.05,
+    "steps_per_life": 240,
+    "maintenance": {
+      "robots_per_mw": 3.5,
+      "min_robots": 2,
+      "robot_mass_kg": 300,
+      "robot_usd": 15000000,
+      "robot_failures_per_year": 0.1,
+      "resupply_per_year": 2,
+      "packaging_mass_fraction": 0.5
+    },
+    "thermal_cycling": {
+      "ref_cycles": 2000,
+      "ref_dt_k": 165,
+      "exponent": 2.0
+    },
+    "atomic_oxygen": {
+      "o_mass_fraction": 0.8,
+      "erosion_yield_cm3_per_atom": 3e-24,
+      "protected_yield_fraction": 0.01,
+      "film_um": 25,
+      "max_eroded_fraction": 0.5
+    },
+    "radiator_coating": {
+      "alpha_bol": 0.08,
+      "alpha_eol": 0.2,
+      "sun_view_fraction": {
+        "sso_dawn_dusk": 0.1,
+        "inclined": 0.25
+      }
+    },
+    "approx": [
+      "gpu.failures_per_year",
+      "gpu.cold_spare_factor",
+      "latchup",
+      "isl_failures_per_year",
+      "maintenance",
+      "thermal_cycling",
+      "atomic_oxygen.o_mass_fraction",
+      "atomic_oxygen.protected_yield_fraction",
+      "atomic_oxygen.film_um",
+      "radiator_coating.sun_view_fraction"
+    ],
+    "sources": [
+      "turyshev_ops",
+      "llama3",
+      "epoch_failures",
+      "gpu_resilience",
+      "suncatcher",
+      "osti_finfet_tid",
+      "ti_sprabx4",
+      "nasa_coatings",
+      "nasa_nepp_ao",
+      "estimate"
+    ],
+    "notes": "Wear over the lifetime (review of 15 Dec. 2026, docs/LIMITES-ET-SOLUTIONS.md). GPUs: lambda(t) = lambda0 x AF_T x (1 + dose(t) / HBM tolerance) + latch-up, AF_T = exp(Ea/kB (1/T_ref - 1/T_junction)): about 4.75 %/yr at 92 C and 150 rad/yr, the middle of a 3-12 %/yr range built from ground interruptions (Meta, Delta) and design assumptions in orbit (Turyshev: 0.12/yr per 5 kW cartridge). No flight measurement exists yet. Cold spares (powered off) wear at a quarter of the base rate and cannot latch up. Latch-up from galactic heavy ions: 0.01-0.1 per GPU-year without protection (estimate, no public data on recent GPUs), x0.05 with a current-limit cutoff, scaled by inclination (polar orbits see more). Laser terminals 5 %/yr (Turyshev). Robotic servicing: 3-4 robots per MW, failed GPUs replaced at each resupply. Solder fatigue: Coffin-Manson, ~2,000 cycles at 165 K swing (JEDEC -40/125 C), exponent 2. Atomic oxygen: density = O share of the drag atmosphere; protected films keep ~1 % of the Kapton erosion yield; a 25 um film may lose half its thickness. Radiator coatings: absorptance 0.08 to 0.20 over the life (Ag/FEP), on the share of sunlight the panels see (edge-on in a dawn-dusk orbit)."
+  },
   "limits": {
     "min_first_mode_hz": 0.01,
     "max_deployed_area_heritage_m2": 3000,
@@ -3935,12 +4062,17 @@
       "min_first_mode_hz",
       "max_deployed_area_heritage_m2",
       "max_propellant_fraction",
-      "min_cluster_spacing_spans"
+      "min_cluster_spacing_spans",
+      "min_eol_capacity",
+      "max_latchup_per_gpu_year"
     ],
     "sources": [
       "estimate"
     ],
-    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart)."
+    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart). Wear limits: at least 75 % of the GPUs must still work at the end of the design life (below that, a quarter of the compute paid for is gone); latch-up losses stay under 1 % of the GPUs a year; solder fatigue damage (Miner's rule) stays under 1.",
+    "min_eol_capacity": 0.75,
+    "max_latchup_per_gpu_year": 0.01,
+    "max_cycling_damage": 1
   },
   "hosts": [
     {

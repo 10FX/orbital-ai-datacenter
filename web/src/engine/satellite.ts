@@ -4,6 +4,7 @@ import type { Catalog, SatelliteDesign } from "./types";
 import { airDensity, debrisFlux, orbitInfo, type OrbitInfo } from "./orbit";
 import { find } from "./catalog";
 import { radiationEffects, solarDegradation, type RadiationEffects } from "./radiation";
+import { coatingDelta, evaluateReliability, type Reliability } from "./reliability";
 
 export interface Breakdown {
   compute: number; host: number; shielding: number; solar: number; radiators: number; thermal_loop: number;
@@ -25,8 +26,14 @@ export interface SatelliteResult {
   };
   thermal: {
     heat_kw: number; flux_w_m2: number; radiator_area_m2: number; radiator_temp_k: number;
+    /** Junction at end of life (aged radiator coating), the value the limits check. */
     junction_k: number; junction_max_k: number;
+    /** Junction on day one, with a fresh coating. */
+    junction_bol_k: number;
+    /** Light and Earth infrared absorbed per radiator face at end of life, W/m². */
+    absorbed_w_m2: number;
   };
+  reliability: Reliability;
   battery: { energy_kwh: number; required_kwh: number; /** Capacity left at end of life, share of new. */ eol_share: number };
   propulsion: { drag_n: number; dv_per_year_m_s: number; dv_total_m_s: number; propellant_kg: number };
   adcs: { torque_mn_m: number; momentum_nms: number; units: number; units_required: number };
@@ -40,12 +47,14 @@ export interface SatelliteResult {
     rad_panels: number; rad_length_m: number; rad_width_m: number; rad_mode_hz: number;
     racks: number; rack_dims_m: [number, number, number];
   };
-  perf: { gpus: number; pflops_fp8: number; pflops_fp4: number; pflops_fp4_train: number; hbm_tb: number; isl_gbps: number };
+  perf: { gpus: number; gpus_installed: number; pflops_fp8: number; pflops_fp4: number; pflops_fp4_train: number; hbm_tb: number; isl_gbps: number };
   launch: { per_launch_by_mass: number; per_launch_by_volume: number; per_launch: number; binding: "mass" | "volume" };
   cost_usd: { gpus: number; host: number; solar: number; bus: number; launch: number; capex: number; opex: number; total: number };
   kpi: {
     kg_per_kw: number; l_per_kw: number; m2_per_kw: number;
-    usd_per_kw: number; usd_per_mw_20y: number; vs_ground: number;
+    usd_per_kw: number; usd_per_mw_20y: number;
+    /** Cost per MW that still computes, averaged over the life (dead GPUs do not count). */
+    usd_per_useful_mw_20y: number; vs_ground: number;
     debris_hits_lifetime: number;
   };
 }
@@ -84,6 +93,10 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   const dlCount = Math.max(0, d.downlink_count ?? 1);
   const ph = cat.physics;
   const TL = cat.thermal_loop;
+  // Powered-off spares fly with the working GPUs: they weigh and cost, but draw no power.
+  const nInst = d.gpu_count * (1 + Math.max(0, d.spare_gpu_fraction ?? 0));
+  // Radiators are sized for end of life, when UV and atomic oxygen have darkened the coating.
+  const absorbed = rad.absorbed_w_m2_per_face + coatingDelta(d.orbit, cat);
 
   const orbit = orbitInfo(d.altitude_km, d.orbit, d.inclination_deg, d.beta_worst_deg, cat);
   const radiation = radiationEffects(d, gpu, orbit.inclination_deg, cat);
@@ -136,13 +149,13 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     // ---- Heat --------------------------------------------------------------
     heat_kw = load_kw + pmad_loss_kw;
     const emitted = rad.emissivity * ph.stefan_boltzmann * d.radiator_temp_k ** 4;
-    flux_w_m2 = rad.faces * Math.max(1, emitted - rad.absorbed_w_m2_per_face);
+    flux_w_m2 = rad.faces * Math.max(1, emitted - absorbed);
     radiator_required = (heat_kw * 1000) / flux_w_m2;
     if (given(d.radiator_m2)) {
       // Fixed area: the radiator runs as hot as it must to reject the heat. A zero area is
       // hand-set (undersized), not "auto": floor it so the junction limit reports it.
       radiator_area = Math.max(0, d.radiator_m2);
-      const perFace = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + rad.absorbed_w_m2_per_face;
+      const perFace = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + absorbed;
       radiator_temp = (perFace / (rad.emissivity * ph.stefan_boltzmann)) ** 0.25;
       flux_w_m2 = (heat_kw * 1000) / Math.max(radiator_area, MIN_AREA_M2);
     } else {
@@ -175,6 +188,8 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     if (!given(d.adcs_count)) adcsUnits = adcsRequired;
   }
   const junction_k = radiator_temp + TL.chip_to_radiator_dt_k;
+  const perFaceBol = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + rad.absorbed_w_m2_per_face;
+  const junction_bol_k = Math.min(junction_k, (perFaceBol / (rad.emissivity * ph.stefan_boltzmann)) ** 0.25 + TL.chip_to_radiator_dt_k);
 
   // ---- Geometry & stiffness ---------------------------------------------
   const wings = Math.max(1, d.solar_wings);
@@ -189,9 +204,9 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
 
   // ---- Masses (kg) -------------------------------------------------------
   const m: Breakdown = {
-    compute: d.gpu_count * gpu.mass_kg,
-    host: d.gpu_count * host.kg_per_gpu,
-    shielding: d.gpu_count * d.shielding_kg_per_gpu,
+    compute: nInst * gpu.mass_kg,
+    host: nInst * host.kg_per_gpu,
+    shielding: nInst * d.shielding_kg_per_gpu,
     solar: (array_bol_kw * 1000) / solar.w_per_kg,
     radiators: radiator_area * rad.kg_per_m2,
     thermal_loop: heat_kw * TL.kg_per_kw_heat,
@@ -225,11 +240,16 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   m.propulsion += m.propellant * thr.tank_fraction; // tanks shown with the thrusters
   const mass_total = dry + m.propellant;
 
+  // ---- Wear over the life (GPU deaths, solder fatigue, atomic oxygen) -----
+  const heatCapacity = cat.mission.heat_capacity_j_kg_k * (m.radiators + m.thermal_loop + cat.mission.compute_thermal_share * (m.compute + m.host));
+  const reliability = evaluateReliability(d, gpu, orbit, radiation.dose_rad_per_yr,
+    { heat_kw, compute_kw, radiator_area_m2: radiator_area, absorbed_w_m2: absorbed, junction_k, heat_capacity_j_k: heatCapacity }, rad.faces, rad.emissivity, cat);
+
   // ---- Stowed volumes (litres) -------------------------------------------
   const v: Breakdown = {
-    compute: d.gpu_count * gpu.stowed_l,
-    host: d.gpu_count * host.l_per_gpu,
-    shielding: (d.gpu_count * d.shielding_kg_per_gpu) / 2.7, // aluminium-equivalent
+    compute: nInst * gpu.stowed_l,
+    host: nInst * host.l_per_gpu,
+    shielding: (nInst * d.shielding_kg_per_gpu) / 2.7, // aluminium-equivalent
     solar: array_bol_kw / solar.kw_per_m3_stowed * 1000,
     radiators: radiator_area * rad.thickness_m * 1000,
     thermal_loop: heat_kw * TL.l_per_kw_heat,
@@ -254,6 +274,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   // ---- Performance --------------------------------------------------------
   const perf = {
     gpus: d.gpu_count,
+    gpus_installed: nInst,
     pflops_fp8: d.gpu_count * gpu.pflops_fp8,
     pflops_fp4: d.gpu_count * gpu.pflops_fp4,
     pflops_fp4_train: d.gpu_count * gpu.pflops_fp4_train,
@@ -263,8 +284,8 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
 
   // ---- Cost ----------------------------------------------------------------
   const eco = cat.economics;
-  const c_gpus = d.gpu_count * gpu.price_usd;
-  const c_host = d.gpu_count * host.usd_per_gpu;
+  const c_gpus = nInst * gpu.price_usd;
+  const c_host = nInst * host.usd_per_gpu;
   const c_solar = array_bol_kw * 1000 * solar.usd_per_w;
   // Bus: priced parts at their own price, the rest (structure, radiators, battery, tanks…) per kg.
   const priced = avio.price_usd + dlCount * dl.price_usd + adcsUnits * cmg.price_usd
@@ -274,18 +295,22 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   const capex = c_gpus + c_host + c_solar + c_bus + c_launch;
   const opex = capex * eco.opex_fraction_per_year * d.lifetime_years;
   const total = capex + opex;
-  const usd_per_mw_20y = compute_kw > 0 ? (total / (compute_kw / 1000)) * (20 / d.lifetime_years) : 0;
+  // Amortised over the physical life, but never beyond the GPUs' economic life (obsolescence).
+  const amortYears = Math.min(d.lifetime_years, eco.economic_life_years ?? d.lifetime_years);
+  const usd_per_mw_20y = compute_kw > 0 ? (total / (compute_kw / 1000)) * (20 / amortYears) : 0;
+  const usd_per_useful_mw_20y = usd_per_mw_20y / Math.max(1e-9, reliability.capacity_mean);
 
   const area_total = solar_area + radiator_area;
-  const rackCount = Math.max(1, Math.ceil(d.gpu_count / gpu.gpus_per_rack));
-  const rackVol = (Math.min(d.gpu_count, gpu.gpus_per_rack) * gpu.stowed_l) / 1000;
+  const rackCount = Math.max(1, Math.ceil(nInst / gpu.gpus_per_rack));
+  const rackVol = (Math.min(nInst, gpu.gpus_per_rack) * gpu.stowed_l) / 1000;
   const rackDims: [number, number, number] = [0.6, Math.max(0.2, rackVol / (0.6 * 1.068)), 1.068];
 
   return {
     orbit,
     radiation: { ...radiation, solar_degradation_per_year: degradation },
     power: { gpu_kw, host_kw, compute_kw, isl_kw, housekeeping_kw, load_kw, array_eol_kw, array_bol_kw, pmad_loss_kw, supply_ratio },
-    thermal: { heat_kw, flux_w_m2, radiator_area_m2: radiator_area, radiator_temp_k: radiator_temp, junction_k, junction_max_k: gpu.t_junction_max_k },
+    thermal: { heat_kw, flux_w_m2, radiator_area_m2: radiator_area, radiator_temp_k: radiator_temp, junction_k, junction_max_k: gpu.t_junction_max_k, junction_bol_k, absorbed_w_m2: absorbed },
+    reliability,
     battery: { energy_kwh: battery_kwh, required_kwh: battery_required, eol_share: battery_eol },
     adcs: { torque_mn_m: torque * 1000, momentum_nms: momentum, units: adcsUnits, units_required: adcsRequired },
     sizing: {
@@ -313,7 +338,8 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
       m2_per_kw: compute_kw > 0 ? area_total / compute_kw : 0,
       usd_per_kw: compute_kw > 0 ? total / compute_kw : 0,
       usd_per_mw_20y,
-      vs_ground: usd_per_mw_20y / eco.ground_usd_per_mw_20y,
+      usd_per_useful_mw_20y,
+      vs_ground: usd_per_useful_mw_20y / eco.ground_usd_per_mw_20y,
       debris_hits_lifetime: debrisFlux(d.altitude_km, cat) * (area_total / 1e6) * d.lifetime_years,
     },
   };

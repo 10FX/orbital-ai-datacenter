@@ -130,16 +130,19 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
       return {
         what: T("Temperature of the GPU silicon, against the maximum the chip is rated for.", "Température du silicium des GPU, face au maximum garanti par le fabricant."),
         why: T("In space heat only leaves by radiation. The chip sits above the radiator by the drop across the cold plate and the coolant loop.", "Dans l'espace, la chaleur ne part que par rayonnement. La puce est plus chaude que le radiateur de l'écart de la plaque froide et de la boucle."),
-        formula: ["T_junction = T_radiator + ΔT(cold plate + loop)", "radiator flux = faces × (εσT⁴ − absorbed)"],
+        formula: ["T_junction = T_radiator + ΔT(cold plate + loop)", "radiator flux = faces × (εσT⁴ − absorbed)", "absorbed (end of life) = absorbed (new) + S × sun share × (α_end − α_new)"],
         steps: [
           S("Radiator temperature", "Température des radiateurs", `${n(sat.thermal.radiator_temp_k, 0)} K`),
+          S("Absorbed per face at end of life", "Absorbé par face en fin de vie", `${n(sat.thermal.absorbed_w_m2, 0)} W/m² (+${n(sat.reliability.coating_delta_w_m2, 0)} from the aged coating)`),
           S("Cold plate and loop drop", "Écart plaque froide + boucle", `${n(cat.thermal_loop.chip_to_radiator_dt_k, 0)} K`),
-          S("Junction", "Jonction", `${n(sat.thermal.junction_k, 0)} K = ${n(sat.thermal.junction_k - 273.15, 0)} °C`),
+          S("Junction on day one", "Jonction au premier jour", `${n(sat.thermal.junction_bol_k - 273.15, 0)} °C`),
+          S("Junction at end of life", "Jonction en fin de vie", `${n(sat.thermal.junction_k, 0)} K = ${n(sat.thermal.junction_k - 273.15, 0)} °C`),
           S(`Maximum for ${gpu.name}`, `Maximum pour ${gpu.name}`, `${n(gpu.t_junction_max_k - 273.15, 0)} °C`),
           S("Radiator flux at this temperature", "Flux des radiateurs à cette température", `${n(sat.thermal.flux_w_m2, 0)} W/m²`),
         ],
-        levers: T("Cooler radiators (bigger and heavier), or a better cold plate.", "Des radiateurs plus froids (plus grands et plus lourds), ou une meilleure plaque froide."),
-        sources: sourcesOf(rad.sources, cat.thermal_loop.sources, gpu.sources),
+        levers: T("Cooler radiators (bigger and heavier), or a better cold plate. A cooler junction also makes the GPUs live longer (×2 every ~10 °C).", "Des radiateurs plus froids (plus grands et plus lourds), ou une meilleure plaque froide. Une jonction plus froide fait aussi vivre les GPU plus longtemps (×2 tous les ~10 °C)."),
+        caveat: T("The radiators are sized for end of life: UV and atomic oxygen darken the coating (Ag/FEP absorptance 0.08 → 0.20).", "Les radiateurs sont dimensionnés pour la fin de vie : les UV et l'oxygène atomique foncent le revêtement (absorptance Ag/FEP 0,08 → 0,20)."),
+        sources: sourcesOf(rad.sources, cat.thermal_loop.sources, gpu.sources, "nasa_coatings"),
       };
     case "propellant":
       return {
@@ -330,6 +333,109 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
         steps: [S("Assembled mass", "Masse assemblée", `${n(r.node.mass_kg / 1000, 0)} t`), S("ISS", "ISS", `${n(cat.limits.station.iss_mass_t, 0)} t`)],
         levers: T("Several smaller assembled satellites, or accept beyond-heritage assembly.", "Plusieurs satellites assemblés plus petits, ou accepter un assemblage hors expérience."),
         sources: sourcesOf("celestrak_iss"),
+      };
+    case "eol_capacity": {
+      const rel = sat.reliability;
+      const R = cat.reliability;
+      const pct = (x: number, d = 0) => `${n(x * 100, d)} %`;
+      return {
+        what: T("Share of the GPUs that still compute at the end of the design life.", "Part des GPU qui calculent encore à la fin de la durée de vie."),
+        why: T("In a ground data center technicians swap dead GPUs every day. In orbit nobody does, unless robots are flown. GPUs die from wear (faster when hot), from radiation dose (HBM first) and from heavy-ion latch-up.", "Au sol, des techniciens remplacent chaque jour les GPU morts. En orbite, personne ne le fait, sauf si on envoie des robots. Les GPU meurent d'usure (plus vite à chaud), de la dose de radiation (la HBM d'abord) et du latch-up des ions lourds."),
+        formula: [
+          "λ(t) = λ₀ × AF_T × (1 + dose(t) / HBM tolerance) + λ_latch-up",
+          "AF_T = exp(Eₐ/k_B × (1/T_ref − 1/T_junction))   (Arrhenius, Eₐ = 0.7 eV)",
+          "slots filled: dN/dt = −λ N, a cold spare fills each empty slot",
+          `limit: share at end of life ≥ ${pct(cat.limits.min_eol_capacity)}`,
+        ],
+        steps: [
+          S("Base wear rate at 92 °C, no dose", "Usure de base à 92 °C, sans dose", `${pct(R.gpu.failures_per_year, 1)} per year`),
+          S("Temperature factor (junction at end of life)", "Facteur de température (jonction en fin de vie)", `×${n(rel.temperature_factor, 2)} at ${n(sat.thermal.junction_k - 273.15, 0)} °C`),
+          S("Dose", "Dose", `${n(sat.radiation.dose_rad_per_yr, 0)} rad/yr: ×${n(1 + (rel.rates.dose_krad_yr * s.lifetime_years) / rel.rates.tolerance_krad, 2)} at end of life`),
+          S("Latch-up", "Latch-up", `${pct(rel.latchup_per_gpu_yr, 2)} per year`),
+          S("Failure rate, day one → end of life", "Taux de panne, premier jour → fin de vie", `${pct(rel.gpu_failures_per_yr, 1)} → ${pct(rel.gpu_failures_per_yr_eol, 1)} per year`),
+          S("Cold spares on board", "GPU de réserve à bord", pct(rel.spare_fraction)),
+          S("Servicing", "Entretien", rel.repairable ? `robots, resupply every ${n((rel.service_interval_years ?? 0) * 12, 0)} months` : "none"),
+          S("Still working at end of life", "Encore en service en fin de vie", pct(rel.capacity_eol, 1)),
+          S("Average over the life", "Moyenne sur la vie", pct(rel.capacity_mean, 1)),
+        ],
+        range: {
+          low: Math.min(1, Math.exp(-0.12 * (rel.service_interval_years ?? s.lifetime_years)) * (1 + rel.spare_fraction)),
+          mid: rel.capacity_eol,
+          high: Math.min(1, Math.exp(-0.03 * (rel.service_interval_years ?? s.lifetime_years)) * (1 + rel.spare_fraction)),
+          unit: "",
+          note: T("Low: 12 %/yr (Turyshev's design assumption for a 5 kW compute cartridge). High: 3 %/yr (ground clusters, where most interruptions are fixed by a restart). No GPU failure rate has been measured in orbit yet.", "Bas : 12 %/an (hypothèse de conception de Turyshev pour une cartouche de calcul de 5 kW). Haut : 3 %/an (grappes au sol, où la plupart des interruptions se règlent par un redémarrage). Aucun taux de panne de GPU n'a encore été mesuré en orbite."),
+        },
+        levers: T("Cold spare GPUs (+10 % to +80 %), a cooler junction (×2 life every ~10 °C), latch-up protection, robotic servicing (pays off from ~1 MW), or a shorter life.", "Des GPU de réserve éteints (+10 % à +80 %), une jonction plus froide (×2 de durée de vie tous les ~10 °C), une protection contre le latch-up, l'entretien par robots (rentable dès ~1 MW), ou une vie plus courte."),
+        caveat: T("The 3-12 %/yr range is a scenario built from ground interruptions (Meta, Delta) and published design assumptions, not a measurement. Spares swapped in are assumed to age like the others from then on.", "La fourchette 3-12 %/an est un scénario construit à partir des interruptions au sol (Meta, Delta) et d'hypothèses de conception publiées, pas une mesure. Une réserve mise en service vieillit ensuite comme les autres."),
+        sources: sourcesOf(R.sources),
+      };
+    }
+    case "latchup": {
+      const rel = sat.reliability;
+      const L = cat.reliability.latchup;
+      return {
+        what: T("GPUs destroyed each year by heavy-ion latch-up, against 1 % a year.", "GPU détruits chaque année par latch-up des ions lourds, face à 1 % par an."),
+        why: T("A galactic heavy ion can open a parasitic path in the silicon that shorts the supply. Unless the power is cut within a millisecond, the chip burns. The geomagnetic field shields low inclinations; polar and sun-synchronous orbits see far more ions.", "Un ion lourd galactique peut ouvrir un chemin parasite dans le silicium qui court-circuite l'alimentation. Si on ne coupe pas le courant en moins d'une milliseconde, la puce grille. Le champ magnétique protège les faibles inclinaisons ; les orbites polaires et héliosynchrones voient bien plus d'ions."),
+        formula: ["λ_latch-up = rate without protection × inclination factor × (1 − share caught by the cutoff)"],
+        steps: [
+          S("Without protection, polar orbit", "Sans protection, orbite polaire", `${n(L.per_gpu_year_unprotected * 100, 1)} % per GPU-year`),
+          S("Inclination factor", "Facteur d'inclinaison", `×${n(rel.latchup_per_gpu_yr > 0 && s.latchup_protection !== false ? rel.latchup_per_gpu_yr / (L.per_gpu_year_unprotected * (1 - L.protection_coverage)) : rel.latchup_per_gpu_yr / L.per_gpu_year_unprotected, 2)} at ${n(sat.orbit.inclination_deg, 0)}°`),
+          S("Current-limit cutoff", "Coupure sur surintensité", s.latchup_protection === false ? "none" : `catches ${n(L.protection_coverage * 100, 0)} %`),
+          S("Losses", "Pertes", `${n(rel.latchup_per_gpu_yr * 100, 2)} % per year`),
+        ],
+        levers: T("A current-limit cutoff on every board (standard in space electronics built from commercial parts), or a lower inclination.", "Une coupure sur surintensité sur chaque carte (classique dans l'électronique spatiale faite de composants commerciaux), ou une inclinaison plus basse."),
+        caveat: T("No public heavy-ion test of a recent GPU exists: the 1-10 %/yr range is an estimate. Losses are counted in the GPU failure rate.", "Il n'existe aucun test public aux ions lourds d'un GPU récent : la fourchette 1-10 %/an est une estimation. Les pertes sont comptées dans le taux de panne des GPU."),
+        sources: sourcesOf("suncatcher", "estimate"),
+      };
+    }
+    case "ao_erosion": {
+      const rel = sat.reliability;
+      const AO = cat.reliability.atomic_oxygen;
+      return {
+        what: T("Film thickness of the solar wings eaten by atomic oxygen over the life, against half the film.", "Épaisseur de film des ailes solaires rongée par l'oxygène atomique sur la vie, face à la moitié du film."),
+        why: T("Below ~500 km the thin air is mostly single oxygen atoms. Hitting at 7.7 km/s, they burn polymer films (Kapton) atom by atom. Protective coatings stop most of it, but pinholes and cracks let some through.", "Sous ~500 km, l'air raréfié est surtout fait d'atomes d'oxygène seuls. À 7,7 km/s, ils brûlent les films polymères (Kapton) atome par atome. Les revêtements protecteurs en arrêtent la plupart, mais les trous d'épingle et les fissures en laissent passer."),
+        formula: ["n_O = ρ × O share / m_O", "fluence = n_O × v × seconds", `erosion = fluence × ${AO.erosion_yield_cm3_per_atom.toExponential(0)} cm³/atom × ${n(AO.protected_yield_fraction * 100, 0)} % (protected)`],
+        steps: [
+          S("Altitude", "Altitude", `${n(s.altitude_km, 0)} km`),
+          S("Fluence per year", "Fluence par an", `${rel.ao_fluence_cm2_yr.toExponential(1)} atoms/cm²`),
+          S("Erosion over the life", "Érosion sur la vie", `${n(rel.ao_erosion_um, 1)} µm`),
+          S("Allowed", "Permis", `${n(rel.ao_allowed_um, 1)} µm (half of a ${AO.film_um} µm film)`),
+        ],
+        range: {
+          low: rel.ao_erosion_um / 5, mid: rel.ao_erosion_um, high: rel.ao_erosion_um * 3, unit: "µm",
+          note: T("The engine's air is that of near solar maximum (×5 less at minimum). High: coating flaws let 3 % of the bare erosion through.", "L'air du moteur est celui d'un maximum solaire (×5 de moins au minimum). Haut : les défauts du revêtement laissent passer 3 % de l'érosion nue."),
+        },
+        levers: T("Fly higher, use oxide-coated films (SiOx) or atomic-oxygen resistant polyimides, or plan to replace the wings.", "Voler plus haut, des films revêtus d'oxyde (SiOx) ou des polyimides résistants à l'oxygène atomique, ou prévoir de remplacer les ailes."),
+        sources: sourcesOf("nasa_nepp_ao", "estimate"),
+      };
+    }
+    case "thermal_cycling": {
+      const rel = sat.reliability;
+      const TC = cat.reliability.thermal_cycling;
+      return {
+        what: T("Fatigue of the solder joints under the GPUs from the eclipse power cycles, against failure.", "Fatigue des soudures sous les GPU due aux cycles d'éclipse, face à la rupture."),
+        why: T("Each eclipse the compute throttles down, the chips and their boards cool, then heat again. The silicon, the package and the board expand differently, and the solder balls between them crack after enough cycles.", "À chaque éclipse, le calcul ralentit, les puces et leurs cartes refroidissent, puis chauffent à nouveau. Le silicium, le boîtier et la carte se dilatent différemment, et les billes de soudure entre eux se fissurent après assez de cycles."),
+        formula: ["ΔT = (T_radiator − T_radiator,eclipse) × (1 − e^(−t_eclipse/τ)) + loop drop", `cycles allowed = ${TC.ref_cycles} × (${TC.ref_dt_k} K / ΔT)^${TC.exponent}   (Coffin-Manson)`, "damage = cycles over the life / cycles allowed   (Miner)"],
+        steps: [
+          S("Eclipses per year", "Éclipses par an", n(rel.cycles_per_yr, 0)),
+          S("Power during eclipse", "Puissance pendant l'éclipse", `${n(s.eclipse_load_fraction * 100, 0)} %`),
+          S("Junction swing", "Écart de la jonction", `${n(rel.cycle_dt_k, 0)} K`),
+          S("Cycles allowed", "Cycles permis", n(rel.cycles_allowed, 0)),
+          S("Damage over the life", "Dommage sur la vie", n(rel.cycling_damage, 2)),
+        ],
+        levers: T("Keep the GPUs running through eclipses (a bigger battery), a dawn-dusk orbit high enough to avoid eclipses, or boards with underfill.", "Garder les GPU allumés pendant les éclipses (batterie plus grosse), une orbite aube-crépuscule assez haute pour éviter les éclipses, ou des cartes avec « underfill »."),
+        caveat: T("Restarts after radiation crashes also cycle the chips; they are left out (short, partial cycles).", "Les redémarrages après un plantage dû aux radiations font aussi des cycles ; ils sont laissés de côté (cycles courts et partiels)."),
+        sources: sourcesOf("nasa_nepp_ao", "estimate"),
+      };
+    }
+    case "obsolescence":
+      return {
+        what: T("The design life, against the years after which the GPUs are economically obsolete.", "La durée de vie prévue, face aux années après lesquelles les GPU sont dépassés économiquement."),
+        why: T("Each new GPU generation does 2-3× more per watt. In orbit power is the scarce resource, so an old GPU wastes it. Ground operators depreciate servers over 5-6 years.", "Chaque nouvelle génération de GPU fait 2 à 3 fois plus par watt. En orbite, l'électricité est la ressource rare : un vieux GPU la gaspille. Au sol, les serveurs sont amortis sur 5 à 6 ans."),
+        formula: ["cost per MW over 20 years = total × 20 / min(life, economic life)"],
+        steps: [S("Design life", "Durée de vie prévue", `${s.lifetime_years} years`), S("Economic life", "Durée de vie économique", `${cat.economics.economic_life_years} years`)],
+        levers: T("A shorter design life, or robotic servicing that swaps in newer GPUs.", "Une durée de vie plus courte, ou un entretien par robots qui installe des GPU plus récents."),
+        sources: [],
       };
     case "power_supply":
     case "battery_energy":

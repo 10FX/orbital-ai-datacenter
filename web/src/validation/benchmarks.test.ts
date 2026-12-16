@@ -21,7 +21,7 @@ describe("validation bench", () => {
   test("verdicts", () => {
     expect(Object.fromEntries(results.map((r) => [r.id, r.verdict]))).toEqual({
       iss_period: "match",
-      iss_radiator_flux: "match",
+      iss_radiator_flux: "pessimistic",
       iss_radiator_mass: "optimistic",
       irosa_power_density: "calibrated",
       starcloud1_mass: "pessimistic",

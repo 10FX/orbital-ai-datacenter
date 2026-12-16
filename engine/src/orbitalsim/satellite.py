@@ -12,6 +12,7 @@ from typing import Any
 from .catalog import Catalog, find
 from .orbit import air_density, debris_flux, orbit_info
 from .radiation import radiation_effects, solar_degradation
+from .reliability import coating_delta, evaluate_reliability
 
 BREAKDOWN_KEYS = (
     "compute",
@@ -71,6 +72,10 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     ph = cat["physics"]
     tl = cat["thermal_loop"]
     am = cat["adcs_model"]
+    # Powered-off spares fly with the working GPUs: they weigh and cost, but draw no power.
+    n_inst = d["gpu_count"] * (1 + max(0.0, d.get("spare_gpu_fraction") or 0.0))
+    # Radiators are sized for end of life, when UV and atomic oxygen have darkened the coating.
+    absorbed = rad["absorbed_w_m2_per_face"] + coating_delta(d["orbit"], cat)
 
     orbit = orbit_info(d["altitude_km"], d["orbit"], d["inclination_deg"], d["beta_worst_deg"], cat)
     radiation = radiation_effects(d, gpu, orbit["inclination_deg"], cat)
@@ -120,14 +125,14 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         # ---- Heat ----------------------------------------------------------
         heat_kw = load_kw + pmad_loss_kw
         emitted = rad["emissivity"] * ph["stefan_boltzmann"] * d["radiator_temp_k"] ** 4
-        flux_w_m2 = rad["faces"] * max(1.0, emitted - rad["absorbed_w_m2_per_face"])
+        flux_w_m2 = rad["faces"] * max(1.0, emitted - absorbed)
         radiator_required = heat_kw * 1000 / flux_w_m2
         if radiator_set:
             # Fixed area: the radiator runs as hot as it must to reject the heat.
             radiator_area = max(0.0, d["radiator_m2"])
             # A zero area is a hand-set (undersized) radiator, not "auto": floor it to keep
             # the temperature finite so the junction-temperature limit reports it.
-            per_face = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + rad["absorbed_w_m2_per_face"]
+            per_face = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + absorbed
             radiator_temp = (per_face / (rad["emissivity"] * ph["stefan_boltzmann"])) ** 0.25
             flux_w_m2 = heat_kw * 1000 / max(radiator_area, MIN_AREA_M2)
         else:
@@ -169,6 +174,8 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         if not adcs_set:
             adcs_units = adcs_required
     junction_k = radiator_temp + tl["chip_to_radiator_dt_k"]
+    per_face_bol = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + rad["absorbed_w_m2_per_face"]
+    junction_bol_k = min(junction_k, (per_face_bol / (rad["emissivity"] * ph["stefan_boltzmann"])) ** 0.25 + tl["chip_to_radiator_dt_k"])
 
     # ---- Geometry & stiffness (first mode ~ 1/L^2) ------------------------
     wings = max(1, d["solar_wings"])
@@ -181,9 +188,9 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
 
     # ---- Masses (kg) ----------------------------------------------------
     m = {
-        "compute": d["gpu_count"] * gpu["mass_kg"],
-        "host": d["gpu_count"] * host["kg_per_gpu"],
-        "shielding": d["gpu_count"] * d["shielding_kg_per_gpu"],
+        "compute": n_inst * gpu["mass_kg"],
+        "host": n_inst * host["kg_per_gpu"],
+        "shielding": n_inst * d["shielding_kg_per_gpu"],
         "solar": array_bol_kw * 1000 / solar["w_per_kg"],
         "radiators": radiator_area * rad["kg_per_m2"],
         "thermal_loop": heat_kw * tl["kg_per_kw_heat"],
@@ -227,11 +234,34 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     m["propulsion"] += m["propellant"] * thr["tank_fraction"]  # tanks shown with the thrusters
     mass_total = dry + m["propellant"]
 
+    # ---- Wear over the life (GPU deaths, solder fatigue, atomic oxygen) ---
+    ms = cat["mission"]
+    heat_capacity = ms["heat_capacity_j_kg_k"] * (
+        m["radiators"] + m["thermal_loop"] + ms["compute_thermal_share"] * (m["compute"] + m["host"])
+    )
+    reliability = evaluate_reliability(
+        d,
+        gpu,
+        orbit,
+        radiation["dose_rad_per_yr"],
+        dict(
+            heat_kw=heat_kw,
+            compute_kw=compute_kw,
+            radiator_area_m2=radiator_area,
+            absorbed_w_m2=absorbed,
+            junction_k=junction_k,
+            heat_capacity_j_k=heat_capacity,
+        ),
+        rad["faces"],
+        rad["emissivity"],
+        cat,
+    )
+
     # ---- Stowed volumes (litres) ------------------------------------------
     v = {
-        "compute": d["gpu_count"] * gpu["stowed_l"],
-        "host": d["gpu_count"] * host["l_per_gpu"],
-        "shielding": d["gpu_count"] * d["shielding_kg_per_gpu"] / 2.7,
+        "compute": n_inst * gpu["stowed_l"],
+        "host": n_inst * host["l_per_gpu"],
+        "shielding": n_inst * d["shielding_kg_per_gpu"] / 2.7,
         "solar": array_bol_kw / solar["kw_per_m3_stowed"] * 1000,
         "radiators": radiator_area * rad["thickness_m"] * 1000,
         "thermal_loop": heat_kw * tl["l_per_kw_heat"],
@@ -252,8 +282,8 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     by_volume = math.floor(launcher["usable_volume_m3"] * 1000 / packed)
 
     eco = cat["economics"]
-    c_gpus = d["gpu_count"] * gpu["price_usd"]
-    c_host = d["gpu_count"] * host["usd_per_gpu"]
+    c_gpus = n_inst * gpu["price_usd"]
+    c_host = n_inst * host["usd_per_gpu"]
     c_solar = array_bol_kw * 1000 * solar["usd_per_w"]
     # Bus: priced parts at their own price, the rest (structure, radiators, battery, tanks...) per kg.
     priced = (
@@ -269,11 +299,14 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     capex = c_gpus + c_host + c_solar + c_bus + c_launch
     opex = capex * eco["opex_fraction_per_year"] * d["lifetime_years"]
     total = capex + opex
-    usd_per_mw_20y = total / (compute_kw / 1000) * (20 / d["lifetime_years"]) if compute_kw > 0 else 0.0
+    # Amortised over the physical life, but never beyond the GPUs' economic life (obsolescence).
+    amort_years = min(d["lifetime_years"], eco.get("economic_life_years", d["lifetime_years"]))
+    usd_per_mw_20y = total / (compute_kw / 1000) * (20 / amort_years) if compute_kw > 0 else 0.0
+    usd_per_useful_mw_20y = usd_per_mw_20y / max(1e-9, reliability["capacity_mean"])
 
     area_total = solar_area + radiator_area
-    rack_count = max(1, math.ceil(d["gpu_count"] / gpu["gpus_per_rack"]))
-    rack_vol = min(d["gpu_count"], gpu["gpus_per_rack"]) * gpu["stowed_l"] / 1000
+    rack_count = max(1, math.ceil(n_inst / gpu["gpus_per_rack"]))
+    rack_vol = min(n_inst, gpu["gpus_per_rack"]) * gpu["stowed_l"] / 1000
     per_kw = (lambda x: x / compute_kw) if compute_kw > 0 else (lambda x: 0.0)
 
     return {
@@ -298,7 +331,10 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             radiator_temp_k=radiator_temp,
             junction_k=junction_k,
             junction_max_k=gpu["t_junction_max_k"],
+            junction_bol_k=junction_bol_k,
+            absorbed_w_m2=absorbed,
         ),
+        "reliability": reliability,
         "battery": dict(energy_kwh=battery_kwh, required_kwh=battery_required, eol_share=battery_eol),
         "adcs": dict(torque_mn_m=torque * 1000, momentum_nms=momentum, units=adcs_units, units_required=adcs_required),
         "sizing": dict(
@@ -325,6 +361,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         ),
         "perf": dict(
             gpus=d["gpu_count"],
+            gpus_installed=n_inst,
             pflops_fp8=d["gpu_count"] * gpu["pflops_fp8"],
             pflops_fp4=d["gpu_count"] * gpu["pflops_fp4"],
             pflops_fp4_train=d["gpu_count"] * gpu["pflops_fp4_train"],
@@ -344,7 +381,8 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             m2_per_kw=per_kw(area_total),
             usd_per_kw=per_kw(total),
             usd_per_mw_20y=usd_per_mw_20y,
-            vs_ground=usd_per_mw_20y / eco["ground_usd_per_mw_20y"],
+            usd_per_useful_mw_20y=usd_per_useful_mw_20y,
+            vs_ground=usd_per_useful_mw_20y / eco["ground_usd_per_mw_20y"],
             debris_hits_lifetime=debris_flux(d["altitude_km"], cat) * area_total / 1e6 * d["lifetime_years"],
         ),
     }
