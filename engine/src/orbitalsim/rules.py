@@ -31,7 +31,7 @@ def constraint_rule(cat: Catalog, id_: str) -> dict[str, Any]:
     blocks = r.get("blocks")
     if blocks is None:
         blocks = rules["constraint_kinds"][r["kind"]]["blocks"]
-    return {"kind": r["kind"], "blocks": list(blocks)}
+    return {"kind": r["kind"], "blocks": list(blocks), "cap": bool(r.get("cap", False))}
 
 
 def classify(limits: list[dict], cat: Catalog) -> list[dict]:
@@ -41,7 +41,13 @@ def classify(limits: list[dict], cat: Catalog) -> list[dict]:
         lim["kind"] = r["kind"]
         lim["blocks"] = r["blocks"]
         lim["soft"] = "beyond_heritage" not in r["blocks"]
+        lim["cap"] = r["cap"]
     return limits
+
+
+def closeness(lim: dict) -> float:
+    """How close a limit is, for sorting: a count cap (8 wings) at or under its value is not near anything."""
+    return 0.0 if lim.get("cap") and lim["ratio"] <= 1 else lim["ratio"]
 
 
 def blocks_in(lim: dict, mode: str) -> bool:

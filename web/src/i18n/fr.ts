@@ -1,4 +1,13 @@
 import type { Dict } from "./en";
+import { busd, fmt } from "../format";
+
+// Les notes de l'optimiseur lisent chaque nombre dans le JSON publié (point 6 : rien de tapé à la main).
+const span = (xs: number[]): [number, number] => [Math.min(...xs), Math.max(...xs)];
+const mwSpan = ([a, b]: [number, number]) => (Math.abs(a - b) < 0.5 ? fmt(a, 0) : `${fmt(a, 0)} à ${fmt(b, 0)}`);
+const nodesOf = (p: { nodes: number }) => (p.nodes === 1 ? "un seul" : fmt(p.nodes, 0));
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const DEADLINES_FR: [number, string][] = [[365, "pour un an"], [180, "pour six mois"], [100, "pour 100 jours"], [60, "pour deux mois"]];
+const bSpan = ([a, b]: [number, number]) => (Math.abs(a - b) < 0.05e9 ? `${fmt(a / 1e9, 1)} Md$` : `${fmt(a / 1e9, 1)} à ${fmt(b / 1e9, 1)} Md$`);
 
 const fr: Dict = {
   meta: {
@@ -279,20 +288,41 @@ const fr: Dict = {
     xAxis: "Jours d'entraînement (log)",
     yAxis: "Coût total sur 5 ans (log)",
     frontTitle: "Ce que dit le front",
-    heritageNotes: [
-      "Tous les designs gagnants sont des **satellites assemblés de 2 à 7 MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : environ 7 pour un an et 9 pour six mois, où les lasers sont presque à la limite (chaque nœud envoie ~1 Tbit/s de gradients externes sur 4 bits), 10 pour 100 jours, 25 pour deux mois, où la cadence de lancement limite. Chaque module porte huit ailes, autant que l'ISS, et chaque choix est sur la limite d'usure des GPU (75 % en vie après 5 ans) : radiateurs vers 355–358 K au lieu de 363 K, plus quelques pour cent de GPU de réserve. Les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
-      "**Aucun design à base de satellites n'entre dans le front.** Le modèle classe GPT-6 demande ~334 GPU Rubin (~0,9 MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~70× le débit laser disponible.",
-      "**Les radiations ramènent tous les designs vers 420–540 km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (la moitié du temps perdu à 800 km pour un satellite de 6 MW, moins de 10 % à 420 km).",
-      "Le coût par MW change à peine le long du front (~0,9 Md$ par MW sur 20 ans, ~3× un data center au sol). L'architecture décide de ce qui est faisable et en combien de temps, pas du coût unitaire.",
-    ],
-    beyondNotes: [
-      "Dès que dépasser l'ISS est un repère et non un mur, un seul satellite assemblé atteint ~75 MW (un entraînement en ~80 jours), là où il devient trop large pour rester rigide. Pour deux mois, **cinq de 21 MW avec DiLoCo** reviennent le moins cher, la cadence de lancement limitant ; pour 100 jours un seul de 59 MW, pour six mois un seul de 33 MW, pour un an un seul de 16 MW.",
-      "Un essaim de satellites de ~1 MW portant chacun une copie coûte plus cher, car DiLoCo se dégrade avec des dizaines de répliques. L'autre hypothèse qui tranche : une erreur HBM non corrigible fait-elle planter le travail ? Si non, un seul satellite assemblé peut grandir bien davantage.",
-    ],
-    flownNotes: [
-      "Avec seulement des pièces qui ont volé, chaque GPU est un **H100**, la seule puce de data center en vente qui a déjà tourné en orbite (un GPU sur Starcloud-1). Aucun entraînement dans le budget ne finit en six mois : le plus rapide prend ~280 jours (10 satellites assemblés de ~12 MW, 84 Md$). Pour un an, **12 à 17 satellites assemblés de 5 à 7 MW** vers 400 km coûtent ~41 Md$, onze fois le même délai avec des pièces annoncées, pour cinq fois plus de mégawatts.",
-      "Toutes les autres pièces ont volé aussi : cellules III-V sur ailes déroulables, radiateurs comme ceux de l'ISS, bus 100 V des gros satellites de télécommunication et propulseurs Hall au xénon. Le coût par MW sur 20 ans est de ~1,9 Md$, le double des designs annoncés. Seule la taille de chaque satellite assemblé est nouvelle.",
-    ],
+    heritageNotes: (f) => {
+      const s = f.study;
+      const counts = DEADLINES_FR.map(([d, w]) => [s.pick(d), w] as const).filter(([p]) => p).map(([p, w]) => `${fmt(p!.nodes, 0)} ${w}`);
+      const iss = s.radiators.length === 1 && s.radiators[0] === "iss_heritage";
+      return [
+        `Tous les designs gagnants sont des **satellites assemblés de ${mwSpan(s.nodeMw)} MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : ${counts.join(", ")}. Chaque module porte au plus ${f.wings} ailes, autant que l'ISS, et chaque choix garde ${f.eolPct} % de ses GPU en vie après ${f.lifeYears} ans : radiateurs vers ${fmt(s.radK[0], 0)}–${fmt(s.radK[1], 0)} K, plus quelques pour cent de GPU de réserve.${iss ? " Les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle." : ""}`,
+        `${s.satellitesOnFront ? "" : "**Aucun satellite d'un seul lancement n'entre dans le front.** "}Le modèle ${f.workload} demande ~${fmt(f.engine.minGpus, 0)} GPU Rubin (~${fmt(f.engine.copyMw, 1)} MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~${fmt(f.engine.laserGap, 0)}× le débit laser disponible.`,
+        `**Les radiations ramènent tous les designs vers ${fmt(s.altKm[0], 0)}–${fmt(s.altKm[1], 0)} km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (${fmt(f.engine.wasteHigh * 100, 0)} % du temps perdu à ${f.engine.highKm} km pour un satellite de ${fmt(f.engine.stationMw, 0)} MW, ${fmt(f.engine.wasteLow * 100, 0)} % à ${f.engine.lowKm} km).`,
+        `Le coût par MW change à peine le long du front (~${bSpan(s.usdPerMw)} par MW sur 20 ans, ~${fmt(s.usdPerMw[1] / f.groundUsdPerMw, 0)}× un data center au sol). L'architecture décide de ce qui est faisable et en combien de temps, pas du coût unitaire.`,
+      ];
+    },
+    beyondNotes: (f) => {
+      const s = f.study;
+      const b = s.biggest;
+      const picks = [...DEADLINES_FR].reverse().map(([d, label]) => [s.pick(d), label] as const).filter(([p]) => p);
+      const first = picks[0];
+      const rest = picks.slice(1).map(([p, label]) => `${label} ${nodesOf(p!)} de ${fmt(p!.node_mw, 0)} MW`);
+      return [
+        `Dès que dépasser l'ISS est un repère et non un mur, ${b ? `un seul satellite assemblé atteint ~${fmt(b.node_mw, 0)} MW (un entraînement en ~${fmt(b.train_days, 0)} jours), où la limite « ${f.biggestLimit} » l'arrête. ` : ""}${first ? `${capital(first[1])}, **${nodesOf(first[0]!)} de ${fmt(first[0]!.node_mw, 0)} MW${first[0]!.nodes > 1 ? " avec DiLoCo" : ""}** ${first[0]!.nodes > 1 ? "reviennent" : "revient"} le moins cher${rest.length ? ` ; ${rest.join(", ")}` : ""}.` : ""}`,
+        "Un essaim de petits satellites portant chacun une copie coûte plus cher, car DiLoCo se dégrade avec des dizaines de répliques. L'autre hypothèse qui tranche : une erreur HBM non corrigible fait-elle planter le travail ? Si non, un seul satellite assemblé peut grandir bien davantage.",
+      ];
+    },
+    flownNotes: (f) => {
+      const s = f.study;
+      const fast = s.fastest;
+      const year = f.flownBoth.map((x) => x.pick(365)).filter((p): p is NonNullable<typeof p> => !!p);
+      const ann = f.announced?.pick(365);
+      const mine = s.pick(365);
+      const nodes = span(year.map((p) => p.nodes));
+      const mw = span(year.map((p) => p.node_mw));
+      return [
+        `Avec seulement des pièces qui ont volé, ${f.gpuName ? `chaque GPU est un **${f.gpuName}**, la seule puce de data center en vente qui a déjà tourné en orbite (un GPU sur Starcloud-1)` : "les GPU sont ceux qui ont déjà tourné en orbite"}. ${fast.train_days > 180 ? "Aucun entraînement dans le budget ne finit en six mois : " : ""}le plus rapide prend ~${fmt(fast.train_days, 0)} jours (${fmt(fast.nodes, 0)} satellite${fast.nodes > 1 ? "s assemblés" : " assemblé"} de ~${fmt(fast.node_mw, 0)} MW, ${busd(fast.cost_busd, 0)}).${year.length ? ` Pour un an, **${nodes[0] === nodes[1] ? fmt(nodes[0], 0) : `${fmt(nodes[0], 0)} à ${fmt(nodes[1], 0)}`} satellites assemblés de ${mwSpan(mw)} MW** vers ${fmt(s.altKm[0], 0)} km coûtent ~${busd(year[0].cost_busd, 0)}${ann && mine ? `, ${fmt(mine.cost_busd / ann.cost_busd, 0)} fois le même délai avec des pièces annoncées, pour ${fmt(mine.fleet_mw / ann.fleet_mw, 0)} fois plus de mégawatts` : ""}.` : ""}`,
+        `Toutes les autres pièces ont volé aussi : cellules III-V sur ailes déroulables, radiateurs comme ceux de l'ISS, bus 100 V des gros satellites de télécommunication et propulseurs Hall au xénon. Le coût par MW sur 20 ans est de ~${bSpan(s.usdPerMw)}${f.announced ? `, ${fmt(s.usdPerMw[1] / f.announced.usdPerMw[1], 1)} fois celui des designs annoncés` : ""}. Seule la taille de chaque satellite assemblé est nouvelle.`,
+      ];
+    },
     edges: "Limites du modèle : les radiations utilisent les ceintures statiques AP8/AE8 et des taux d'erreur mesurés sur un TPU Google, sans éruptions solaires ; le latch-up dû aux rayons cosmiques et la mort des GPU (3 à 12 %/an) sont des estimations, jamais mesurées en orbite ; les radiateurs s'arrêtent à 363 K, où la jonction des GPU atteint 105 °C ; l'assemblage en orbite ne coûte que 12 % de structure en plus.",
     selected: "Design sélectionné",
     designTitle: (n, mw, station) => `${n} ${station ? `satellite${n > 1 ? "s" : ""} assemblé${n > 1 ? "s" : ""}` : `satellite${n > 1 ? "s" : ""}`} de ${mw} MW`,

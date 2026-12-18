@@ -175,7 +175,7 @@ export function limitLabel(l: { id: string; label: string }, sc?: Scenario): str
   return LIMIT_FR[l.id] ?? l.label;
 }
 
-const UNIT_FR: Record<string, string> = { "%/yr": "%/an", hits: "impacts", "hits/yr": "impacts/an", "modules/yr": "modules/an", years: "ans", "B USD": "Md USD" };
+const UNIT_FR: Record<string, string> = { "%/yr": "%/an", hits: "impacts", "hits/yr": "impacts/an", "modules/yr": "modules/an", years: "ans", "B USD": "Md USD", wings: "ailes", days: "jours" };
 export const unit = (u: string) => (isFr() && UNIT_FR[u]) || u;
 
 const NOTE_FR: Record<string, string> = {

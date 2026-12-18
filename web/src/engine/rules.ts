@@ -12,11 +12,14 @@ export const READINESS_MODES: ReadinessMode[] = ["flown", "announced", "prospect
 // ---- Constraints ----------------------------------------------------------------------------
 
 /** Kind of a limit and the verdict modes where it blocks, read from the catalogue (every limit id must be listed). */
-export function constraintRule(cat: Catalog, id: string): { kind: ConstraintKind; blocks: VerdictMode[] } {
+export function constraintRule(cat: Catalog, id: string): { kind: ConstraintKind; blocks: VerdictMode[]; cap: boolean } {
   const r = cat.rules.limits[id];
   if (!r) throw new Error(`Limit "${id}" has no entry in catalog.rules.limits`);
-  return { kind: r.kind, blocks: [...(r.blocks ?? cat.rules.constraint_kinds[r.kind].blocks)] };
+  return { kind: r.kind, blocks: [...(r.blocks ?? cat.rules.constraint_kinds[r.kind].blocks)], cap: !!r.cap };
 }
+
+/** How close a limit is, for sorting and "near a limit": a count cap (8 wings) at or under its value is not near anything. */
+export const closeness = (l: Pick<Limit, "ratio" | "cap">) => (l.cap && l.ratio <= 1 ? 0 : l.ratio);
 
 /** Whether this limit, when exceeded, stops a design in this verdict mode. */
 export const blocksIn = (l: Pick<Limit, "blocks">, mode: VerdictMode) => l.blocks.includes(mode);

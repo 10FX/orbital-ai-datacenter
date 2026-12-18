@@ -13,7 +13,7 @@ from .catalog import Catalog, find
 from .orbit import debris_losses_per_year, neighbour_distance_km
 from .radiation import restart_waste
 from .reliability import mean_capacity
-from .rules import classify
+from .rules import classify, closeness
 from .satellite import evaluate_satellite
 
 INF = float("inf")
@@ -177,6 +177,7 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
             "wings",
             False,
             "Wings on one satellite (on each module of an assembled one); the ISS flies eight.",
+            approx=False,
         ),
         _lim(
             "deployed_area",
@@ -552,7 +553,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         _lim("budget", "Budget", "economics", total / 1e9, sc["budget_usd"] / 1e9, "B USD", True, "Hardware + launch + operations."),
     ]
     classify(limits, cat)
-    limits.sort(key=lambda lim: -lim["ratio"])
+    limits.sort(key=lambda lim: -closeness(lim))
     return {
         "sat": sat,
         "node": node,

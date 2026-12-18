@@ -1,8 +1,8 @@
-import { presets } from "../engine/catalog";
+import { catalog, presets } from "../engine/catalog";
 import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
 import { busd, fmt } from "../format";
 import { t } from "../i18n";
-import { archetype } from "../i18n/domain";
+import { archetype, itemName, paretoLimit } from "../i18n/domain";
 
 // Output of `orbitalsim optimise` (engine/src/orbitalsim/constellation.py).
 export interface Design {
@@ -25,6 +25,8 @@ export interface Design {
   launch_years: number;
   kg_per_kw: number;
   run_cost_busd: number | null;
+  /** Cost per MW of compute over 20 years, USD. */
+  usd_per_mw_20y: number;
   altitude_km?: number;
   on_2d_front: boolean;
   patch: Record<string, unknown>;
@@ -79,4 +81,98 @@ export function designScenario(data: ParetoData, d: Design): Scenario {
   sc.name = t.pareto.optimisedName(d.nodes, fmt(d.node_mw, 1), type);
   sc.description = t.pareto.optimisedDesc(archetype(d.archetype), fmt(d.train_days, 0), busd(d.cost_busd));
   return sc;
+}
+
+/** What one published study says, read from the JSON so the notes never carry hand-typed numbers. */
+export interface FrontFacts {
+  /** The cheapest design reaching a deadline (one of the study's highlights), if any. */
+  pick: (days: number) => Design | null;
+  /** Node power across the highlighted picks, MW. */
+  nodeMw: [number, number];
+  /** Node count across the highlighted picks. */
+  nodes: [number, number];
+  /** Altitude across the 2-D front (cost vs days), km. */
+  altKm: [number, number];
+  /** Cost per MW over 20 years across the picks, USD. */
+  usdPerMw: [number, number];
+  /** Radiator temperature across the picks, K. */
+  radK: [number, number];
+  /** Radiators the picks use (catalogue ids). */
+  radiators: string[];
+  /** GPUs the picks use (catalogue ids). */
+  gpus: string[];
+  /** The biggest single node of the study (one satellite, assembled or not), and the fastest design. */
+  biggest: Design | null;
+  fastest: Design;
+  /** Whether any single-launch satellite design is on the 2-D front. */
+  satellitesOnFront: boolean;
+}
+
+const span = (xs: number[]): [number, number] => {
+  const v = xs.filter((x) => Number.isFinite(x));
+  return v.length ? [Math.min(...v), Math.max(...v)] : [NaN, NaN];
+};
+
+export function frontFacts(d: ParetoData, mode: VerdictMode, readiness: ReadinessMode): FrontFacts | null {
+  if (!d.readiness[readiness]) return null;
+  const m = paretoMode(d, mode, readiness);
+  const picks = m.highlights.map((h) => m.designs[h.index]);
+  const scs = picks.map((x) => designScenario(d, x));
+  const singles = m.designs.filter((x) => x.nodes === 1);
+  return {
+    pick: (days) => {
+      const h = m.highlights.find((x) => x.label.includes(`≤ ${days} days`));
+      return h ? m.designs[h.index] : null;
+    },
+    nodeMw: span(picks.map((x) => x.node_mw)),
+    nodes: span(picks.map((x) => x.nodes)),
+    altKm: span(m.designs.filter((x) => x.on_2d_front).map((x) => x.altitude_km ?? NaN)),
+    usdPerMw: span(picks.map((x) => x.usd_per_mw_20y)),
+    radK: span(scs.map((s) => s.satellite.radiator_temp_k)),
+    radiators: [...new Set(scs.map((s) => s.satellite.radiator))],
+    gpus: [...new Set(scs.map((s) => s.satellite.gpu))],
+    biggest: singles.length ? singles.reduce((a, b) => (b.node_mw > a.node_mw ? b : a)) : null,
+    fastest: m.designs.reduce((a, b) => (b.train_days < a.train_days ? b : a)),
+    satellitesOnFront: m.designs.some((x) => x.on_2d_front && x.node_type === "satellite"),
+  };
+}
+
+/** Everything the "What the front says" notes quote: the study shown, its twins, and a few engine figures. */
+export interface NoteFacts {
+  study: FrontFacts;
+  /** The same verdict mode with announced parts (for the flown notes' comparison). */
+  announced: FrontFacts | null;
+  /** The flown study in both verdict modes (its picks span both). */
+  flownBoth: FrontFacts[];
+  /** Label of the limit that stops the biggest single node. */
+  biggestLimit: string;
+  /** Name of the only GPU the picks use, when there is one. */
+  gpuName: string | null;
+  workload: string;
+  engine: { minGpus: number; copyMw: number; laserGap: number; stationMw: number; wasteHigh: number; wasteLow: number; highKm: number; lowKm: number };
+  wings: number;
+  eolPct: number;
+  lifeYears: number;
+  groundUsdPerMw: number;
+}
+
+/** Every figure the optimiser's notes quote, from the published study and a few engine evaluations
+ *  (site/figures.ts noteFigures): nothing in the notes is typed by hand. Null when the file lacks that study. */
+export function noteFacts(d: ParetoData, mode: VerdictMode, ready: ReadinessMode, engine: NoteFacts["engine"]): NoteFacts | null {
+  const study = frontFacts(d, mode, ready);
+  if (!study) return null;
+  const gpus = study.gpus.map((id) => catalog.gpus.find((g) => g.id === id)?.name ?? id);
+  return {
+    study,
+    announced: frontFacts(d, mode, "announced"),
+    flownBoth: (["heritage", "beyond_heritage"] as VerdictMode[]).map((v) => frontFacts(d, v, "flown")).filter((x): x is FrontFacts => !!x),
+    biggestLimit: study.biggest?.closest_limit ? paretoLimit(study.biggest.closest_limit) : "",
+    gpuName: gpus.length === 1 ? gpus[0].replace(/\s*\(.*?\)\s*/g, " ").trim() : null,
+    workload: itemName(d.workload),
+    engine,
+    wings: catalog.limits.max_solar_wings ?? 8,
+    eolPct: Math.round(catalog.limits.min_eol_capacity * 100),
+    lifeYears: designScenario(d, paretoMode(d, mode, ready).designs[0]).satellite.lifetime_years,
+    groundUsdPerMw: catalog.economics.ground_usd_per_mw_20y,
+  };
 }

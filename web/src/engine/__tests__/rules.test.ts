@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { catalog, presets, projects } from "../catalog";
 import { evaluateScenario, firstHardWall, scalingWalls } from "../scenario";
-import { allowedIds, constraintRule, partReadiness, satisfies, scenarioReadiness, searchParts, verdict } from "../rules";
+import { allowedIds, closeness, constraintRule, partReadiness, satisfies, scenarioReadiness, searchParts, verdict } from "../rules";
 import type { Scenario } from "../types";
 
 const preset = (id: string) => structuredClone(presets.find((p) => p.id === id)!) as Scenario;
@@ -112,5 +112,18 @@ describe("solar wing count", () => {
     const old = preset("biggest_starship");
     old.satellite.solar_wings = 12;
     expect(evaluateScenario(old, catalog).limits.find((l) => l.id === "solar_wing_count")!.ratio).toBeCloseTo(1.5, 9);
+  });
+  test("eight wings, the cap reached, is not 'near a limit': it sorts below the others until exceeded", () => {
+    const sc = preset("ref_100kw");
+    sc.satellite.solar_wings = catalog.limits.max_solar_wings!;
+    const at = evaluateScenario(sc, catalog).limits;
+    const w = at.find((l) => l.id === "solar_wing_count")!;
+    expect(w.cap).toBe(true);
+    expect(closeness(w)).toBe(0);
+    expect(at[0].id).not.toBe("solar_wing_count");
+    expect(at.at(-1)!.id).toBe("solar_wing_count");
+    sc.satellite.solar_wings = catalog.limits.max_solar_wings! + 1;
+    const over = evaluateScenario(sc, catalog).limits.find((l) => l.id === "solar_wing_count")!;
+    expect(closeness(over)).toBe(over.ratio);
   });
 });

@@ -5036,7 +5036,7 @@
     }
   ],
   "rules": {
-    "$comment": "Rules shared by both engines and all three searches (grid, NSGA-II in TypeScript and in Python): which parts a readiness mode allows, and which limits block a design in each verdict mode.",
+    "$comment": "Rules shared by both engines and all three searches (grid, NSGA-II in TypeScript and in Python): which parts a readiness mode allows, and which limits block a design in each verdict mode. A limit marked `cap` is a count allowed up to its value (8 wings): reaching it is allowed and is not 'near a limit', so it sorts below the others until it is exceeded.",
     "readiness": {
       "default": "announced",
       "order": [
@@ -5102,7 +5102,7 @@
       "exclude_from_search": [
         "future_200"
       ],
-      "exclude_why": "future_200 is a launch-price scenario, not a vehicle: the optimisers leave it out; the grid's '2030s launch prices' switch adds it on purpose."
+      "exclude_why": "future_200 is a launch-price scenario, not a vehicle: the optimisers leave it out; the grid's '2030s launch prices' switch adds it on purpose, in every readiness mode (a price what-if, not hardware)."
     },
     "verdict_modes": {
       "beyond_heritage": {
@@ -5203,7 +5203,8 @@
         "kind": "design"
       },
       "solar_wing_count": {
-        "kind": "design"
+        "kind": "design",
+        "cap": true
       },
       "propellant": {
         "kind": "design"

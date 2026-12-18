@@ -7,7 +7,7 @@ import { debrisLossesPerYear, lethalDebrisCm, neighbourDistanceKm } from "./orbi
 import { find } from "./catalog";
 import { restartWaste, type RestartWaste } from "./radiation";
 import { meanCapacity } from "./reliability";
-import { constraintRule } from "./rules";
+import { closeness, constraintRule } from "./rules";
 
 export interface ScenarioResult {
   sat: SatelliteResult;
@@ -54,7 +54,7 @@ function lim(
   scales: boolean, detail: string, approx = true, inverse = false,
 ): Limit {
   const ratio = inverse ? (value > 0 ? limit / value : Infinity) : limit > 0 ? value / limit : Infinity;
-  return { id, label, group, value, limit, unit, ratio, scales, detail, approx, soft: false, kind: "physics", blocks: [] };
+  return { id, label, group, value, limit, unit, ratio, scales, detail, approx, soft: false, kind: "physics", blocks: [], cap: false };
 }
 
 /** Each limit gets its kind and the verdict modes where it blocks (catalog.rules); soft = not blocking by default. */
@@ -64,6 +64,7 @@ function classify(limits: Limit[], cat: Catalog): Limit[] {
     l.kind = r.kind;
     l.blocks = r.blocks;
     l.soft = !r.blocks.includes("beyond_heritage");
+    l.cap = r.cap;
   }
   return limits;
 }
@@ -125,7 +126,7 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
     lim("radiator_stiffness", "Radiator wing stiffness", "structure", sat.geometry.rad_mode_hz, L.min_first_mode_hz, "Hz", true,
       "Same law for the deployable radiators.", true, true),
     lim("solar_wing_count", "Solar wings per satellite", "structure", sc.satellite.solar_wings, L.max_solar_wings ?? Infinity, "wings", false,
-      `${sc.satellite.solar_wings} wings on this satellite (on each module, when it is assembled in orbit). The ISS, the most winged spacecraft, flies ${L.max_solar_wings ?? 8}: more would crowd the masts and shade each other. An assembled satellite has no cap on its total, each module brings its own.`),
+      `${sc.satellite.solar_wings} wings on this satellite (on each module, when it is assembled in orbit). The ISS, the most winged spacecraft, flies ${L.max_solar_wings ?? 8}: more would crowd the masts and shade each other. An assembled satellite has no cap on its total, each module brings its own.`, false),
     lim("deployed_area", "Deployed area vs. heritage", "structure", sat.area_m2.total, L.max_deployed_area_heritage_m2, "m²", true,
       "Largest area ever deployed in orbit is the ISS (~3,000 m² of arrays). Beyond it, nothing has been designed or flown."),
     lim("junction_temp", "GPU junction temperature", "thermal", sat.thermal.junction_k - 273.15, sat.thermal.junction_max_k - 273.15, "°C", false,
@@ -328,7 +329,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   );
 
   classify(limits, cat);
-  limits.sort((a, b) => b.ratio - a.ratio);
+  limits.sort((a, b) => closeness(b) - closeness(a));
   return {
     sat, node, fleet,
     workload: {

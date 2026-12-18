@@ -65,6 +65,7 @@ function useAnswer() {
 
 function answerFigures(d: ParetoData) {
   const a = frontPick(d, 60);
+  if (!a) return null;
   // What the claim about the parts may say: the readiness of every part this pick flies.
   const ready = scenarioReadiness(a.sc, catalog);
   const short = (x: PartReadiness) => itemName({ id: x.id, name: x.name }).replace(/\s*\(.*\)$/, "");
@@ -72,7 +73,7 @@ function answerFigures(d: ParetoData) {
   const names = notFlown.length > 3 ? `${notFlown.slice(0, 3).join(", ")}…` : notFlown.join(", ");
   return { ...a, parts: t.answer.parts(ready.mode, names), href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(a.sc)))}` };
 }
-type Answer = ReturnType<typeof answerFigures> | null;
+type Answer = ReturnType<typeof answerFigures>;
 
 function Nav() {
   const [solid, setSolid] = useState(false);

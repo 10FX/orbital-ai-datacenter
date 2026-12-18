@@ -8,6 +8,7 @@ import type { Scenario } from "../engine/types";
 import { debrisFlux, lethalDebrisCm } from "../engine/orbit";
 import type { Assembly, AssemblyResult, Check } from "../assembly/model";
 import { fmt } from "../format";
+import { tr } from "../i18n/tr";
 
 export type Txt = [string, string];
 export interface Step { label: Txt; value: string }
@@ -305,10 +306,10 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
         why: T("A run needs every node: it starts when the last one is launched and must end before the first one retires. Deploying for years eats into the life of the first satellites. Renewals replace the whole fleet at end of life, so the window grows, and each one is paid in the total cost.", "L'entraînement a besoin de tous les nœuds : il commence quand le dernier est lancé et doit finir avant que le premier soit retiré. Déployer pendant des années ronge la vie des premiers satellites. Les renouvellements remplacent toute la flotte en fin de vie : la fenêtre s'allonge, et chacun est payé dans le coût total."),
         formula: ["window = 365.25 × max(0, life × (1 + renewals) − years of launches)", "ratio = training days / window"],
         steps: [
-          S("Training", "Entraînement", lim ? `${n(lim.value, 0)} days` : "—"),
-          S("Life of each satellite", "Vie de chaque satellite", `${s.lifetime_years} years${renewals > 0 ? ` × (1 + ${renewals} renewal${renewals > 1 ? "s" : ""}) = ${n(life, 0)} years` : ""}`),
+          S("Training", "Entraînement", lim ? `${n(lim.value, 0)} ${tr("days", "jours")}` : "—"),
+          S("Life of each satellite", "Vie de chaque satellite", `${s.lifetime_years} ${tr("years", "ans")}${renewals > 0 ? ` × (1 + ${renewals} ${tr(renewals > 1 ? "renewals" : "renewal", renewals > 1 ? "renouvellements" : "renouvellement")}) = ${n(life, 0)} ${tr("years", "ans")}` : ""}`),
           S("Years of launches", "Années de lancements", n(r.fleet.launch_years, r.fleet.launch_years < 1 ? 2 : 1)),
-          S("Window", "Fenêtre", lim ? `${n(lim.limit, 0)} days` : "—"),
+          S("Window", "Fenêtre", lim ? `${n(lim.limit, 0)} ${tr("days", "jours")}` : "—"),
         ],
         levers: T("More nodes or GPUs (a shorter run), a faster launcher, a longer life, or paid renewals of the fleet.", "Plus de nœuds ou de GPU (un entraînement plus court), un lanceur plus rapide, une vie plus longue, ou des renouvellements payés de la flotte."),
         caveat: T("Assumes every node is needed from start to finish; an elastic run could start on part of the fleet.", "Suppose que tous les nœuds sont nécessaires du début à la fin ; un entraînement élastique pourrait commencer sur une partie de la flotte."),

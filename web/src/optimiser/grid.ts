@@ -22,7 +22,7 @@ export interface GridQuery {
   heritage: boolean;
   /** Leave out chips their makers do not sell. */
   merchantOnly: boolean;
-  /** Also try launch prices that are only projected (mid-2030s), when the readiness mode allows a concept launcher. */
+  /** Also try launch prices that are only projected (mid-2030s): an economic what-if, added in every readiness mode. */
   futureLaunch?: boolean;
   /** Parts allowed (catalog.rules.readiness): flown, announced (default) or prospective. Applies to every part, GPUs and auxiliaries included. */
   readiness?: ReadinessMode;
@@ -119,9 +119,9 @@ export function* scenarios(c: CaseId, q: GridQuery): Generator<{ tech: Tech; sc:
   const isls = catalog.isl_terminals.filter((t) => okIsl.has(t.id)).filter((t) => (c === "formation" ? t.range_km < 50 : t.range_km >= 50)).map((t) => t.id);
   const solars = [...ok("solar")];
   const radiators = [...ok("radiators")];
-  // Launch-price scenarios (exclude_from_search) only with the 2030s switch, and only where the mode allows them.
-  const skip = new Set(catalog.rules.readiness.exclude_from_search);
-  const launchers = [...ok("launchers", false)].filter((id) => q.futureLaunch || !skip.has(id));
+  // Launch-price scenarios (exclude_from_search) are economic what-ifs, not hardware: the 2030s switch adds them in every readiness mode.
+  const prices = catalog.launchers.filter((l) => catalog.rules.readiness.exclude_from_search.includes(l.id)).map((l) => l.id);
+  const launchers = [...ok("launchers"), ...(q.futureLaunch ? prices : [])];
   const pmad = [...ok("pmad")][0];
   const thruster = [...ok("thrusters")][0];
   const sizes = station ? SIZES_CELL : SIZES_SAT;

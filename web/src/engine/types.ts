@@ -280,6 +280,8 @@ export interface Limit {
   kind: ConstraintKind;
   /** Verdict modes in which a ratio above 1 blocks the design. */
   blocks: VerdictMode[];
+  /** A count allowed up to its value (8 wings): reaching it is not being near a limit. */
+  cap: boolean;
 }
 
 export type ConstraintKind = "physics" | "design" | "heritage" | "programme";
@@ -303,7 +305,7 @@ export interface Rules {
   verdict_modes: Record<VerdictMode, { en: string; fr: string; about: string; about_fr: string }>;
   constraint_kinds: Record<ConstraintKind, { blocks: VerdictMode[]; en: string; fr: string; about: string; about_fr: string }>;
   /** Kind of each limit id; blocks/why only where a limit differs from its kind. */
-  limits: Record<string, { kind: ConstraintKind; blocks?: VerdictMode[]; why?: string; why_fr?: string }>;
+  limits: Record<string, { kind: ConstraintKind; blocks?: VerdictMode[]; cap?: boolean; why?: string; why_fr?: string }>;
 }
 
 /** A known orbital AI-compute project (data/projects.json). */

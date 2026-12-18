@@ -35,7 +35,7 @@ from .catalog import Catalog, load_catalog
 from .rules import blocks_in, resolve_mode, search_parts, verdict, verdict_mode
 from .scenario import evaluate_scenario
 
-# Most wings one satellite (or one module of an assembled satellite) may carry: rule ``solar_wing_count``.
+# Fewest wings the search tries; the most comes from rule ``solar_wing_count`` (limits.max_solar_wings).
 MIN_WINGS = 2
 
 

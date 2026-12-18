@@ -8,6 +8,7 @@ import pytest
 from orbitalsim import evaluate_satellite, evaluate_scenario, load_catalog, load_presets, scaling_walls
 from orbitalsim.optimize import explore, pareto
 from orbitalsim.orbit import eclipse_fraction, sso_inclination_deg
+from orbitalsim.rules import closeness
 
 CAT = load_catalog()
 PRESETS = {p["id"]: p for p in load_presets()}
@@ -96,8 +97,9 @@ def test_constellation_sync_is_bandwidth_bound():
 def test_every_preset_is_finite_and_sorted(pid):
     r = evaluate_scenario(PRESETS[pid], CAT)
     assert math.isfinite(r["sat"]["mass_kg"]["total"]) and r["sat"]["mass_kg"]["total"] > 0
-    ratios = [lim["ratio"] for lim in r["limits"]]
-    assert ratios == sorted(ratios, reverse=True)
+    # Sorted by closeness: a count allowed up to its cap (8 wings) reached exactly is not "near a limit".
+    near = [closeness(lim) for lim in r["limits"]]
+    assert near == sorted(near, reverse=True)
     assert sum(v for k, v in r["sat"]["mass_kg"].items() if k != "total") == pytest.approx(r["sat"]["mass_kg"]["total"])
 
 

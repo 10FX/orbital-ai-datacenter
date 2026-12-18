@@ -256,8 +256,9 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
     if (!boot.fresh) return;
     let live = true;
     loadPareto().then((d) => {
-      if (!live) return;
-      const sc = { ...frontPick(d, 60).sc, workload: model, id: undefined };
+      const pick = frontPick(d, 60);
+      if (!live || !pick) return;
+      const sc = { ...pick.sc, workload: model, id: undefined };
       const g = { ...newGroup(sc, autoName(sc), 0), auto: true };
       setSt((s) => (s.groups.length === 1 && s.groups[0].key === boot.st.groups[0].key ? { ...s, groups: [g] } : s));
       setSel((k) => (k === boot.st.groups[0].key ? g.key : k));

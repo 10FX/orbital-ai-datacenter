@@ -92,7 +92,7 @@ const DOSE_MM = 10;
 /** One pick of a published study: the cheapest design that trains within `days`. Throws if the study has none. */
 function pick(d: ParetoData, days: 60 | 100 | 180 | 365, readiness: ReadinessMode, mode: VerdictMode) {
   const p = frontPick(d, days, readiness, mode);
-  if (!(p.days <= days * 1.001)) throw new Error(`docFigures: the ${readiness}/${mode} study has no design within ${days} days`);
+  if (!p || !(p.days <= days * 1.001)) throw new Error(`docFigures: the ${readiness}/${mode} study has no design within ${days} days`);
   const m = paretoMode(d, mode, readiness);
   const h = m.highlights.find((x) => new RegExp(`≤ ${days} days`).test(x.label))!;
   return { ...p, closest: m.designs[h.index].closest_limit, design: m.designs[h.index] };

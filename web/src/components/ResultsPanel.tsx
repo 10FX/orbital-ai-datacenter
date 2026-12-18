@@ -7,6 +7,7 @@ import Seg from "../ui/Seg";
 import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR, limitDetail, limitLabel, unit as tunit, itemName } from "../i18n/domain";
 import { catalog } from "../engine/catalog";
+import { closeness } from "../engine/rules";
 import { tr } from "../i18n/tr";
 import { explainLimit } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
@@ -78,7 +79,7 @@ function Stat({ v, l }: { v: string; l: string }) {
 /** Whether the satellite holds physically, in one word and a colour: the builder's headline, also shown in the phone summary bar. */
 export function satVerdict(r: ScenarioResult): { status: "ok" | "warn" | "bad"; label: string } {
   const physical = r.limits.filter((l) => !MISSION.has(l.id));
-  const first = physical.reduce<Limit | null>((m, l) => (!m || l.ratio > m.ratio ? l : m), null);
+  const first = physical.reduce<Limit | null>((m, l) => (!m || closeness(l) > closeness(m) ? l : m), null);
   const hardFail = physical.find((l) => l.ratio > 1 && !l.soft);
   const softFail = physical.find((l) => l.ratio > 1 && l.soft);
   const status = hardFail ? "bad" : softFail || (first && first.ratio > 0.8) ? "warn" : "ok";
@@ -95,7 +96,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
   // The verdict says whether the satellite holds physically. Whether it can train the chosen model is a mission question,
   // answered on its own line (and on the Orbit page, where satellites are flown together).
   const physical = r.limits.filter((l) => !MISSION.has(l.id));
-  const first = physical.reduce<Limit | null>((m, l) => (!m || l.ratio > m.ratio ? l : m), null);
+  const first = physical.reduce<Limit | null>((m, l) => (!m || closeness(l) > closeness(m) ? l : m), null);
   const hardFail = physical.find((l) => l.ratio > 1 && !l.soft);
   const fit = r.limits.find((l) => l.id === "model_fit" && l.ratio > 1);
   const days = r.workload.train_days;

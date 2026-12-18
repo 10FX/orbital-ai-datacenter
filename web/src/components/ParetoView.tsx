@@ -3,7 +3,8 @@ import { catalog } from "../engine/catalog";
 import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
 import { busd, fmt } from "../format";
 import Seg from "../ui/Seg";
-import { designScenario, loadPareto, paretoMode, paretoReadiness, type ParetoData } from "./pareto";
+import { designScenario, loadPareto, noteFacts, paretoMode, paretoReadiness, type ParetoData } from "./pareto";
+import { noteFigures } from "../site/figures";
 import { getLang, rich, t } from "../i18n";
 import { archetype, highlightLabel, itemName, paretoLimit } from "../i18n/domain";
 
@@ -46,11 +47,13 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
   const m = data && ready ? paretoMode(data, mode, ready) : undefined;
   const pts = useMemo(() => (m ? m.designs.filter((d) => d.train_days <= 1000) : []), [m]);
   useEffect(() => setSel((m?.highlights[1] ?? m?.highlights[0])?.index ?? null), [m]);
+  const engineNotes = useMemo(() => noteFigures(), []);
+  const facts = useMemo(() => (data && ready ? noteFacts(data, mode, ready, engineNotes) : null), [data, ready, mode, engineNotes]);
 
-  if (!data || !m || !ready) return <div className="pareto-loading muted">{t.pareto.loading}</div>;
+  if (!data || !m || !ready || !facts) return <div className="pareto-loading muted">{t.pareto.loading}</div>;
   const fr = getLang() === "fr";
   const readyLabel = (r: ReadinessMode) => (fr ? catalog.rules.readiness.modes[r].fr : catalog.rules.readiness.modes[r].en);
-  const notes = ready === "flown" ? t.pareto.flownNotes : mode === "heritage" ? t.pareto.heritageNotes : t.pareto.beyondNotes;
+  const notes = (ready === "flown" ? t.pareto.flownNotes : mode === "heritage" ? t.pareto.heritageNotes : t.pareto.beyondNotes)(facts);
 
   const xs = [10, 1000];
   const costs = pts.map((d) => d.cost_busd);

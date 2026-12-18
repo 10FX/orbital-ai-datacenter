@@ -1,4 +1,14 @@
 // English dictionary. fr.ts must have the same shape (checked by TypeScript).
+import type { NoteFacts } from "../components/pareto";
+import { busd, fmt } from "../format";
+
+// The optimiser notes read every number from the published JSON (point 6: nothing typed by hand).
+const span = (xs: number[]): [number, number] => [Math.min(...xs), Math.max(...xs)];
+const mwSpan = ([a, b]: [number, number]) => (Math.abs(a - b) < 0.5 ? fmt(a, 0) : `${fmt(a, 0)}–${fmt(b, 0)}`);
+const nodesOf = (p: { nodes: number }) => (p.nodes === 1 ? "one" : fmt(p.nodes, 0));
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+const DEADLINES_EN: [number, string][] = [[365, "for a year"], [180, "for six months"], [100, "for 100 days"], [60, "for two months"]];
+const bSpan = ([a, b]: [number, number]) => (Math.abs(a - b) < 0.05e9 ? `$${fmt(a / 1e9, 1)} B` : `$${fmt(a / 1e9, 1)}–${fmt(b / 1e9, 1)} B`);
 const en = {
   meta: {
     landingTitle: "Orbital · AI data centers in space",
@@ -283,20 +293,41 @@ const en = {
     xAxis: "Days to train (log)",
     yAxis: "Total cost over 5 years (log)",
     frontTitle: "What the front says",
-    heritageNotes: [
-      "Every winning design is a set of **assembled satellites of 2–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: about 7 for a year and 9 for six months, where the lasers come close (each node sends ~1 Tbit/s of 4-bit outer gradients), 10 for 100 days, 25 for two months, where the launch cadence binds. Each module carries eight wings, as many as the ISS, and every pick sits on the GPU wear limit (75 % alive after 5 years): radiators at ~355–358 K instead of 363 K, plus a few percent of spare GPUs. The radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
-      "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~70× the laser bandwidth available.",
-      "**Radiation pulls every design down to ~420–540 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW satellite, under 10 % at 420 km).",
-      "Cost per MW hardly changes along the front (~$0.9 B per MW over 20 years, ~3× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.",
-    ],
-    beyondNotes: [
-      "Once size past the ISS is a marker rather than a wall, a single assembled satellite reaches ~75 MW (a run in ~80 days), where it gets too wide to stay rigid. For two months **five of 21 MW with DiLoCo** are cheapest, the launch cadence binding; for 100 days one of 59 MW, for six months one of 33 MW, for a year one of 16 MW.",
-      "A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an uncorrectable HBM error crashes the job is the other deciding assumption: if not, a single assembled satellite can grow much larger.",
-    ],
-    flownNotes: [
-      "With flown parts only, every GPU is an **H100**, the only data-centre chip on sale that has already run in orbit (one GPU on Starcloud-1). No run within the budget ends in six months: the fastest takes ~280 days (10 assembled satellites of ~12 MW, $84 B). For a year, **12 to 17 assembled satellites of 5–7 MW** at ~400 km cost ~$41 B, eleven times the same deadline with announced parts, for five times the megawatts.",
-      "Every other part has flown too: III-V cells on roll-out wings, ISS-style radiators, the 100 V bus of large telecom satellites and xenon Hall thrusters. Cost per MW over 20 years is ~$1.9 B, twice the announced designs. Only the size of each assembled satellite is new.",
-    ],
+    heritageNotes: (f: NoteFacts) => {
+      const s = f.study;
+      const counts = DEADLINES_EN.map(([d, w]) => [s.pick(d), w] as const).filter(([p]) => p).map(([p, w]) => `${fmt(p!.nodes, 0)} ${w}`);
+      const iss = s.radiators.length === 1 && s.radiators[0] === "iss_heritage";
+      return [
+        `Every winning design is a set of **assembled satellites of ${mwSpan(s.nodeMw)} MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: ${counts.join(", ")}. Each module carries at most ${f.wings} wings, as many as the ISS, and every pick keeps ${f.eolPct} % of its GPUs alive after ${f.lifeYears} years: radiators at ~${fmt(s.radK[0], 0)}–${fmt(s.radK[1], 0)} K, plus a few percent of spare GPUs.${iss ? " The radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale." : ""}`,
+        `${s.satellitesOnFront ? "" : "**No single-launch satellite makes the front.** "}The ${f.workload} model needs ~${fmt(f.engine.minGpus, 0)} Rubin GPUs (~${fmt(f.engine.copyMw, 1)} MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~${fmt(f.engine.laserGap, 0)}× the laser bandwidth available.`,
+        `**Radiation pulls every design down to ~${fmt(s.altKm[0], 0)}–${fmt(s.altKm[1], 0)} km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (${fmt(f.engine.wasteHigh * 100, 0)} % of the time lost at ${f.engine.highKm} km for a ${fmt(f.engine.stationMw, 0)} MW satellite, ${fmt(f.engine.wasteLow * 100, 0)} % at ${f.engine.lowKm} km).`,
+        `Cost per MW hardly changes along the front (~${bSpan(s.usdPerMw)} per MW over 20 years, ~${fmt(s.usdPerMw[1] / f.groundUsdPerMw, 0)}× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.`,
+      ];
+    },
+    beyondNotes: (f: NoteFacts) => {
+      const s = f.study;
+      const b = s.biggest;
+      const picks = [...DEADLINES_EN].reverse().map(([d, label]) => [s.pick(d), label] as const).filter(([p]) => p);
+      const first = picks[0];
+      const rest = picks.slice(1).map(([p, label]) => `${label} ${nodesOf(p!)} of ${fmt(p!.node_mw, 0)} MW`);
+      return [
+        `Once size past the ISS is a marker rather than a wall, ${b ? `a single assembled satellite reaches ~${fmt(b.node_mw, 0)} MW (a run in ~${fmt(b.train_days, 0)} days), where ${f.biggestLimit.toLowerCase()} stops it. ` : ""}${first ? `${capital(first[1])} **${nodesOf(first[0]!)} of ${fmt(first[0]!.node_mw, 0)} MW${first[0]!.nodes > 1 ? " with DiLoCo" : ""}** ${first[0]!.nodes > 1 ? "are" : "is"} cheapest${rest.length ? `; ${rest.join(", ")}` : ""}.` : ""}`,
+        "A swarm of small satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an uncorrectable HBM error crashes the job is the other deciding assumption: if not, a single assembled satellite can grow much larger.",
+      ];
+    },
+    flownNotes: (f: NoteFacts) => {
+      const s = f.study;
+      const fast = s.fastest;
+      const year = f.flownBoth.map((x) => x.pick(365)).filter((p): p is NonNullable<typeof p> => !!p);
+      const ann = f.announced?.pick(365);
+      const mine = s.pick(365);
+      const nodes = span(year.map((p) => p.nodes));
+      const mw = span(year.map((p) => p.node_mw));
+      return [
+        `With flown parts only, ${f.gpuName ? `every GPU is an **${f.gpuName}**, the only data-centre chip on sale that has already run in orbit (one GPU on Starcloud-1)` : "the GPUs are those that have already run in orbit"}. ${fast.train_days > 180 ? "No run within the budget ends in six months: " : ""}the fastest takes ~${fmt(fast.train_days, 0)} days (${fmt(fast.nodes, 0)} assembled satellite${fast.nodes > 1 ? "s" : ""} of ~${fmt(fast.node_mw, 0)} MW, ${busd(fast.cost_busd, 0)}).${year.length ? ` For a year, **${nodes[0] === nodes[1] ? fmt(nodes[0], 0) : `${fmt(nodes[0], 0)} to ${fmt(nodes[1], 0)}`} assembled satellites of ${mwSpan(mw)} MW** at ~${fmt(s.altKm[0], 0)} km cost ~${busd(year[0].cost_busd, 0)}${ann && mine ? `, ${fmt(mine.cost_busd / ann.cost_busd, 0)} times the same deadline with announced parts, for ${fmt(mine.fleet_mw / ann.fleet_mw, 0)} times the megawatts` : ""}.` : ""}`,
+        `Every other part has flown too: III-V cells on roll-out wings, ISS-style radiators, the 100 V bus of large telecom satellites and xenon Hall thrusters. Cost per MW over 20 years is ~${bSpan(s.usdPerMw)}${f.announced ? `, ${fmt(s.usdPerMw[1] / f.announced.usdPerMw[1], 1)} times the announced designs` : ""}. Only the size of each assembled satellite is new.`,
+      ];
+    },
     edges: "Model edges: radiation uses static AP8/AE8 belts and error rates measured on a Google TPU, without solar flares; cosmic-ray latch-up and GPU deaths (3-12 %/yr) are estimates, never measured in orbit; radiators stop at 363 K where the GPU junction reaches 105 °C; in-orbit assembly has no cost beyond 12 % of extra structure.",
     selected: "Selected design",
     designTitle: (n: number, mw: string, station: boolean) =>
