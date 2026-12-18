@@ -3,7 +3,7 @@
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
 import { designScenario, paretoMode, type ParetoData } from "../components/pareto";
-import type { ReadinessMode } from "../engine/types";
+import type { ReadinessMode, VerdictMode } from "../engine/types";
 
 export const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
 export const LOW_KM = 420;
@@ -61,9 +61,9 @@ export function keyFigures() {
 export type KeyFigures = ReturnType<typeof keyFigures>;
 
 /** One design of the optimiser's front (parts of the given readiness, default the file's: flown or announced;
- *  heritage size limits shown but not blocking), re-evaluated live. */
-export function frontPick(d: ParetoData, days: 60 | 100 | 180 | 365, readiness: ReadinessMode = d.default_readiness) {
-  const m = paretoMode(d, "beyond_heritage", readiness);
+ *  verdict default beyond heritage: heritage size limits shown but not blocking), re-evaluated live. */
+export function frontPick(d: ParetoData, days: 60 | 100 | 180 | 365, readiness: ReadinessMode = d.default_readiness, mode: VerdictMode = "beyond_heritage") {
+  const m = paretoMode(d, mode, readiness);
   const pick = m.highlights.find((h) => new RegExp(`≤ ${days} days`).test(h.label)) ?? m.highlights[0];
   const sc = designScenario(d, m.designs[pick.index]);
   const r = evaluateScenario(sc, catalog);
