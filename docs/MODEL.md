@@ -231,3 +231,60 @@ What it means: the *ranking* of the walls is robust (wing stiffness and launch m
 - Radiation: AP8/AE8 are static 1970s-era models (AP9/AE9 give somewhat different numbers); no solar flares; cosmic-ray latch-up is a single estimated rate scaled by inclination (no public heavy-ion test of a recent GPU); single-event rates come from one Google TPU test and are applied to NVIDIA parts; sphere shielding geometry.
 - Wear: GPU failure rates in orbit are a scenario (3-12 %/yr), not a measurement. Pumps, switches, power units and terminals other than lasers are assumed redundant; restarts after radiation crashes are not counted as thermal cycles; atomic-oxygen erosion uses the drag atmosphere (near solar maximum).
 - No cost for in-orbit assembly beyond the 12 % structure overhead.
+
+## 17. Kinds of constraint and the two verdicts (Dec. 2026)
+
+Every limit the engine emits has a **kind** in `data/catalog.json` (`rules.limits`), and the kind says in which verdict it blocks a design (`rules.constraint_kinds`). An engine test fails if a new limit has no entry. `soft` (shown as a marker in the default view) now just means "does not block in the default verdict".
+
+| Kind | Blocks in | Limits |
+| --- | --- | --- |
+| Physical relation | both verdicts | power supply, battery energy, ADCS momentum, body radiator area, launch mass and volume, junction temperature, thermal cycling, radiation restarts, laser bandwidth and range, model fit |
+| Design threshold (from tests or flight) | both verdicts | wing and radiator stiffness (0.06 Hz), wing count, propellant fraction, dose (×2 margin), GPUs alive at end of life, latch-up, atomic oxygen, station span, formation spacing |
+| Flight-experience marker | heritage only | deployed area (ISS arrays), assembled mass (ISS) |
+| Economic or programme | both verdicts | launch cadence, budget, training window |
+
+Exceptions, each with its reason in the catalogue: **debris hits per satellite** and **modules lost to debris** are design thresholds that block only in the heritage verdict (they count impacts and replacements, not failures; unchanged from before). **Obsolescence** never blocks, in either verdict: the cost is already spread over the economic life only, so flying longer is allowed. *Change:* it used to block in the heritage verdict.
+
+The two verdicts: **beyond heritage** (default since 16 Dec. 2026) blocks on physics, design thresholds and programme constraints; **heritage** also blocks on the flight-experience markers and the debris markers. The limit sheet of the simulator shows each limit's kind and where it blocks.
+
+## 18. Readiness of the parts (flown, announced, prospective)
+
+Each part carries `evidence.status` (flown, qualified, ground, announced, concept). Three **readiness modes** (`rules.readiness`) say which statuses a design may use:
+
+| Mode | Statuses allowed | What it means |
+| --- | --- | --- |
+| Flown | flown | Every part, or this exact product family, works in orbit today |
+| Flown or announced (default) | + qualified, announced | Flight hardware not yet flown in this use, and products announced for space (Rubin space module, first flight planned 2027) |
+| Prospective | + ground, concept | Ground-only products and design targets from studies: an extrapolation |
+
+The mode applies to every part a design flies, auxiliaries included (GPU and its host, cells, radiators, battery, power electronics, attitude control, avionics, downlink, lasers, thrusters, launcher) and to the cooling loop. The structure (25 % of the rest) is a modelling rule, not a part: it applies in every mode. A custom part with no evidence counts as a concept. The 200 t Starship price (`future_200`) is a price scenario, not a vehicle: the optimisers leave it out, and the grid's "2030s launch prices" switch adds it on purpose.
+
+To make the flown mode searchable, two flown parts were added (values marked approx.):
+
+| Part | Values | Source | Uncertain |
+| --- | --- | --- | --- |
+| `pmad_100v`: 100 V regulated bus, GEO class | 91 % efficient, 4 kg/kW, 4 L/kW, 3,000 USD/kW | Airbus PSR 100V datasheet (23 kW, 54 kg regulator; Alphabus, E3000, Galileo), Aug. 2023, plus distribution estimate | all four (the regulator alone is ~2.3 kg/kW; harness and distribution are estimated) |
+| `xr5_xenon`: 4.5 kW Hall thruster (L3Harris XR-5), xenon | 290 mN, 1,800 s, 25 kg, xenon 1.6 kg/L, tanks 10 % | L3Harris electric propulsion sheet (1-4.5 kW, 117-290 mN, 1,670-2,020 s, TRL 9), June 2026 | Isp at this power, stored density, tank fraction |
+
+With flown parts only, the merchant GPU is the H100 (one flies on Starcloud-1). Every preset is **prospective**: they all use the honeycomb radiator (a ground prototype), and Suncatcher its short-range DWDM link. The landing page states the readiness of the design it shows (the 60-day pick is "flown or announced": Rubin, Vera host, high-voltage bus and silicon cells are not flown).
+
+## 19. Training window and renewals
+
+A training run needs every node: it starts once the last one is launched and must end before the first one retires.
+
+`window (days) = 365.25 × max(0, lifetime × (1 + renewals) − launch years)`, `ratio = training days / window`
+
+- Kind: programme (blocks in both verdicts); grows with the fleet but is not a scaling wall. No limit when the model cannot train at all.
+- `renewals` (scenario field, default 0): funded replacements of the whole fleet at end of life. Each one is paid: total cost × (1 + renewals), and the cost is amortised over min(lifetime, economic life) × (1 + renewals).
+- Assumes the run needs the whole fleet from start to finish; an elastic run could start on part of it (not modelled).
+- Effect: 64 of the 319 designs of the previous published front (31 heritage, 33 beyond heritage, recomputed with today's engine) trained longer than their fleet lives, up to ~21,800 days; none in the new front. In the grid optimiser (5 fleet sizes × 14 models × 5 cases, default query), 4 of 263 winners were past the window; none now, and 61 of 3,184 feasible candidates are now blocked. `biggest_starship` (one satellite, GPT-6 class in 2,730 days against a 1,812-day window) is now blocked by it too.
+
+## 20. Solar wings per satellite
+
+`solar_wing_count`: wings on one satellite (on each module of an assembled satellite) against `limits.max_solar_wings` = 8, the ISS count, the most winged spacecraft. Kind: design threshold, blocks in both verdicts; not a scaling wall. Eight is what has flown, not a structural maximum: a dedicated bus could carry more, at a mass and complexity the model does not count. The scaling walls grow a satellite with exactly eight wings; both NSGA-II searches pick 2 to 8 wings (was 2 to 12); the builder's slider stops at eight (an older design with more still loads and shows the limit). The `biggest_starship` preset now flies 8 wings (was 12) with the same 836 GPUs: its wings are 2.5× too soft (was 2.1×), so it still has to be assembled in orbit. Every pick of the new front sits at eight wings per module.
+
+## 21. One verdict for the three searches
+
+The grid optimiser, NSGA-II in the browser and NSGA-II in Python call the same verdict (`web/src/engine/rules.ts`, `engine/src/orbitalsim/rules.py`): feasible = no blocking limit of the chosen verdict above 1 and a training run that can happen; violation = sum of the blocking excesses (10 per non-finite ratio, +10 if the run cannot happen). `orbitalsim reference` writes the Python verdicts of the presets, the project designs and 40 designs decoded from the announced design space (half feasible, standard-library generator, seed 7) in both verdicts; a TS test checks the engine, the grid and NSGA-II return the same feasibility and blocking limits.
+
+What still differs is the objective, on purpose: the grid ranks feasible candidates by one metric (days, run cost, W per k$ or kg/kW) over catalogue combinations sized to a fleet power; NSGA-II in the browser minimises cost and training time (2 objectives); NSGA-II in Python adds a third, the margin (worst ratio among the scaling limits that block in the verdict, programme limits aside), then polishes the cheapest design under 30, 60, 100, 180 and 365 days with a single-objective GA. The published front (`data/pareto_frontier.json`) holds four studies: flown and announced parts, each in both verdicts (`orbitalsim optimise --tech` picks one). The one-year target was added because no flown-parts run within $100 B ends in 180 days: the fastest takes ~280 days.
