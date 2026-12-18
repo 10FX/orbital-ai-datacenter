@@ -112,6 +112,16 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
         sources: sourcesOf(solar.sources, "nasa_irosa", "americaspace_irosa"),
       };
     }
+    case "solar_wing_count":
+      return {
+        what: T("Solar wings on one satellite (on each module of an assembled satellite), against the most ever flown on one spacecraft.", "Ailes solaires sur un satellite (sur chaque module d'un satellite assemblé), face au maximum jamais porté par un engin."),
+        why: T("Each wing needs its own mast, drive and harness on the bus; past eight they crowd each other and shade one another. The ISS, the most winged spacecraft, flies eight. A design rule from what has flown, not a law of physics: the satellite cannot add wings forever to keep each one stiff.", "Chaque aile demande son mât, son moteur et son câblage sur la plateforme ; au-delà de huit, elles s'encombrent et se font de l'ombre. L'ISS, l'engin le plus ailé, en porte huit. Une règle de conception tirée de ce qui a volé, pas une loi physique : le satellite ne peut pas ajouter des ailes sans fin pour garder chacune rigide."),
+        formula: [`ratio = wings / ${L.max_solar_wings ?? 8}`],
+        steps: [S("Wings", "Ailes", `${s.solar_wings}`), S("Most ever flown (ISS)", "Maximum jamais porté (ISS)", `${L.max_solar_wings ?? 8}`)],
+        levers: T("Bigger, higher-efficiency wings (stiffness then binds), or assemble in orbit: each module brings its own wings.", "Des ailes plus grandes ou des cellules plus efficaces (la rigidité limite alors), ou l'assemblage en orbite : chaque module apporte ses ailes."),
+        caveat: T("Eight is the ISS count, not a hard maximum: a dedicated bus could carry more, at a mass and complexity the model does not count.", "Huit est le compte de l'ISS, pas un maximum absolu : une plateforme dédiée pourrait en porter plus, pour une masse et une complexité que le modèle ne compte pas."),
+        sources: sourcesOf("nasa_irosa", "iss_saw_modal_2010"),
+      };
     case "deployed_area":
       return {
         what: T("Total area of solar wings and radiators against the largest ever deployed in orbit.", "Surface totale des ailes solaires et des radiateurs face à la plus grande jamais déployée en orbite."),
@@ -287,6 +297,24 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
         levers: T("Spread the formation (but short-range optics lose range), or smaller nodes.", "Écarter la formation (mais les optiques courte portée perdent en portée), ou des nœuds plus petits."),
         sources: sourcesOf("suncatcher"),
       };
+    case "training_window": {
+      const renewals = Math.max(0, sc.renewals ?? 0);
+      const life = s.lifetime_years * (1 + renewals);
+      return {
+        what: T("Days the training run needs, against the days when the whole fleet is up at once.", "Jours d'entraînement nécessaires, face aux jours où toute la flotte est en orbite en même temps."),
+        why: T("A run needs every node: it starts when the last one is launched and must end before the first one retires. Deploying for years eats into the life of the first satellites. Renewals replace the whole fleet at end of life, so the window grows, and each one is paid in the total cost.", "L'entraînement a besoin de tous les nœuds : il commence quand le dernier est lancé et doit finir avant que le premier soit retiré. Déployer pendant des années ronge la vie des premiers satellites. Les renouvellements remplacent toute la flotte en fin de vie : la fenêtre s'allonge, et chacun est payé dans le coût total."),
+        formula: ["window = 365.25 × max(0, life × (1 + renewals) − years of launches)", "ratio = training days / window"],
+        steps: [
+          S("Training", "Entraînement", lim ? `${n(lim.value, 0)} days` : "—"),
+          S("Life of each satellite", "Vie de chaque satellite", `${s.lifetime_years} years${renewals > 0 ? ` × (1 + ${renewals} renewal${renewals > 1 ? "s" : ""}) = ${n(life, 0)} years` : ""}`),
+          S("Years of launches", "Années de lancements", n(r.fleet.launch_years, r.fleet.launch_years < 1 ? 2 : 1)),
+          S("Window", "Fenêtre", lim ? `${n(lim.limit, 0)} days` : "—"),
+        ],
+        levers: T("More nodes or GPUs (a shorter run), a faster launcher, a longer life, or paid renewals of the fleet.", "Plus de nœuds ou de GPU (un entraînement plus court), un lanceur plus rapide, une vie plus longue, ou des renouvellements payés de la flotte."),
+        caveat: T("Assumes every node is needed from start to finish; an elastic run could start on part of the fleet.", "Suppose que tous les nœuds sont nécessaires du début à la fin ; un entraînement élastique pourrait commencer sur une partie de la flotte."),
+        sources: [],
+      };
+    }
     case "launch_cadence":
       return {
         what: T("Years of launches the fleet needs, against the deployment time allowed.", "Années de lancements nécessaires à la flotte, face au temps de déploiement permis."),
@@ -305,7 +333,7 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
       return {
         what: T("Hardware, launches and operations over the lifetime, against the budget.", "Matériel, lancements et opérations sur la durée de vie, face au budget."),
         why: T("GPUs dominate; launch is priced per kg.", "Les GPU dominent ; le lancement est facturé au kg."),
-        formula: ["capex = GPUs + hosts + solar + bus + launch", "total = capex × (1 + opex share × years)"],
+        formula: ["capex = GPUs + hosts + solar + bus + launch", "total = capex × (1 + opex share × years) × (1 + renewals)"],
         steps: [
           S("GPUs and hosts per satellite", "GPU et hôtes par satellite", `${n((sat.cost_usd.gpus + sat.cost_usd.host) / 1e6, 1)} M USD`),
           S("Launch per satellite", "Lancement par satellite", `${n(sat.cost_usd.launch / 1e6, 1)} M USD (${n(launcher.usd_per_kg, 0)} USD/kg)`),

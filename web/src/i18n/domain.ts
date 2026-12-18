@@ -81,7 +81,7 @@ const PRESET_FR: Record<string, [string, string]> = {
   ai1_150kw: ["Satellite classe AI1, 150 kW", "Proche de l'AI1 de SpaceX : ~150 kW de calcul (53 GPU Rubin) par satellite, lancé par Starship. L'onglet Station reconstruit aussi l'AI1 à partir des chiffres publiés."],
   biggest_starship: [
     "Le plus gros satellite pour un Starship",
-    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~17 700 m² d'ailes solaires, ~7 fois l'ISS, et même 12 ailes restent plus souples que celles de l'ISS (0,06 Hz) : il faut l'assembler en orbite.",
+    "Remplit un Starship de 100 t avec ~2,3 MW de calcul (836 GPU Rubin). La masse passe, mais il faut ~17 600 m² d'ailes solaires, ~7 fois l'ISS, et même 8 ailes, le plus qu'un engin porte, restent 2,5 fois plus souples que celles de l'ISS (0,06 Hz) : il faut l'assembler en orbite.",
   ],
   constellation_sync: [
     "Constellation de 200 petits satellites, entraînement synchrone",
@@ -142,6 +142,7 @@ const LIMIT_FR: Record<string, string> = {
   adcs_momentum: "Moment du contrôle d'attitude",
   solar_wing_stiffness: "Rigidité des ailes solaires",
   radiator_stiffness: "Rigidité des ailes de radiateurs",
+  solar_wing_count: "Ailes solaires par satellite",
   deployed_area: "Surface déployée vs. existant",
   body_radiator_area: "Surface des radiateurs fixés sur la caisse",
   junction_temp: "Température de jonction des GPU",
@@ -155,6 +156,7 @@ const LIMIT_FR: Record<string, string> = {
   cluster_spacing: "Espacement de la formation vs. taille du nœud",
   tid_lifetime: "Dose ionisante totale sur la durée de vie (marge ×2)",
   radiation_restarts: "Redémarrages dus aux radiations (calcul marginal)",
+  training_window: "Entraînement dans la vie de la flotte",
   launch_cadence: "Cadence de lancement",
   budget: "Budget",
   eol_capacity: "GPU encore en service en fin de vie",
@@ -207,6 +209,8 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
       return `Premier mode de flexion de chaque aile de ${fmt(s.geometry.wing_length_m, 0)} m (varie à peu près en 1/L, calé sur ROSA et les ailes de l'ISS) face au minimum que le contrôle d'attitude tolère. Ajoutez des ailes pour le repousser.`;
     case "radiator_stiffness":
       return "Même loi pour les radiateurs déployables.";
+    case "solar_wing_count":
+      return `${sc.satellite.solar_wings} ailes sur ce satellite (sur chaque module quand il est assemblé en orbite). L'ISS, l'engin le plus ailé, en porte ${catalog.limits.max_solar_wings ?? 8} : au-delà, les mâts s'encombrent et les ailes se font de l'ombre. Un satellite assemblé n'a pas de plafond sur son total, chaque module apporte les siennes.`;
     case "deployed_area":
       return "La plus grande surface jamais déployée en orbite est celle de l'ISS (~3 000 m² de panneaux). Au-delà, rien n'a été conçu ni n'a volé.";
     case "power_supply":
@@ -252,6 +256,11 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
       return wl && gpu
         ? `${wl.params_t}T paramètres × ${wl.bytes_per_param} octets demandent ${r.workload.min_gpus_per_replica} GPU de ${gpu.hbm_gb} Go de HBM.`
         : l.detail;
+    case "training_window": {
+      const renewals = Math.max(0, sc.renewals ?? 0);
+      const ly = r.fleet.launch_years;
+      return `L'entraînement a besoin de tous les nœuds : il commence quand le dernier est lancé (${fmt(ly, ly < 1 ? 2 : 1)} an${ly >= 2 ? "s" : ""} de lancements) et doit finir avant que le premier soit retiré, ${sc.satellite.lifetime_years} ans après son lancement${renewals > 0 ? `, prolongé par ${renewals} renouvellement${renewals > 1 ? "s" : ""} financé${renewals > 1 ? "s" : ""} de toute la flotte (chacun payé dans le coût total)` : ""} : ${fmt(l.limit, 0)} jours.`;
+    }
     case "launch_cadence":
       return `${Number.isFinite(r.fleet.launches) ? fmt(r.fleet.launches, 0) : "∞"} lancements à ${launcher?.launches_per_year}/an pour ${launcher ? itemName(launcher) : ""}.`;
     case "tid_lifetime": {
@@ -293,6 +302,8 @@ const PARETO_LIMIT: Record<string, [string, string]> = {
   station_debris: ["modules lost to debris (assembled)", "modules perdus aux débris (satellite assemblé)"],
   solar_wing_stiffness: ["solar wing stiffness", "rigidité des ailes solaires"],
   radiator_stiffness: ["radiator stiffness", "rigidité des radiateurs"],
+  solar_wing_count: ["solar wings per satellite", "ailes solaires par satellite"],
+  training_window: ["training outlasts the fleet", "entraînement plus long que la flotte"],
   deployed_area: ["deployed area vs. ISS arrays", "surface déployée vs. panneaux de l'ISS"],
   body_radiator_area: ["body-mounted radiator area", "surface des radiateurs sur la caisse"],
   debris_sat: ["debris hits per module", "impacts de débris par module"],

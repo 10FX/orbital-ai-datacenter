@@ -65,8 +65,14 @@ const fr: Dict = {
     kicker: "La réponse",
     title1: (n, mw) => `${n} satellites assemblés de ${mw}\u00a0MW,`,
     title2: "entraînées avec DiLoCo.",
-    lede: (alt, km) =>
-      `Chacun porte une copie complète du modèle et vole bas, à ${alt} km, où les radiations font rarement planter les puces, à environ ${km} km de la suivante. Elles ne se synchronisent que de temps en temps, donc des lasers ordinaires suffisent. Chaque pièce a déjà volé ; seule la taille dépasse l'ISS, ce qui relève de l'expérience, pas de la physique.`,
+    lede: (alt, km, parts) =>
+      `Chacun porte une copie complète du modèle et vole bas, à ${alt} km, où les radiations font rarement planter les puces, à environ ${km} km de la suivante. Elles ne se synchronisent que de temps en temps, donc des lasers ordinaires suffisent. ${parts}`,
+    parts: (mode, names) =>
+      mode === "flown"
+        ? "Chaque pièce a déjà volé ; seule la taille dépasse l'ISS, ce qui relève de l'expérience, pas de la physique."
+        : mode === "announced"
+          ? `Chaque pièce a volé ou est annoncée pour l'espace, mais certaines n'ont pas encore volé (${names}) ; au-delà, seule la taille dépasse l'ISS, ce qui relève de l'expérience, pas de la physique.`
+          : `Certaines pièces n'existent qu'au sol ou dans des études (${names}) : ce design est une extrapolation.`,
     alt: "Un satellite d'IA assemblé en orbite au-dessus de la Terre",
     stats: ["pour entraîner un modèle classe GPT-6", "GPU en orbite", "sur la durée de vie de la flotte", "le coût par MW d'un data center au sol"],
     explore: "Explorer ce design",
@@ -175,6 +181,7 @@ const fr: Dict = {
     missionFleetDays: (m: string, n: string, d: string) => `Une flotte de ${n} de ces satellites entraînerait ${m} en ${d} jours.`,
     missionDays: (m: string, d: string) => `Seul, il entraînerait ${m} en ${d} jours.`,
     missionNo: (m: string) => `Seul, il ne peut pas entraîner ${m} : faites-en voler plusieurs ensemble dans la page Orbite.`,
+    missionOutlasts: (w: string) => ` C'est plus long que la vie de la flotte : tous ses nœuds ne sont en orbite ensemble que ${w} jours.`,
     blockedBy: "Bloqué par : ",
     closest: "Au plus près : ",
     timesLimit: (x) => `${x}× la limite`,
@@ -265,22 +272,26 @@ const fr: Dict = {
     loading: "Chargement des résultats de l'optimiseur…",
     kicker: "Optimiseur",
     title: "Les meilleurs designs, trouvés par la recherche.",
-    intro: (algo, evals, budget, years) =>
-      `${algo} a exploré ${evals} architectures (satellite à un lancement ou assemblé, GPU, taille de module, ailes, radiateurs, lasers, lanceur, altitude, blindage anti-radiations, orbite, nombre de nœuds, disposition, DiLoCo ou synchrone). Chaque point est un design qu'aucun autre ne bat à la fois sur le coût, la durée d'entraînement et la marge aux murs physiques. Budget ≤ ${budget}, déploiement ≤ ${years} ans, technologie actuelle.`,
+    intro: (algo, evals, budget, years, parts) =>
+      `${algo} a exploré ${evals} architectures (satellite à un lancement ou assemblé, GPU, taille de module, ailes, radiateurs, lasers, électronique de puissance, propulseurs, lanceur, altitude, blindage anti-radiations, orbite, nombre de nœuds, disposition, DiLoCo ou synchrone). Chaque point est un design qu'aucun autre ne bat à la fois sur le coût, la durée d'entraînement et la marge aux murs physiques. Budget ≤ ${budget}, déploiement ≤ ${years} ans, pièces : ${parts}.`,
     heritage: "Dans l'existant",
     beyond: "Au-delà de l'existant",
     xAxis: "Jours d'entraînement (log)",
     yAxis: "Coût total sur 5 ans (log)",
     frontTitle: "Ce que dit le front",
     heritageNotes: [
-      "Tous les designs gagnants sont des **satellites assemblés de 4 à 7 MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : environ 5 pour six mois, où les lasers limitent (chaque nœud doit envoyer ~1,1 Tbit/s de gradients externes sur 4 bits), 10 pour 100 jours, 25 pour deux mois. Chaque choix est sur la limite d'usure des GPU (75 % en vie après 5 ans) : radiateurs vers 356 K au lieu de 363 K, plus quelques pour cent de GPU de réserve. La masse et la surface de panneaux de l'ISS sont atteintes ensemble, et les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
+      "Tous les designs gagnants sont des **satellites assemblés de 2 à 7 MW**, chacun avec une copie complète du modèle et synchronisés avec DiLoCo. Le délai fixe leur nombre : environ 7 pour un an et 9 pour six mois, où les lasers sont presque à la limite (chaque nœud envoie ~1 Tbit/s de gradients externes sur 4 bits), 10 pour 100 jours, 25 pour deux mois, où la cadence de lancement limite. Chaque module porte huit ailes, autant que l'ISS, et chaque choix est sur la limite d'usure des GPU (75 % en vie après 5 ans) : radiateurs vers 355–358 K au lieu de 363 K, plus quelques pour cent de GPU de réserve. Les radiateurs sont des panneaux déployables comme ceux de l'ISS : des panneaux fixés sur les parois de la caisse sont bien trop petits à cette échelle.",
       "**Aucun design à base de satellites n'entre dans le front.** Le modèle classe GPT-6 demande ~334 GPU Rubin (~0,9 MW) par copie ; un satellite de cette taille demande plus de surface d'ailes que l'ISS, et répartir le modèle sur de petits satellites demande ~70× le débit laser disponible.",
-      "**Les radiations ramènent tous les designs vers 460–520 km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (la moitié du temps perdu à 800 km pour un satellite de 6 MW, moins de 10 % à 420 km).",
+      "**Les radiations ramènent tous les designs vers 420–540 km** : les protons piégés font planter un GPU ou son hôte tous les quelques jours, et chaque plantage ramène tout le groupe synchrone à son dernier point de reprise (la moitié du temps perdu à 800 km pour un satellite de 6 MW, moins de 10 % à 420 km).",
       "Le coût par MW change à peine le long du front (~0,9 Md$ par MW sur 20 ans, ~3× un data center au sol). L'architecture décide de ce qui est faisable et en combien de temps, pas du coût unitaire.",
     ],
     beyondNotes: [
-      "Dès que dépasser l'ISS est un repère et non un mur, un seul satellite assemblé atteint ~65 MW (un entraînement en ~90 jours), là où ses ailes ne tiennent plus 0,06 Hz. Pour deux mois, **cinq de 21 MW avec DiLoCo** reviennent le moins cher, les lasers limitant ; pour 100 jours un seul de 60 MW, pour six mois un seul de 32 MW.",
+      "Dès que dépasser l'ISS est un repère et non un mur, un seul satellite assemblé atteint ~75 MW (un entraînement en ~80 jours), là où il devient trop large pour rester rigide. Pour deux mois, **cinq de 21 MW avec DiLoCo** reviennent le moins cher, la cadence de lancement limitant ; pour 100 jours un seul de 59 MW, pour six mois un seul de 33 MW, pour un an un seul de 16 MW.",
       "Un essaim de satellites de ~1 MW portant chacun une copie coûte plus cher, car DiLoCo se dégrade avec des dizaines de répliques. L'autre hypothèse qui tranche : une erreur HBM non corrigible fait-elle planter le travail ? Si non, un seul satellite assemblé peut grandir bien davantage.",
+    ],
+    flownNotes: [
+      "Avec seulement des pièces qui ont volé, chaque GPU est un **H100**, la seule puce de data center en vente qui a déjà tourné en orbite (un GPU sur Starcloud-1). Aucun entraînement dans le budget ne finit en six mois : le plus rapide prend ~280 jours (10 satellites assemblés de ~12 MW, 84 Md$). Pour un an, **12 à 17 satellites assemblés de 5 à 7 MW** vers 400 km coûtent ~41 Md$, onze fois le même délai avec des pièces annoncées, pour cinq fois plus de mégawatts.",
+      "Toutes les autres pièces ont volé aussi : cellules III-V sur ailes déroulables, radiateurs comme ceux de l'ISS, bus 100 V des gros satellites de télécommunication et propulseurs Hall au xénon. Le coût par MW sur 20 ans est de ~1,9 Md$, le double des designs annoncés. Seule la taille de chaque satellite assemblé est nouvelle.",
     ],
     edges: "Limites du modèle : les radiations utilisent les ceintures statiques AP8/AE8 et des taux d'erreur mesurés sur un TPU Google, sans éruptions solaires ; le latch-up dû aux rayons cosmiques et la mort des GPU (3 à 12 %/an) sont des estimations, jamais mesurées en orbite ; les radiateurs s'arrêtent à 363 K, où la jonction des GPU atteint 105 °C ; l'assemblage en orbite ne coûte que 12 % de structure en plus.",
     selected: "Design sélectionné",

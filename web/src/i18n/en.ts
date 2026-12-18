@@ -64,8 +64,15 @@ const en = {
     kicker: "The answer",
     title1: (n: number, mw: string) => `${n} assembled satellites of ${mw}\u00a0MW,`,
     title2: "trained with DiLoCo.",
-    lede: (alt: string, km: string) =>
-      `Each one holds a full copy of the model and flies low, at ${alt} km, where radiation rarely crashes the chips, about ${km} km from the next. They only sync now and then, so ordinary lasers are enough. Every part has flown; only the size goes past the ISS, which is experience, not physics.`,
+    lede: (alt: string, km: string, parts: string) =>
+      `Each one holds a full copy of the model and flies low, at ${alt} km, where radiation rarely crashes the chips, about ${km} km from the next. They only sync now and then, so ordinary lasers are enough. ${parts}`,
+    /** What the parts of the pick are, by readiness (catalog.rules.readiness), with the not-yet-flown ones named. */
+    parts: (mode: "flown" | "announced" | "prospective", names: string) =>
+      mode === "flown"
+        ? "Every part has flown; only the size goes past the ISS, which is experience, not physics."
+        : mode === "announced"
+          ? `Every part has flown or is announced for space, but some have not flown yet (${names}); beyond that, only the size goes past the ISS, which is experience, not physics.`
+          : `Some parts exist only on the ground or in studies (${names}): this design is an extrapolation.`,
     alt: "An assembled AI satellite in orbit above the Earth",
     stats: ["to train a GPT-6-class model", "GPUs in orbit", "over the fleet’s life", "the cost per MW of a ground data center"],
     explore: "Explore this design",
@@ -175,6 +182,7 @@ const en = {
     missionFleetDays: (m: string, n: string, d: string) => `A fleet of ${n} of these would train ${m} in ${d} days.`,
     missionDays: (m: string, d: string) => `On its own, it would train ${m} in ${d} days.`,
     missionNo: (m: string) => `On its own, it cannot train ${m}: see the Orbit page to fly several together.`,
+    missionOutlasts: (w: string) => ` That is longer than the fleet lives: all its nodes are up together for only ${w} days.`,
     blockedBy: "Blocked by ",
     closest: "Closest: ",
     timesLimit: (x: string) => `${x}× the limit`,
@@ -268,22 +276,26 @@ const en = {
     loading: "Loading the optimiser results…",
     kicker: "Optimiser",
     title: "The best designs, found by search.",
-    intro: (algo: string, evals: string, budget: string, years: number) =>
-      `${algo} explored ${evals} architectures (single-launch or assembled satellite, GPU, module size, wings, radiators, lasers, launcher, altitude, radiation shielding, orbit, node count, layout, DiLoCo or synchronous). Each dot is a design no other design beats on cost, training time and margin to the physical walls at once. Budget ≤ ${budget}, deployment ≤ ${years} years, current technology.`,
+    intro: (algo: string, evals: string, budget: string, years: number, parts: string) =>
+      `${algo} explored ${evals} architectures (single-launch or assembled satellite, GPU, module size, wings, radiators, lasers, power electronics, thrusters, launcher, altitude, radiation shielding, orbit, node count, layout, DiLoCo or synchronous). Each dot is a design no other design beats on cost, training time and margin to the physical walls at once. Budget ≤ ${budget}, deployment ≤ ${years} years, parts: ${parts}.`,
     heritage: "Within heritage",
     beyond: "Beyond heritage",
     xAxis: "Days to train (log)",
     yAxis: "Total cost over 5 years (log)",
     frontTitle: "What the front says",
     heritageNotes: [
-      "Every winning design is a set of **assembled satellites of 4–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: about 5 for six months, where the lasers bind (each node must send ~1.1 Tbit/s of 4-bit outer gradients), 10 for 100 days, 25 for two months. Every pick sits on the GPU wear limit (75 % alive after 5 years): radiators at ~356 K instead of 363 K, plus a few percent of spare GPUs. The ISS mass and the ISS array area bind together, and the radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
+      "Every winning design is a set of **assembled satellites of 2–7 MW**, each holding a full copy of the model and synced with DiLoCo. The deadline sets how many: about 7 for a year and 9 for six months, where the lasers come close (each node sends ~1 Tbit/s of 4-bit outer gradients), 10 for 100 days, 25 for two months, where the launch cadence binds. Each module carries eight wings, as many as the ISS, and every pick sits on the GPU wear limit (75 % alive after 5 years): radiators at ~355–358 K instead of 363 K, plus a few percent of spare GPUs. The radiators are ISS-style deployable panels: panels bolted on the bus walls are far too small at this scale.",
       "**No satellite design makes the front.** The GPT-6-class model needs ~334 Rubin GPUs (~0.9 MW) per copy; a satellite that big needs more wing area than the ISS, and splitting the model across small satellites needs ~70× the laser bandwidth available.",
-      "**Radiation pulls every design down to ~460–520 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW satellite, under 10 % at 420 km).",
+      "**Radiation pulls every design down to ~420–540 km**: trapped protons crash a GPU or its host every few days and each crash rolls the whole synchronous group back to its last checkpoint (half the time lost at 800 km for a 6 MW satellite, under 10 % at 420 km).",
       "Cost per MW hardly changes along the front (~$0.9 B per MW over 20 years, ~3× a ground datacenter). The architecture decides what is feasible and how fast, not the unit cost.",
     ],
     beyondNotes: [
-      "Once size past the ISS is a marker rather than a wall, a single assembled satellite reaches ~65 MW (a run in ~90 days), where its power wings can no longer hold 0.06 Hz. For two months **five of 21 MW with DiLoCo** are cheapest, the lasers binding; for 100 days one of 60 MW, for six months one of 32 MW.",
+      "Once size past the ISS is a marker rather than a wall, a single assembled satellite reaches ~75 MW (a run in ~80 days), where it gets too wide to stay rigid. For two months **five of 21 MW with DiLoCo** are cheapest, the launch cadence binding; for 100 days one of 59 MW, for six months one of 33 MW, for a year one of 16 MW.",
       "A swarm of ~1 MW satellites, each holding a copy, costs more because DiLoCo degrades with dozens of replicas. Whether an uncorrectable HBM error crashes the job is the other deciding assumption: if not, a single assembled satellite can grow much larger.",
+    ],
+    flownNotes: [
+      "With flown parts only, every GPU is an **H100**, the only data-centre chip on sale that has already run in orbit (one GPU on Starcloud-1). No run within the budget ends in six months: the fastest takes ~280 days (10 assembled satellites of ~12 MW, $84 B). For a year, **12 to 17 assembled satellites of 5–7 MW** at ~400 km cost ~$41 B, eleven times the same deadline with announced parts, for five times the megawatts.",
+      "Every other part has flown too: III-V cells on roll-out wings, ISS-style radiators, the 100 V bus of large telecom satellites and xenon Hall thrusters. Cost per MW over 20 years is ~$1.9 B, twice the announced designs. Only the size of each assembled satellite is new.",
     ],
     edges: "Model edges: radiation uses static AP8/AE8 belts and error rates measured on a Google TPU, without solar flares; cosmic-ray latch-up and GPU deaths (3-12 %/yr) are estimates, never measured in orbit; radiators stop at 363 K where the GPU junction reaches 105 °C; in-orbit assembly has no cost beyond 12 % of extra structure.",
     selected: "Selected design",

@@ -1,5 +1,5 @@
 import { presets } from "../engine/catalog";
-import type { Scenario } from "../engine/types";
+import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
 import { busd, fmt } from "../format";
 import { t } from "../i18n";
 import { archetype } from "../i18n/domain";
@@ -31,6 +31,8 @@ export interface Design {
 }
 export interface Mode {
   strict: boolean;
+  /** Readiness mode of the parts searched (catalog.rules.readiness). */
+  tech: ReadinessMode;
   evaluations: number;
   designs: Design[];
   highlights: { label: string; index: number }[];
@@ -41,11 +43,24 @@ export interface ParetoData {
   workload: { id: string; name: string };
   budget_busd: number;
   deploy_years: number;
-  algorithm: { name: string; pop_size: number; generations: number; seeds: number[]; tech: string };
-  modes: Record<"heritage" | "beyond_heritage", Mode>;
+  algorithm: { name: string; pop_size: number; generations: number; seeds: number[]; readiness: ReadinessMode[] };
+  /** Readiness mode the site shows first. */
+  default_readiness: ReadinessMode;
+  /** One NSGA-II study per readiness mode (parts allowed) and verdict mode (heritage = flight-experience markers block too). */
+  readiness: Partial<Record<ReadinessMode, { modes: Record<VerdictMode, Mode> }>>;
 }
 
-/** Loads the optimiser output (a separate chunk, ~400 kB). */
+/** The readiness modes the file holds, in catalogue order. */
+export const paretoReadiness = (d: ParetoData, order: ReadinessMode[]): ReadinessMode[] => order.filter((r) => d.readiness[r]);
+
+/** One study: a readiness mode (default: the file's) and a verdict mode. */
+export function paretoMode(d: ParetoData, mode: VerdictMode, readiness: ReadinessMode = d.default_readiness): Mode {
+  const r = d.readiness[readiness] ?? d.readiness[d.default_readiness];
+  if (!r) throw new Error(`pareto_frontier.json has no study for readiness ${readiness}`);
+  return r.modes[mode];
+}
+
+/** Loads the optimiser output (a separate chunk, ~400 kB: four studies). */
 export const loadPareto = () => import("../../../data/pareto_frontier.json").then((m) => m.default as unknown as ParetoData);
 
 function mergeDeep<T>(base: T, patch: Record<string, unknown>): T {
