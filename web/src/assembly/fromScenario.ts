@@ -12,9 +12,10 @@ import { buildStation } from "./recipe";
 /** Satellite limits that mean "this cannot be one satellite": it is assembled instead. */
 export const ASSEMBLE_WHEN = ["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness"] as const;
 
-/** Most wings one satellite can carry (the ISS flies eight). Wing stiffness falls as 1/L, so more,
- *  shorter wings fix a soft wing until this count: past it, the satellite has to be assembled. */
-export const MAX_WINGS = 8;
+/** Most wings one satellite can carry (catalog limits.max_solar_wings: the ISS flies eight). Wing
+ *  stiffness falls as 1/L, so more, shorter wings fix a soft wing until this count: past it, the
+ *  satellite has to be assembled. The engine's solar_wing_count limit uses the same number. */
+export const MAX_WINGS = catalog.limits.max_solar_wings ?? 8;
 
 /** A stiffness ratio (floor / first mode) with `wings` wings, recomputed with MAX_WINGS wings sharing
  *  the same area: f ∝ (1/L)^n and L ∝ 1/√wings, so the ratio scales as wings^(n/2). */

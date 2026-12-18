@@ -182,6 +182,8 @@ export interface Catalog {
     };
     training: { checkpoint_s: number; restart_s: number; step_s: number; uecc_restart_fraction: number };
   } & Sourced;
+  /** Rules shared by both engines and the three searches (readiness modes, constraint kinds). */
+  rules: Rules;
   limits: {
     min_first_mode_hz: number; max_solar_wings?: number; max_deployed_area_heritage_m2: number; min_cluster_spacing_spans?: number;
     max_propellant_fraction: number; max_expected_debris_hits_lifetime: number;
@@ -252,6 +254,9 @@ export interface Scenario {
   strategy: "diloco" | "sync";
   budget_usd: number;
   deploy_years: number;
+  /** Funded renewals of the whole fleet at end of life (default 0): each one buys and launches it again,
+   *  and extends the window a training run may use by one lifetime. */
+  renewals?: number;
 }
 
 export type LimitGroup = "launch" | "structure" | "thermal" | "network" | "orbit" | "economics" | "workload" | "assembly" | "radiation" | "power" | "wear";
@@ -269,8 +274,38 @@ export interface Limit {
   scales: boolean;
   detail: string;
   approx: boolean;
-  /** soft = "beyond experience / to watch", hard = physics or hardware says no. */
+  /** soft = does not block in the default verdict mode (a marker); derived from `blocks`. */
   soft: boolean;
+  /** What the limit is: a physical relation, a design threshold, a flight-experience marker or a programme constraint. */
+  kind: ConstraintKind;
+  /** Verdict modes in which a ratio above 1 blocks the design. */
+  blocks: VerdictMode[];
+  /** A count allowed up to its value (8 wings): reaching it is not being near a limit. */
+  cap: boolean;
+}
+
+export type ConstraintKind = "physics" | "design" | "heritage" | "programme";
+/** beyond_heritage = physics (the default); heritage = also nothing bigger than what has flown. */
+export type VerdictMode = "beyond_heritage" | "heritage";
+/** flown = every part works in orbit today; announced = adds qualified and announced flight hardware; prospective = adds ground products and design targets. */
+export type ReadinessMode = "flown" | "announced" | "prospective";
+export type ReadinessStatus = Evidence["status"];
+
+export interface Rules {
+  readiness: {
+    default: ReadinessMode;
+    order: ReadinessMode[];
+    modes: Record<ReadinessMode, { statuses: ReadinessStatus[]; en: string; fr: string; about: string; about_fr: string }>;
+    parts: string[];
+    systems: string[];
+    not_filtered: Record<string, string>;
+    exclude_from_search: string[];
+    exclude_why: string;
+  };
+  verdict_modes: Record<VerdictMode, { en: string; fr: string; about: string; about_fr: string }>;
+  constraint_kinds: Record<ConstraintKind, { blocks: VerdictMode[]; en: string; fr: string; about: string; about_fr: string }>;
+  /** Kind of each limit id; blocks/why only where a limit differs from its kind. */
+  limits: Record<string, { kind: ConstraintKind; blocks?: VerdictMode[]; cap?: boolean; why?: string; why_fr?: string }>;
 }
 
 /** A known orbital AI-compute project (data/projects.json). */

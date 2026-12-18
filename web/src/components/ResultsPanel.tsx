@@ -7,6 +7,7 @@ import Seg from "../ui/Seg";
 import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR, limitDetail, limitLabel, unit as tunit, itemName } from "../i18n/domain";
 import { catalog } from "../engine/catalog";
+import { closeness } from "../engine/rules";
 import { tr } from "../i18n/tr";
 import { explainLimit } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
@@ -63,7 +64,7 @@ function LimitRow({ l, r, sc, onOpen }: { l: Limit; r: ScenarioResult; sc: Scena
 }
 
 /** Limits about the training run rather than the satellite itself. */
-const MISSION = new Set(["model_fit", "isl_bandwidth", "isl_range", "launch_cadence", "budget"]);
+const MISSION = new Set(["model_fit", "isl_bandwidth", "isl_range", "training_window", "launch_cadence", "budget"]);
 const modelName = (sc: Scenario) => itemName(catalog.models.find((m) => m.id === sc.workload) ?? { id: sc.workload, name: sc.workload });
 
 function Stat({ v, l }: { v: string; l: string }) {
@@ -78,7 +79,7 @@ function Stat({ v, l }: { v: string; l: string }) {
 /** Whether the satellite holds physically, in one word and a colour: the builder's headline, also shown in the phone summary bar. */
 export function satVerdict(r: ScenarioResult): { status: "ok" | "warn" | "bad"; label: string } {
   const physical = r.limits.filter((l) => !MISSION.has(l.id));
-  const first = physical.reduce<Limit | null>((m, l) => (!m || l.ratio > m.ratio ? l : m), null);
+  const first = physical.reduce<Limit | null>((m, l) => (!m || closeness(l) > closeness(m) ? l : m), null);
   const hardFail = physical.find((l) => l.ratio > 1 && !l.soft);
   const softFail = physical.find((l) => l.ratio > 1 && l.soft);
   const status = hardFail ? "bad" : softFail || (first && first.ratio > 0.8) ? "warn" : "ok";
@@ -95,10 +96,11 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
   // The verdict says whether the satellite holds physically. Whether it can train the chosen model is a mission question,
   // answered on its own line (and on the Orbit page, where satellites are flown together).
   const physical = r.limits.filter((l) => !MISSION.has(l.id));
-  const first = physical.reduce<Limit | null>((m, l) => (!m || l.ratio > m.ratio ? l : m), null);
+  const first = physical.reduce<Limit | null>((m, l) => (!m || closeness(l) > closeness(m) ? l : m), null);
   const hardFail = physical.find((l) => l.ratio > 1 && !l.soft);
   const fit = r.limits.find((l) => l.id === "model_fit" && l.ratio > 1);
   const days = r.workload.train_days;
+  const outlasts = r.limits.find((l) => l.id === "training_window" && l.ratio > 1);
   const { status, label: verdict } = satVerdict(r);
   const total = s.mass_kg.total;
   const unit = station ? t.results.unitCells : t.results.unitGpus;
@@ -129,6 +131,7 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
                   ? t.results.missionFleetDays(modelName(scenario), fmt(r.fleet.nodes, 0), fmt(days, 0))
                   : t.results.missionDays(modelName(scenario), fmt(days, 0))
                 : t.results.missionNo(modelName(scenario))}
+            {!fit && days && outlasts ? t.results.missionOutlasts(fmt(outlasts.limit, 0)) : null}
           </p>
         ) : null}
         {!hardFail && firstWall?.max_power_kw ? (

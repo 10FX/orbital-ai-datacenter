@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type
 import { MotionConfig, motion, useInView, useScroll, useSpring, useTransform } from "motion/react";
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario } from "../engine/scenario";
+import { scenarioReadiness, type PartReadiness } from "../engine/rules";
 import type { Scenario } from "../engine/types";
 import { LOW_KM, WALL_IDS, frontPick, keyFigures, wallsAt } from "./figures";
 import { busd, fmt } from "../format";
@@ -64,9 +65,15 @@ function useAnswer() {
 
 function answerFigures(d: ParetoData) {
   const a = frontPick(d, 60);
-  return { ...a, href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(a.sc)))}` };
+  if (!a) return null;
+  // What the claim about the parts may say: the readiness of every part this pick flies.
+  const ready = scenarioReadiness(a.sc, catalog);
+  const short = (x: PartReadiness) => itemName({ id: x.id, name: x.name }).replace(/\s*\(.*\)$/, "");
+  const notFlown = [...new Set(ready.parts.filter((p) => p.mode !== "flown").map(short))];
+  const names = notFlown.length > 3 ? `${notFlown.slice(0, 3).join(", ")}…` : notFlown.join(", ");
+  return { ...a, parts: t.answer.parts(ready.mode, names), href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(a.sc)))}` };
 }
-type Answer = ReturnType<typeof answerFigures> | null;
+type Answer = ReturnType<typeof answerFigures>;
 
 function Nav() {
   const [solid, setSolid] = useState(false);
@@ -479,7 +486,7 @@ function AnswerSection({ a }: { a: Answer }) {
             <br />
             <Words className="dim" text={t.answer.title2} delay={0.2} />
           </h2>
-          <p className="lede narrow">{t.answer.lede(String(a.altKm), near(a.spacingKm, 5))}</p>
+          <p className="lede narrow">{t.answer.lede(String(a.altKm), near(a.spacingKm, 5), a.parts)}</p>
         </Reveal>
         <Reveal delay={0.1}>
           <div className="answer-card">

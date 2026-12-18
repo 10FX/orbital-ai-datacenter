@@ -21,10 +21,14 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 
 ## In 30 seconds
 
+<!--results-->
+
 - **The question.** Frontier AI needs gigawatts. In a dawn-dusk orbit the sun almost never sets and space takes the heat away. So how far can you push an AI datacenter in orbit, and what breaks first?
-- **The answer.** A single satellite tops out near **~<!--f:sat_wall_kw-->360<!--/f--> kW**: past that, even eight wings sway slower than the ISS wings (0.06 Hz), then a Falcon 9 cannot lift it. "Never done bigger" (more wing than the ISS, more mass than the ISS) is shown as a marker, never as a wall. A satellite assembled in orbit loses too much time to radiation crashes above ~<!--f:rad_high_mw-->18<!--/f--> MW at <!--f:high_km-->700<!--/f--> km, and becomes too flexible near **~<!--f:ceiling_mw-->72<!--/f--> MW**. Small-satellite swarms **cannot** train a frontier model: the lasers between them are ~<!--f:laser_gap-->90<!--/f-->× too slow. With parts that have flown and no cap from "never done", the best designs are **a few large assembled satellites of 20–60 MW**: a GPT-6-class model (8T-parameter MoE) in ~<!--f:d60_days-->60<!--/f--> days for ~$<!--f:d60_cost_b-->25<!--/f--> B (<!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.1<!--/f--> MW with DiLoCo), or ~<!--f:d180_days-->180<!--/f--> days for ~$<!--f:d180_cost_b-->7<!--/f--> B (<!--f:d180_nodes-->1<!--/f--> × <!--f:d180_node_mw-->32.3<!--/f--> MW). Held to the ISS's size, the same run takes 25 satellites of 4.7 MW for ~$27 B.
-- **The work.** Every satellite part with sourced figures and its flight readiness, 14 AI models, 11 announced projects rebuilt from those parts, one physics engine in TypeScript (the reference, running live in the browser) with a Python twin for studies that agrees to 6 decimals, a validation bench against spacecraft that fly, two optimisers (a grid and NSGA-II, both in the browser), and a 3D app where every part is drawn at its real size and follows each edit live.
+- **The answer.** A single satellite tops out near **~<!--f:sat_wall_kw-->360<!--/f--> kW**: past that, even eight wings sway slower than the ISS wings (0.06 Hz), then a Falcon 9 cannot lift it. "Never done bigger" (more wing than the ISS, more mass than the ISS) is shown as a marker, never as a wall. A satellite assembled in orbit loses too much time to radiation crashes above ~<!--f:rad_high_mw-->18<!--/f--> MW at <!--f:high_km-->700<!--/f--> km, and becomes too flexible near **~<!--f:ceiling_mw-->72<!--/f--> MW**. Small-satellite swarms **cannot** train a frontier model: the lasers between them are ~<!--f:laser_gap-->90<!--/f-->× too slow. With parts that have flown or are announced for flight (the Rubin space module is due to fly in 2027) and no cap from "never done", the best designs are **a few large assembled satellites of <!--f:pick_mw-->20–60<!--/f--> MW**: a GPT-6-class model (8T-parameter MoE) in ~<!--f:d60_days-->60<!--/f--> days for ~$<!--f:d60_cost_b-->25<!--/f--> B (<!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.2<!--/f--> MW with DiLoCo), or ~<!--f:d180_days-->180<!--/f--> days for ~$<!--f:d180_cost_b-->8<!--/f--> B (<!--f:d180_nodes-->1<!--/f--> × <!--f:d180_node_mw-->32.5<!--/f--> MW). Held to the ISS's size, the same <!--f:h60_days-->60<!--/f-->-day run takes <!--f:h60_nodes-->25<!--/f--> satellites of <!--f:h60_node_mw-->4.7<!--/f--> MW for ~$<!--f:h60_cost_b-->27<!--/f--> B. With flown parts only, the fastest run within $<!--f:budget_b-->100<!--/f--> B takes ~<!--f:flown_fastest_days-->280<!--/f--> days, and a one-year run takes <!--f:f365_nodes-->12<!--/f--> × <!--f:f365_node_mw-->7.2<!--/f--> MW for ~$<!--f:f365_cost_b-->41<!--/f--> B.
+- **The work.** Every satellite part with sourced figures and its flight readiness, <!--c:n_models-->14<!--/c--> AI models, <!--c:n_projects-->11<!--/c--> announced projects (<!--c:n_rebuilt-->6<!--/c--> rebuilt from those parts), one physics engine in TypeScript (the reference, running live in the browser) with a Python twin for studies that agrees to 6 decimals, a validation bench against spacecraft that fly, three searches that share one verdict (a grid and NSGA-II in the browser, NSGA-II in Python for the published study), and a 3D app where every part is drawn at its real size and follows each edit live.
 - **The sandbox.** Change any part or any global assumption (launch price, solar W/kg, radiation, laser rate…), compare two designs, read the sensitivity of each wall, undo, export to JSON or CSV, send the design to orbit and run its life on the globe. Tour of every page and tool: [docs/GUIDE.md](docs/GUIDE.md).
+
+<!--/results-->
 
 ## The site
 
@@ -38,18 +42,22 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 
 ## What the model finds
 
+<!--results-->
+
 | Question | Answer | Try it |
 | --- | --- | --- |
-| Mass per kW of compute | ~<!--f:kg_per_kw-->42<!--/f--> kg/kW launched, ~167 L/kW stowed, ~8.7 m²/kW deployed (solar wings calibrated on the ISS iROSA) | [Reference satellite](https://orbital-ai-datacenter.vercel.app/station?preset=ref_100kw) |
-| What stops one satellite? | **Wing stiffness**: past ~<!--f:sat_wall_kw-->360<!--/f--> kW even eight wings (as many as the ISS) sway slower than 0.06 Hz, the softest large wings ever flown; then a Falcon 9 cannot lift it. Flying more wing than the ISS is only flagged as beyond heritage | Growth tab |
-| Biggest satellite on one Starship | ~2.3 MW fits in 100 t, but needs ~17,600 m² of solar wings (~7× the ISS) | [Biggest single satellite](https://orbital-ai-datacenter.vercel.app/station?preset=biggest_starship) |
-| Biggest assembled station | ~<!--f:iss_mw-->9<!--/f--> MW (ISS-class mass), ~<!--f:rad_high_mw-->18<!--/f--> MW (radiation restarts at <!--f:high_km-->700<!--/f--> km, ~<!--f:rad_low_mw-->140<!--/f--> MW at 420 km), **~<!--f:span_mw-->72<!--/f--> MW** (rigidity, ~800 m span). Debris only bites past ~<!--f:debris_mw-->530<!--/f--> MW: a module is lost when a hit brings over 40 J/g | [100 MW station](https://orbital-ai-datacenter.vercel.app/station?preset=station_100mw) |
-| Train a GPT-6-class model across 200 small satellites | Impossible: one copy needs ~<!--f:min_gpus-->334<!--/f--> Rubin GPUs, so satellites must split it and need ~<!--f:need_tbps-->28<!--/f--> Tbit/s each; lasers give ~<!--f:have_tbps-->0.3<!--/f--> | [Constellation](https://orbital-ai-datacenter.vercel.app/orbit?preset=constellation_sync) |
-| Can the announced projects do it? | Not at 30 MW with today's parts: their satellites are too small to hold a frontier model, so the lasers or the wings block them | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
-| Where to fly? | **~500 km.** Trapped protons crash GPUs every few days; at 800 km a 6 MW station loses half its time to restarts, at 420 km under 10 % | Radiation, below |
-| Specialised modules or identical cells? | About the same mass at equal compute (~200–220 t for 3.4 MW), **if** each compute module berths across from a radiator segment, next to a power segment. Grouped by kind, cables weigh ~3× and cooling lines ~11× more and the truss goes soft (first mode 7 mHz, under the 10 mHz floor). With wings held at 0.06 Hz, cells and modules need about the same truss (~450–465 m) |  [Assemble](https://orbital-ai-datacenter.vercel.app/station?mode=assembly) |
-| How long does it last? | The 100 kW reference flies its 5 years: compute holds at ~92 % (eclipse included) until the arrays fall short at 5.1 years. Without thrust it would re-enter in ~15 months; Starcloud-1, which has none, in ~6 | [Orbit](https://orbital-ai-datacenter.vercel.app/orbit?preset=ref_100kw&send=1) |
-| Best architecture | **A few assembled satellites of 20–60 MW** (DiLoCo when there are several). GPT-6 class in <!--f:d60_days-->60<!--/f--> days for ~$<!--f:d60_cost_b-->25<!--/f--> B (<!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.1<!--/f--> MW, the lasers binding), in <!--f:d180_days-->180<!--/f--> days for ~$<!--f:d180_cost_b-->7<!--/f--> B (<!--f:d180_nodes-->1<!--/f--> × <!--f:d180_node_mw-->32.3<!--/f--> MW, its wings at the 0.06 Hz floor). Held to ISS size: 5–25 satellites of 4.7–6.9 MW | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
+| Mass per kW of compute | ~<!--f:kg_per_kw-->42<!--/f--> kg/kW launched, ~<!--f:l_per_kw-->169<!--/f--> L/kW packed for launch, ~<!--f:m2_per_kw-->8.7<!--/f--> m²/kW deployed (solar wings calibrated on the ISS iROSA) | [Reference satellite](https://orbital-ai-datacenter.vercel.app/station?preset=ref_100kw) |
+| What stops one satellite? | **Wing stiffness**: past ~<!--f:sat_wall_kw-->360<!--/f--> kW even eight wings (as many as the ISS) sway slower than 0.06 Hz, the softest large wings ever flown; then a Falcon 9 cannot lift it (~<!--f:f9_mass_kw-->450<!--/f--> kW). Flying more wing than the ISS (past ~<!--f:heritage_kw-->340<!--/f--> kW) is only flagged as beyond heritage | Growth tab |
+| Biggest satellite on one Starship | ~<!--f:biggest_mw-->2.3<!--/f--> MW fits in 100 t, but needs ~<!--f:biggest_solar_m2-->17,600<!--/f--> m² of solar wings (~<!--f:biggest_iss_x-->6<!--/f-->× the ISS arrays), and even eight of them are ~<!--f:biggest_wing_x-->2.5<!--/f-->× too soft: it has to be assembled in orbit | [Biggest single satellite](https://orbital-ai-datacenter.vercel.app/station?preset=biggest_starship) |
+| Biggest assembled station | ~<!--f:iss_mw-->9.1<!--/f--> MW (ISS-class mass), ~<!--f:rad_high_mw-->18<!--/f--> MW (radiation restarts at <!--f:high_km-->700<!--/f--> km, ~<!--f:rad_low_mw-->140<!--/f--> MW at <!--f:low_km-->420<!--/f--> km), **~<!--f:span_mw-->72<!--/f--> MW** (rigidity, ~800 m span). Debris only bites past ~<!--f:debris_mw-->530<!--/f--> MW: a module is lost when a hit brings over 40 J/g | [100 MW station](https://orbital-ai-datacenter.vercel.app/station?preset=station_100mw) |
+| Train a GPT-6-class model across <!--f:cs_nodes-->200<!--/f--> small satellites | Impossible: one copy needs ~<!--f:min_gpus-->334<!--/f--> Rubin GPUs, so satellites must split it and need ~<!--f:need_tbps-->28<!--/f--> Tbit/s each; lasers give ~<!--f:have_tbps-->0.3<!--/f--> | [Constellation](https://orbital-ai-datacenter.vercel.app/orbit?preset=constellation_sync) |
+| Can the announced projects do it? | Not at <!--f:proj_mw-->30<!--/f--> MW with parts flown or announced: <!--f:proj_verdict-->none of the 4 rebuilt on chips for sale passes (the training window, the lasers or the wings block them)<!--/f--> | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
+| Where to fly? | **~<!--f:pick_alt_km-->420–540<!--/f--> km.** Trapped protons crash GPUs every few days; at <!--f:waste6_hi_km-->800<!--/f--> km a <!--f:waste6_mw-->6<!--/f--> MW station loses <!--f:waste6_800_pct-->36<!--/f--> % of its time to restarts, at <!--f:low_km-->420<!--/f--> km <!--f:waste6_420_pct-->6<!--/f--> % | Radiation, below |
+| Specialised modules or identical cells? | About the same mass at equal compute (~<!--f:asm_t-->200–220<!--/f--> t for <!--f:asm_mw-->3.4<!--/f--> MW), **if** each compute module berths across from a radiator segment, next to a power segment. Grouped by kind, cables weigh ~<!--f:cable_x-->3<!--/f-->× and cooling lines ~<!--f:pipe_x-->11<!--/f-->× more and the truss goes soft (first mode <!--f:grouped_mhz-->7<!--/f--> mHz, under the 10 mHz floor). With wings held at 0.06 Hz, cells and modules need about the same truss (~<!--f:truss_m-->450–460<!--/f--> m) |  [Assemble](https://orbital-ai-datacenter.vercel.app/station?mode=assembly) |
+| How long does it last? | The 100 kW reference flies its 5 years: compute holds at ~<!--f:life_compute_pct-->92<!--/f--> % (eclipse included) until the arrays fall short at <!--f:life_power_years-->5.1<!--/f--> years. Without thrust it would re-enter in ~<!--f:reentry_months-->17<!--/f--> months; Starcloud-1, which has none, in ~<!--f:sc1_reentry_months-->8<!--/f--> | [Orbit](https://orbital-ai-datacenter.vercel.app/orbit?preset=ref_100kw&send=1) |
+| Best architecture | **A few assembled satellites of <!--f:pick_mw-->20–60<!--/f--> MW** (DiLoCo when there are several), with parts flown or announced. GPT-6 class in <!--f:d60_days-->60<!--/f--> days for ~$<!--f:d60_cost_b-->25<!--/f--> B (<!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.2<!--/f--> MW, <!--f:d60_bind-->wings at the 0.06 Hz floor<!--/f-->), in <!--f:d180_days-->180<!--/f--> days for ~$<!--f:d180_cost_b-->8<!--/f--> B (<!--f:d180_nodes-->1<!--/f--> × <!--f:d180_node_mw-->32.5<!--/f--> MW, <!--f:d180_bind-->wings at the 0.06 Hz floor<!--/f-->). Held to ISS size: <!--f:h_nodes-->9–25<!--/f--> satellites of <!--f:h_mw-->3.9–6.7<!--/f--> MW. Flown parts only: ~<!--f:flown_fastest_days-->280<!--/f--> days at best, and a year takes <!--f:f365_nodes-->12<!--/f--> × <!--f:f365_node_mw-->7.2<!--/f--> MW (~$<!--f:f365_cost_b-->41<!--/f--> B) | [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) |
+
+<!--/results-->
 
 | Every part, sourced | Known projects and your designs |
 | --- | --- |
@@ -74,7 +82,7 @@ flowchart LR
   end
   subgraph py["engine/ · Python"]
     E1["orbitalsim<br/>orbit · satellite · scenario"]
-    O["NSGA-II optimiser<br/>pymoo, 19 variables"]
+    O["NSGA-II optimiser<br/>pymoo, 23 variables"]
     CLI["CLI: evaluate · walls ·<br/>explore · optimise · czml"]
   end
   subgraph web["web/ · React + TypeScript"]
@@ -92,7 +100,7 @@ flowchart LR
 ```
 
 - **TypeScript is the reference engine.** It runs every page live, the grid optimiser and the in-browser NSGA-II. The Python package (`engine/`) is its twin for studies: the published Pareto front, CLI and CZML export. Both implement [the same equations](docs/MODEL.md), and a test fails if they drift apart on any preset.
-- **One source of truth.** Every figure lives in [`data/catalog.json`](data/catalog.json) with a dated source and an `approx` flag when it is an estimate; the headline figures of this README are generated from the engine (`npm run figures`) and checked in CI.
+- **One source of truth.** Every figure lives in [`data/catalog.json`](data/catalog.json) with a dated source and an `approx` flag when it is an estimate. Every engine result quoted in this README, the guide and the model is generated from the engine (`npm run figures`), the CLI examples below are checked against the Python CLI, and CI fails on a number that went stale ([how it works](docs/GUIDE.md#figures-in-the-docs)).
 - More on the engines, radiation, the bill of materials and the optimisers: [docs/GUIDE.md](docs/GUIDE.md#engines-and-data).
 
 ## Stack
@@ -133,38 +141,49 @@ npm run all
 <details>
 <summary>Example CLI output</summary>
 
+<!--g:walls_ref_100kw-->
 ```
 $ uv run orbitalsim walls ref_100kw
 Growing Reference satellite, 100 kW until each limit binds:
-       49 GPUs     0.14 MW  Solar wing stiffness
-      123 GPUs     0.34 MW  Deployed area vs. heritage
-      158 GPUs     0.44 MW  Launcher mass (Falcon 9 (reusable))
-      320 GPUs     0.90 MW  Fairing volume (Falcon 9 (reusable))
-      522 GPUs     1.46 MW  Radiator wing stiffness
-    1,658 GPUs     4.64 MW  Debris impacts (≥1 cm) over lifetime
+      123 GPUs     0.34 MW  Deployed area vs. heritage  (indicative: soft limit, does not block)
+      130 GPUs     0.36 MW  Solar wing stiffness
+      160 GPUs     0.45 MW  Launcher mass (Falcon 9 (reusable))
+      323 GPUs     0.90 MW  Fairing volume (Falcon 9 (reusable))
+    1,343 GPUs     3.76 MW  Radiator wing stiffness
+    1,654 GPUs     4.63 MW  Debris impacts (≥1 cm) over lifetime  (indicative: soft limit, does not block)
+    9,251 GPUs    25.90 MW  Radiation restarts (marginal compute)
 ```
+<!--/g-->
 
+<!--g:walls_station_100mw-->
 ```
 $ uv run orbitalsim walls station_100mw
 Growing Assembled station, 100 MW until each limit binds:
-       93 cells    9.11 MW  Assembly experience (ISS mass)
+       93 cells    9.11 MW  Assembly experience (ISS mass)  (indicative: soft limit, does not block)
       179 cells   17.54 MW  Radiation restarts (marginal compute)
-      738 cells   72.32 MW  Station span (rigidity, attitude)
-    5,392 cells  528.42 MW  Modules lost to debris per year
+      735 cells   72.03 MW  Station span (rigidity, attitude)
+    5,387 cells  527.93 MW  Modules lost to debris per year  (indicative: soft limit, does not block)
 ```
+<!--/g-->
 
 </details>
 
 <details>
 <summary>What the optimiser says, in detail</summary>
 
-- **Small-satellite constellations never make the front** for training: the GPT-6-class model does not fit in one satellite, and synchronous training across satellites needs ~100× the laser bandwidth available.
-- **Beyond heritage** (the default since 16 Dec. 2026: "never done bigger" is a marker, not a wall), a few big assembled satellites win: <!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.1<!--/f--> MW with DiLoCo for <!--f:d60_days-->60<!--/f--> days (~$<!--f:d60_cost_b-->25<!--/f--> B, lasers binding), a single 60 MW one for 100 days (~$14 B) and a single <!--f:d180_node_mw-->32.3<!--/f--> MW one for <!--f:d180_days-->180<!--/f--> days (~$<!--f:d180_cost_b-->7<!--/f--> B). The biggest single satellite on the front is ~65 MW (~90 days): past that, its power wings can no longer hold 0.06 Hz.
-- **Within heritage** (no satellite heavier than the ISS, no array bigger than the ISS's; the strict mode of the optimiser), the winners are always assembled satellites of 4–7 MW, as many as the deadline needs: 25 × 4.7 MW for 60 days (~$27 B, close to the ISS array area), 10 × 6.7 MW for 100 days (~$15 B), 5 × 6.9 MW for 180 days (~$8 B, where each node's ~1.1 Tbit/s of 4-bit outer gradients binds). Every pick sits exactly on the GPU wear limit (75 % of the GPUs alive after 5 years): the optimiser trades radiator temperature against a few percent of spare GPUs.
-- **Radiation pulls everything down to ~460–520 km.** Each crash rolls the whole synchronous group back to its last checkpoint. The optimiser also adds aluminium around the GPUs and runs the radiators at ~356 K (junction ~98 °C) with 1–3 % spare GPUs. It used to run them at 363 K, the hottest the junction allows, until the engine counted GPU deaths: at 105 °C they die ~2× faster and only ~64 % are left after 5 years.
-- **Only flown parts in the search.** The optimiser reads each part's readiness from the catalogue and only uses TRL 7+ radiators, lasers and launchers. One-sided radiators bolted on the bus are capped by the bus walls (~4 × V^(2/3)), so at station scale it picks the ISS deployable panels (14 kg/m², flown); the lighter honeycomb panels (TRL 5) are left out.
-- Cost per MW barely moves across the front (~$0.9 B per MW over 20 years, ~3× a ground datacenter; radiation adds ~6–15 %, dead GPUs ~10 %): **architecture decides feasibility and training time, not unit cost**.
-- The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations go back to ~500 km with thin shields and single stations grow much larger beyond heritage (not re-run since the December 2026 calibration).
+<!--results-->
+
+- **Small-satellite constellations never make the front** for training: the GPT-6-class model does not fit in one satellite, and synchronous training across satellites needs ~<!--f:laser_gap-->90<!--/f-->× the laser bandwidth available.
+- **Beyond heritage** (the default since 16 Dec. 2026: "never done bigger" is a marker, not a wall), with parts flown or announced (the default readiness), a few big assembled satellites win: <!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.2<!--/f--> MW with DiLoCo for <!--f:d60_days-->60<!--/f--> days (~$<!--f:d60_cost_b-->25<!--/f--> B, <!--f:d60_bind-->wings at the 0.06 Hz floor<!--/f-->), a single <!--f:d100_node_mw-->59<!--/f--> MW one for <!--f:d100_days-->100<!--/f--> days (~$<!--f:d100_cost_b-->15<!--/f--> B, <!--f:d100_bind-->span at the rigidity limit<!--/f-->), a single <!--f:d180_node_mw-->32.5<!--/f--> MW one for <!--f:d180_days-->180<!--/f--> days (~$<!--f:d180_cost_b-->8<!--/f--> B) and a single <!--f:d365_node_mw-->15.6<!--/f--> MW one for a year (~$<!--f:d365_cost_b-->4<!--/f--> B). The biggest single satellite on the front is ~<!--f:single_mw-->77<!--/f--> MW (~<!--f:single_days-->80<!--/f--> days, ~$<!--f:single_cost_b-->19<!--/f--> B, <!--f:single_bind-->span at the rigidity limit<!--/f-->).
+- **Within heritage** (no satellite heavier than the ISS, no array bigger than the ISS's: the strict verdict), the winners are always assembled satellites of <!--f:h_mw-->3.9–6.7<!--/f--> MW, as many as the deadline needs: <!--f:h60_nodes-->25<!--/f--> × <!--f:h60_node_mw-->4.7<!--/f--> MW for <!--f:h60_days-->60<!--/f--> days (~$<!--f:h60_cost_b-->27<!--/f--> B, <!--f:h60_bind-->wings at the 0.06 Hz floor<!--/f-->), <!--f:h100_nodes-->10<!--/f--> × <!--f:h100_node_mw-->6.7<!--/f--> MW for <!--f:h100_days-->100<!--/f--> days (~$<!--f:h100_cost_b-->15<!--/f--> B, <!--f:h100_bind-->at the ISS mass<!--/f-->), <!--f:h180_nodes-->9<!--/f--> × <!--f:h180_node_mw-->3.9<!--/f--> MW for <!--f:h180_days-->180<!--/f--> days (~$<!--f:h180_cost_b-->8<!--/f--> B, <!--f:h180_bind-->lasers binding<!--/f-->). Every pick sits on the GPU wear limit (75 % of the GPUs alive after 5 years): the optimiser trades radiator temperature against a few percent of spare GPUs.
+- **With flown parts only** (every part, or its product family, works in orbit today; Starcloud-1's H100 is the only merchant GPU that has flown), no run within $<!--f:budget_b-->100<!--/f--> B ends in under ~<!--f:flown_fastest_days-->280<!--/f--> days (~<!--f:flown_fastest_h_days-->320<!--/f--> within heritage). One year takes <!--f:f365_nodes-->12<!--/f--> × <!--f:f365_node_mw-->7.2<!--/f--> MW (~$<!--f:f365_cost_b-->41<!--/f--> B, <!--f:f365_bind-->wings at the 0.06 Hz floor<!--/f-->), or <!--f:fh365_nodes-->17<!--/f--> × <!--f:fh365_node_mw-->5.2<!--/f--> MW within heritage (~$<!--f:fh365_cost_b-->41<!--/f--> B, <!--f:fh365_bind-->at the ISS mass<!--/f-->).
+- **Radiation pulls everything down to ~<!--f:pick_alt_km-->420–540<!--/f--> km.** Each crash rolls the whole synchronous group back to its last checkpoint. The optimiser also adds aluminium around the GPUs and runs the radiators at <!--f:pick_rad_k-->355–358<!--/f--> K (junction <!--f:pick_junction_c-->97–100<!--/f--> °C) with <!--f:pick_spares-->0.4–5<!--/f--> % spare GPUs. It used to run them at 363 K, the hottest the junction allows, until the engine counted GPU deaths: at 105 °C they die ~2× faster and only ~64 % are left after 5 years.
+- **Parts by readiness.** Every search takes its parts from one readiness mode: flown, flown or announced (the default; it adds the Rubin space module, due to fly in 2027, and flight hardware not yet flown in this use) or prospective (ground prototypes and design targets). One-sided radiators bolted on the bus are capped by the bus walls (~4 × V^(2/3)), so at station scale every pick flies the ISS deployable panels (14 kg/m², flown); the lighter honeycomb panels, a ground prototype, only enter prospective searches.
+- **One verdict, four kinds of limit.** Each limit is a physical relation, a design threshold, a flight-experience marker or a programme constraint, and its kind says in which verdict it blocks ([MODEL.md §17–21](docs/MODEL.md#17-kinds-of-constraint-and-the-two-verdicts-dec-2026)). The grid and both NSGA-II searches call the same verdict, and a training run must end before the first satellite of its fleet retires: no published design trains longer than its fleet lives.
+- Cost per MW barely moves across the front (~$<!--f:pick_cost_mw_b-->1.0–1.1<!--/f--> B per useful MW over 20 years, <!--f:pick_vs_ground-->3.8–4.3<!--/f-->× a ground datacenter; radiation adds <!--f:pick_rad_pct-->5–15<!--/f--> %, dead GPUs <!--f:pick_dead_pct-->12–15<!--/f--> %): **architecture decides feasibility and training time, not unit cost**.
+- The result hinges on one assumption: that an uncorrectable HBM error crashes the job. If HBM errors could be absorbed in place, stations could fly higher with thinner shields and single stations would grow larger (a what-if, not re-run with the current engine).
+
+<!--/results-->
 
 </details>
 
@@ -173,10 +192,14 @@ Growing Assembled station, 100 MW until each limit binds:
 
 ![Dose and restarts vs. altitude](docs/img/radiation.png)
 
+<!--g:radiation_table-->
+
 | Orbit (dawn-dusk SSO, 10 mm Al) | 400 km | 500 km | 650 km | 800 km | 1,000 km | 1,400 km |
 | --- | --- | --- | --- | --- | --- | --- |
-| Dose, rad(Si)/year | 26 | 64 | 180 | 410 | 940 | 3,800 |
-| Largest useful synchronous station (2.5 kg/GPU) | ~100 MW | ~47 MW | ~22 MW (600 km) | ~12 MW (700 km) | — | — |
+| Dose, rad(Si)/year | 26 | 64 | 180 | 400 | 940 | 3,800 |
+| Largest useful synchronous station (2.5 kg/GPU) | ~170 MW | ~68 MW | ~24 MW | ~10 MW | ~4.4 MW | ~1.1 MW |
+
+<!--/g-->
 
 More than 90 % of the dose below 1,000 km comes from the South Atlantic Anomaly; above, the orbit enters the inner Van Allen belt. Dose limits a commercial GPU's life (HBM misbehaves from ~2 krad), and single-event effects (one silent corruption per ~17 rad, one uncorrectable HBM error per ~44 rad, measured on a TPU) set how often training restarts. Details in [docs/MODEL.md](docs/MODEL.md#11-radiation).
 
@@ -206,7 +229,13 @@ MIT.
 
 Le site tient en cinq pages. **Composants** : chaque pièce, ses chiffres, ses sources et sa maturité (TRL), et vos pièces sur mesure. **Satellites** : les projets annoncés reconstruits et vos designs ; au-delà d'un Starship, le même constructeur assemble le design en orbite. **Orbite** : on y envoie designs et constellations et on fait tourner leur vie sur le globe. **Optimiseur** : le meilleur design par cas, le vôtre parmi eux, et NSGA-II en direct. **Validation** : le moteur face à de vrais engins. C'est un bac à sable : hypothèses globales en curseurs, comparaison A/B, sensibilité de chaque mur, annuler, export JSON/CSV. Visite complète : [docs/GUIDE.md](docs/GUIDE.md).
 
-**Résultats.** Environ <!--f:kg_per_kw-->42<!--/f--> kg par kW de calcul. Un satellite seul bute vers <!--f:sat_wall_kw-->360<!--/f--> kW sur la rigidité des ailes : même avec huit ailes (comme l'ISS), elles oscillent plus lentement que 0,06 Hz, les plus souples jamais pilotées ; puis un Falcon 9 ne peut plus le lancer. « Jamais fait plus gros » (plus d'ailes ou plus de masse que l'ISS) est affiché comme repère, jamais comme mur. Un satellite assemblé devient trop souple vers <!--f:ceiling_mw-->72<!--/f--> MW. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) font planter les GPU : au-dessus de ~500 km, une grande station perd trop de temps en redémarrages. Une constellation de petits satellites ne peut pas entraîner un modèle classe GPT-6 (8T paramètres, MoE) : une copie demande ~334 GPU Rubin, et les liens laser sont environ <!--f:laser_gap-->90<!--/f--> fois trop lents pour la répartir. Avec des pièces qui ont volé (TRL 7+) et sans plafond « jamais fait », les meilleurs designs sont **quelques grands satellites assemblés de 20 à 60 MW** : environ <!--f:d60_days-->60<!--/f--> jours pour ~<!--f:d60_cost_b-->25<!--/f--> milliards de dollars (<!--f:d60_nodes-->5<!--/f--> × <!--f:d60_node_mw-->21.1<!--/f--> MW avec DiLoCo, les lasers limitent), ou <!--f:d180_days-->180<!--/f--> jours pour ~<!--f:d180_cost_b-->7<!--/f--> milliards (<!--f:d180_nodes-->1<!--/f--> × <!--f:d180_node_mw-->32.3<!--/f--> MW, ses ailes au plancher de 0,06 Hz). En restant à la taille de l'ISS, il faudrait 25 satellites de 4,7 MW pour ~27 milliards. La page Validation compare le moteur à de vrais engins (ISS, iROSA, Starcloud-1, Suncatcher), dans l'onglet Satellites, tout est un satellite : un design trop gros pour un seul Starship V3 (masse, volume, ou ailes trop souples même à 8) devient automatiquement un satellite assemblé en orbite en plusieurs lancements, sur une ou plusieurs poutres parallèles, avec les mêmes réglages ; il est monté à partir de modules différents (calcul, énergie, radiateurs, cœur) reliés par de vrais câbles et tuyaux, avec centre de masse, rigidité et efforts d'amarrage, le tout en 3D à taille réelle (baies NVL72, panneaux, réservoirs, propulseurs, terminaux laser, poutre en treillis) qui suit chaque modification sans bouger la caméra, et la page Orbite fait voler un design minute par minute (éclipse, batterie, température) puis sur toute sa vie (usure, dose, ergol, débris, rentrée).
+<!--results-->
+
+**Résultats.** Environ <!--f:kg_per_kw_fr-->42<!--/f--> kg par kW de calcul. Un satellite seul bute vers <!--f:sat_wall_kw_fr-->360<!--/f--> kW sur la rigidité des ailes : même avec huit ailes (comme l'ISS), elles oscillent plus lentement que 0,06 Hz, les plus souples jamais pilotées ; puis un Falcon 9 ne peut plus le lancer. « Jamais fait plus gros » (plus d'ailes ou plus de masse que l'ISS) est affiché comme repère, jamais comme mur. Un satellite assemblé devient trop souple vers <!--f:ceiling_mw_fr-->72<!--/f--> MW. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) font planter les GPU : à <!--f:high_km_fr-->700<!--/f--> km, une grande station plafonne vers <!--f:rad_high_mw_fr-->18<!--/f--> MW à cause des redémarrages, et les meilleurs designs volent vers <!--f:pick_alt_km_fr-->420–540<!--/f--> km. Une constellation de petits satellites ne peut pas entraîner un modèle classe GPT-6 (8T paramètres, MoE) : une copie demande ~<!--f:min_gpus_fr-->334<!--/f--> GPU Rubin, et les liens laser sont environ <!--f:laser_gap_fr-->90<!--/f--> fois trop lents pour la répartir. Avec des pièces qui ont volé ou sont annoncées pour le vol (le module spatial Rubin doit voler en 2027) et sans plafond « jamais fait », les meilleurs designs sont **quelques grands satellites assemblés de <!--f:pick_mw_fr-->20–60<!--/f--> MW** : environ <!--f:d60_days_fr-->60<!--/f--> jours pour ~<!--f:d60_cost_b_fr-->25<!--/f--> milliards de dollars (<!--f:d60_nodes_fr-->5<!--/f--> × <!--f:d60_node_mw_fr-->21,2<!--/f--> MW avec DiLoCo, <!--f:d60_bind_fr-->ailes au plancher de 0,06 Hz<!--/f-->), ou <!--f:d180_days_fr-->180<!--/f--> jours pour ~<!--f:d180_cost_b_fr-->8<!--/f--> milliards (<!--f:d180_nodes_fr-->1<!--/f--> × <!--f:d180_node_mw_fr-->32,5<!--/f--> MW, <!--f:d180_bind_fr-->ailes au plancher de 0,06 Hz<!--/f-->). En restant à la taille de l'ISS, il faudrait <!--f:h60_nodes_fr-->25<!--/f--> satellites de <!--f:h60_node_mw_fr-->4,7<!--/f--> MW pour ~<!--f:h60_cost_b_fr-->27<!--/f--> milliards. Avec des pièces qui ont toutes volé, aucun entraînement dans un budget de <!--f:budget_b_fr-->100<!--/f--> milliards ne dure moins de ~<!--f:flown_fastest_days_fr-->280<!--/f--> jours, et un an demande <!--f:f365_nodes_fr-->12<!--/f--> × <!--f:f365_node_mw_fr-->7,2<!--/f--> MW pour ~<!--f:f365_cost_b_fr-->41<!--/f--> milliards. Chaque limite a un type (relation physique, seuil de conception, repère d'expérience en vol, contrainte de programme), les trois recherches appliquent le même verdict, et un entraînement doit finir avant le retrait du premier satellite de sa flotte.
+
+<!--/results-->
+
+**Le site.** La page Validation compare le moteur à de vrais engins (ISS, iROSA, Starcloud-1, Suncatcher) ; dans l'onglet Satellites, tout est un satellite : un design trop gros pour un seul Starship V3 (masse, volume, ou ailes trop souples même à 8) devient automatiquement un satellite assemblé en orbite en plusieurs lancements, sur une ou plusieurs poutres parallèles, avec les mêmes réglages ; il est monté à partir de modules différents (calcul, énergie, radiateurs, cœur) reliés par de vrais câbles et tuyaux, avec centre de masse, rigidité et efforts d'amarrage, le tout en 3D à taille réelle (baies NVL72, panneaux, réservoirs, propulseurs, terminaux laser, poutre en treillis) qui suit chaque modification sans bouger la caméra, et la page Orbite fait voler un design minute par minute (éclipse, batterie, température) puis sur toute sa vie (usure, dose, ergol, débris, rentrée).
 
 **Méthode.** Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`. Le moteur de référence est en TypeScript (navigateur, optimiseurs) ; son jumeau Python sert aux études (front de Pareto publié), et un test vérifie qu'ils donnent les mêmes résultats à 6 décimales.
 

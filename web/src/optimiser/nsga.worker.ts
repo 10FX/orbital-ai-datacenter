@@ -2,10 +2,10 @@
 // A short pause between generations keeps the animation readable (the engine itself is very fast).
 import { applyAssumptions, type Assumptions } from "../engine/assumptions";
 import { catalog } from "../engine/catalog";
-import type { Scenario } from "../engine/types";
+import type { ReadinessMode, Scenario } from "../engine/types";
 import { nsga2 } from "./nsga";
 
-export interface NsgaRequest { base: Scenario; assumptions: Assumptions; pop: number; gens: number; seed: number; strict: boolean; minTrl: number; pauseMs: number }
+export interface NsgaRequest { base: Scenario; assumptions: Assumptions; pop: number; gens: number; seed: number; strict: boolean; readiness: ReadinessMode; pauseMs: number }
 
 self.onmessage = async (e: MessageEvent<NsgaRequest>) => {
   const q = e.data;

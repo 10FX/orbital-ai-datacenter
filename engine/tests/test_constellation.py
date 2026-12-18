@@ -8,6 +8,7 @@ import pytest
 from orbitalsim import evaluate_scenario, load_catalog, load_presets
 from orbitalsim.catalog import data_dir
 from orbitalsim.constellation import archetype_seeds, assess, decode, design_space, encode, export_result, highlights, optimise
+from orbitalsim.rules import satisfies
 from orbitalsim.scenario import diloco_replica_factor
 
 CAT = load_catalog()
@@ -64,26 +65,57 @@ def test_small_run_finds_feasible_stations():
     assert evaluate_scenario(sc, CAT)["workload"]["train_days"] == pytest.approx(d["train_days"], rel=1e-3)
 
 
-def test_committed_front_is_consistent_with_the_engine():
-    """data/pareto_frontier.json must match the current catalogue (re-run `orbitalsim optimise` otherwise)."""
+def _committed_studies():
     data = json.loads((data_dir() / "pareto_frontier.json").read_text(encoding="utf-8"))
     base = PRESETS[data["base_preset"]]
-    for key, mode in data["modes"].items():
+    studies = [(r, key, mode) for r, study in data["readiness"].items() for key, mode in study["modes"].items()]
+    return data, base, studies
+
+
+def _apply(base: dict, patch: dict) -> dict:
+    sc = copy.deepcopy(base)
+    for k, v in patch.items():
+        sc[k] = {**sc[k], **v} if isinstance(v, dict) else v
+    return sc
+
+
+def test_committed_front_is_consistent_with_the_engine():
+    """data/pareto_frontier.json must match the current catalogue (re-run `orbitalsim optimise` otherwise)."""
+    data, base, studies = _committed_studies()
+    assert data["default_readiness"] in data["readiness"]
+    assert {r for r, _, _ in studies} == {"flown", "announced"}
+    for r, key, mode in studies:
+        assert mode["tech"] == r and mode["highlights"], (r, key)
         for h in mode["highlights"]:
             d = mode["designs"][h["index"]]
-            sc = copy.deepcopy(base)
-            for k, v in d["patch"].items():
-                sc[k] = {**sc[k], **v} if isinstance(v, dict) else v
-            a = assess(sc, CAT, strict=mode["strict"])
-            assert a["violation"] == 0, (key, h["label"])
+            a = assess(_apply(base, d["patch"]), CAT, strict=mode["strict"])
+            assert a["violation"] == 0, (r, key, h["label"])
             assert a["objectives"][0] == pytest.approx(d["cost_busd"], rel=2e-3)
             assert a["objectives"][1] == pytest.approx(d["train_days"], rel=2e-3)
-    # Within heritage, a GPT-6 class run in ~2 months takes a dozen-odd ISS-sized stations; in ~6 months, a handful.
-    heritage = data["modes"]["heritage"]
+    # Within heritage, a GPT-6 class run in ~2 months takes a couple of dozen ISS-sized stations; in ~6 months, a handful.
+    heritage = next(m for r, k, m in studies if r == "announced" and k == "heritage")
     pick = next(heritage["designs"][h["index"]] for h in heritage["highlights"] if "60 days" in h["label"])
-    assert pick["node_type"] == "station" and 8 <= pick["nodes"] <= 25 and 3 <= pick["node_mw"] <= 10
+    assert pick["node_type"] == "station" and 8 <= pick["nodes"] <= 30 and 3 <= pick["node_mw"] <= 10
     pick = next(heritage["designs"][h["index"]] for h in heritage["highlights"] if "180 days" in h["label"])
-    assert pick["node_type"] == "station" and 2 <= pick["nodes"] <= 8 and 3 <= pick["node_mw"] <= 10
+    assert pick["node_type"] == "station" and 2 <= pick["nodes"] <= 12 and 3 <= pick["node_mw"] <= 10
+
+
+def test_every_published_design_keeps_its_readiness_and_its_training_window():
+    """Each design uses only parts its study allows, and its run ends before the first satellite retires."""
+    _, base, studies = _committed_studies()
+    for r, key, mode in studies:
+        for d in mode["designs"]:
+            sc = _apply(base, d["patch"])
+            assert satisfies(sc, CAT, r), (r, key, d["patch"])
+            res = evaluate_scenario(sc, CAT)
+            window = next(lim for lim in res["limits"] if lim["id"] == "training_window")
+            assert window["ratio"] <= 1, (r, key, d["train_days"], window["limit"])
+            assert d["patch"].get("satellite", {}).get("solar_wings", base["satellite"]["solar_wings"]) <= 8
+    # With flown parts only (H100), no run under the budget ends within six months.
+    flown = [m for r, _, m in studies if r == "flown"]
+    for m in flown:
+        assert all(_apply(base, d["patch"])["satellite"]["gpu"] == "h100" for d in m["designs"])
+        assert min(d["train_days"] for d in m["designs"]) > 180
 
 
 def test_highlights_pick_cheapest_under_target():

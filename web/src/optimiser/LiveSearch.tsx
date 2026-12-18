@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAssumptions } from "../app/assumptions";
 import { catalog, presets } from "../engine/catalog";
-import type { Scenario } from "../engine/types";
+import type { ReadinessMode, Scenario } from "../engine/types";
 import { fmt, power } from "../format";
 import { tr } from "../i18n/tr";
 import { pointScenario, type Generation, type Point } from "./nsga";
@@ -15,7 +15,7 @@ const lx = (d: number) => PAD.l + ((Math.log10(d) - Math.log10(DAYS[0])) / (Math
 const ly = (c: number) => H - PAD.b - ((Math.log10(c) - Math.log10(COST[0])) / (Math.log10(COST[1]) - Math.log10(COST[0]))) * (H - PAD.t - PAD.b);
 const inside = (p: Point) => p.days >= DAYS[0] && p.days <= DAYS[1] && p.cost >= COST[0] && p.cost <= COST[1];
 
-export default function LiveSearch({ model, strict, minTrl, onLoad }: { model: string; strict: boolean; minTrl: number; onLoad: (sc: Scenario) => void }) {
+export default function LiveSearch({ model, strict, readiness, onLoad }: { model: string; strict: boolean; readiness: ReadinessMode; onLoad: (sc: Scenario) => void }) {
   const [gen, setGen] = useState<Generation | null>(null);
   const [running, setRunning] = useState(false);
   const [hover, setHover] = useState<Point | null>(null);
@@ -36,7 +36,7 @@ export default function LiveSearch({ model, strict, minTrl, onLoad }: { model: s
       if ("done" in e.data) stop();
       else setGen(e.data);
     };
-    const req: NsgaRequest = { base, assumptions: getAssumptions(), pop: 100, gens: GENS, seed: seed.current++, strict, minTrl, pauseMs: 40 };
+    const req: NsgaRequest = { base, assumptions: getAssumptions(), pop: 100, gens: GENS, seed: seed.current++, strict, readiness, pauseMs: 40 };
     w.postMessage(req);
     worker.current = w;
     setRunning(true);
@@ -46,14 +46,14 @@ export default function LiveSearch({ model, strict, minTrl, onLoad }: { model: s
     setGen(null);
     if (worker.current) start();
     return undefined;
-  }, [model, strict, minTrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [model, strict, readiness]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => stop, []);
 
   const pts = gen?.points ?? [];
   const fullFront = pts.filter((p) => p.front).sort((a, b) => a.days - b.days);
   const front = fullFront.filter(inside);
   const open = (p: Point) => {
-    const sc = pointScenario(p, base, catalog, minTrl);
+    const sc = pointScenario(p, base, catalog, readiness);
     onLoad({ ...sc, name: `${p.nodes} × ${power(p.nodeMw * 1000)}` });
   };
   const fastest = fullFront[0];

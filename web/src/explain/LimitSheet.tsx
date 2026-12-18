@@ -9,6 +9,30 @@ import { isFr, tr } from "../i18n/tr";
 import type { Explanation, Txt } from "./explain";
 import "./sheet.css";
 import { BenchLines, LIMIT_BENCH } from "../validation/links";
+import { VERDICT_MODES } from "../engine/rules";
+
+/** Kind of constraint and the verdicts it blocks (catalog.rules), for a limit id the rules know. */
+function KindLine({ id }: { id: string }) {
+  const rule = catalog.rules.limits[id];
+  if (!rule) return null;
+  const kind = catalog.rules.constraint_kinds[rule.kind];
+  const blocks = rule.blocks ?? kind.blocks;
+  const fr = isFr();
+  const modes = VERDICT_MODES.filter((m) => blocks.includes(m)).map((m) => (fr ? catalog.rules.verdict_modes[m].fr : catalog.rules.verdict_modes[m].en));
+  const where = modes.length
+    ? tr(`Blocks a design in: ${modes.join(", ")}.`, `Bloque un design dans : ${modes.join(", ")}.`)
+    : tr("Never blocks: shown as a marker.", "Ne bloque jamais : affichée comme repère.");
+  const why = rule.blocks ? (fr ? rule.why_fr : rule.why) : undefined;
+  return (
+    <section>
+      <h3>{tr("Kind of constraint", "Type de contrainte")}</h3>
+      <p className="ls-p">
+        <b>{fr ? kind.fr : kind.en}</b>. {fr ? kind.about_fr : kind.about} {where}
+        {why ? ` ${why}` : ""}
+      </p>
+    </section>
+  );
+}
 
 export interface SheetData {
   title: string;
@@ -84,6 +108,8 @@ export default function LimitSheet({ data, onClose }: { data: SheetData | null; 
               <h3>{tr("Why it exists", "Pourquoi elle existe")}</h3>
               <p className="ls-p">{L(data.ex.why)}</p>
             </section>
+
+            {data.id ? <KindLine id={data.id} /> : null}
 
             {data.ex.formula.length ? (
               <section>

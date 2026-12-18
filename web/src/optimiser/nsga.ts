@@ -2,9 +2,11 @@
 // (engine/src/orbitalsim/constellation.py), with two objectives shown live: total cost and training days.
 // Runs in a Web Worker (nsga.worker.ts) so the page stays smooth; pure functions, testable in Node.
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
-import type { Catalog, Scenario } from "../engine/types";
+import { blocksIn, searchParts, verdict, verdictMode } from "../engine/rules";
+import type { Catalog, ReadinessMode, Scenario } from "../engine/types";
 
-const PROGRAMME = new Set(["budget", "launch_cadence"]);
+/** Fewest wings a searched satellite flies; the most is the catalogue's rule (limits.max_solar_wings). */
+const MIN_WINGS = 2;
 
 interface Var { name: string; kind: "choice" | "int" | "real"; options?: readonly string[]; lo?: number; hi?: number; log?: boolean }
 
@@ -17,21 +19,21 @@ function decodeVar(v: Var, u: number): string | number {
   return v.kind === "int" ? Math.round(x) : x;
 }
 
-/** Parts allowed by readiness: "current" = flown (TRL 7+), "near_term" adds design targets (TRL 4+). */
-export function designSpace(cat: Catalog, minTrl: number): Var[] {
-  const pick = (xs: { id: string; evidence?: { trl: number } }[]) => xs.filter((x) => (x.evidence?.trl ?? 0) >= minTrl).map((x) => x.id);
+/** Parts allowed by the readiness mode (catalog.rules.readiness), in the same order as the Python study. */
+export function designSpace(cat: Catalog, readiness: ReadinessMode): Var[] {
+  const t = searchParts(cat, readiness);
   return [
     { name: "node_type", kind: "choice", options: ["satellite", "station"] },
-    { name: "gpu", kind: "choice", options: ["rubin", "b300"] },
+    { name: "gpu", kind: "choice", options: t.gpus },
     { name: "gpu_count", kind: "int", lo: 8, hi: 2000, log: true },
     { name: "cells", kind: "int", lo: 2, hi: 3000, log: true },
-    { name: "solar", kind: "choice", options: ["si_rollout", "iii_v_rollout"] },
-    { name: "solar_wings", kind: "int", lo: 2, hi: 12 },
-    { name: "radiator", kind: "choice", options: pick(cat.radiators) },
+    { name: "solar", kind: "choice", options: t.solar },
+    { name: "solar_wings", kind: "int", lo: MIN_WINGS, hi: cat.limits.max_solar_wings ?? 8 },
+    { name: "radiator", kind: "choice", options: t.radiators },
     { name: "radiator_temp_k", kind: "real", lo: 300, hi: 365 },
-    { name: "isl", kind: "choice", options: pick(cat.isl_terminals) },
+    { name: "isl", kind: "choice", options: t.isl },
     { name: "isl_count", kind: "int", lo: 1, hi: 16 },
-    { name: "launcher", kind: "choice", options: pick(cat.launchers) },
+    { name: "launcher", kind: "choice", options: t.launchers },
     { name: "altitude_km", kind: "real", lo: 400, hi: 1500 },
     { name: "shielding_kg_per_gpu", kind: "real", lo: 0, hi: 12 },
     { name: "orbit", kind: "choice", options: ["sso_dawn_dusk", "inclined"] },
@@ -42,6 +44,8 @@ export function designSpace(cat: Catalog, minTrl: number): Var[] {
     { name: "strategy", kind: "choice", options: ["diloco", "sync"] },
     { name: "spare_gpu_fraction", kind: "real", lo: 0, hi: 0.6 },
     { name: "maintenance", kind: "choice", options: ["none", "robotic"] },
+    { name: "pmad", kind: "choice", options: t.pmad },
+    { name: "thruster", kind: "choice", options: t.thrusters },
   ];
 }
 
@@ -50,7 +54,8 @@ export function decode(u: number[], space: Var[], base: Scenario): Scenario {
   space.forEach((x, i) => (v[x.name] = decodeVar(x, u[i])));
   const sc = structuredClone(base);
   const s = sc.satellite as unknown as Record<string, unknown>;
-  for (const k of ["gpu", "gpu_count", "solar", "solar_wings", "radiator", "isl", "isl_count", "launcher", "orbit"]) s[k] = v[k];
+  for (const k of ["gpu", "gpu_count", "solar", "solar_wings", "radiator", "isl", "isl_count", "launcher", "orbit", "pmad", "thruster"]) s[k] = v[k];
+  delete sc.satellite.host; // the accelerator's own host
   sc.satellite.radiator_temp_k = Math.round((v.radiator_temp_k as number) * 10) / 10;
   sc.satellite.altitude_km = Math.round(v.altitude_km as number);
   sc.satellite.shielding_kg_per_gpu = Math.round((v.shielding_kg_per_gpu as number) * 100) / 100;
@@ -91,7 +96,8 @@ export function encode(sc: Scenario, space: Var[]): number[] {
   return space.map((v) => {
     const x = val[v.name];
     if (v.kind === "choice") {
-      const i = v.options!.indexOf(x as string);
+      // Left on auto (undefined): the first option, the catalogue's default; unknown: the middle.
+      const i = x === undefined || x === null ? 0 : v.options!.indexOf(x as string);
       return i < 0 ? 0.5 : (i + 0.5) / v.options!.length;
     }
     const c = Math.max(v.lo!, Math.min(v.hi!, x as number));
@@ -103,12 +109,12 @@ export function encode(sc: Scenario, space: Var[]): number[] {
 export function archetypeSeeds(base: Scenario): Scenario[] {
   const rows: [Scenario["node"]["type"], number, number, number, number, "walker" | "cluster", "diloco" | "sync"][] = [
     ["satellite", 83, 1, 2, 200, "walker", "sync"],
-    ["satellite", 600, 1, 10, 36, "cluster", "diloco"],
-    ["satellite", 1200, 1, 12, 1, "cluster", "diloco"],
+    ["satellite", 600, 1, 8, 36, "cluster", "diloco"],
+    ["satellite", 1200, 1, 8, 1, "cluster", "diloco"],
     ["station", 55, 60, 2, 6, "cluster", "diloco"],
     ["station", 55, 400, 4, 1, "cluster", "diloco"],
     ["station", 55, 30, 2, 40, "walker", "sync"],
-    ["station", 106, 16, 12, 25, "cluster", "diloco"],
+    ["station", 106, 16, 8, 25, "cluster", "diloco"],
   ];
   return rows.map(([type, gpus, cells, wings, nodes, layout, strategy]) => {
     const sc = structuredClone(base);
@@ -125,24 +131,20 @@ export function archetypeSeeds(base: Scenario): Scenario[] {
   });
 }
 
-export interface Assessed { cost: number; days: number; violation: number; r: ScenarioResult }
+export interface Assessed { cost: number; days: number; violation: number; feasible: boolean; blocking: string[]; r: ScenarioResult }
 
-/** Objectives (B USD, days) and total constraint violation; strict = the "heritage" soft limits block too. */
+/** Objectives (B USD, days) and the shared verdict (engine/rules.ts); strict = the "heritage" verdict mode. */
 export function assess(sc: Scenario, cat: Catalog, strict: boolean): Assessed {
   const r = evaluateScenario(sc, cat);
-  const w = r.workload;
-  let violation = 0;
-  for (const l of r.limits) {
-    if (l.soft && !strict) continue;
-    violation += Number.isFinite(l.ratio) ? Math.max(0, l.ratio - 1) : 10;
-  }
-  if (!w.feasible || !w.train_days) violation += 10;
-  return { cost: r.cost_usd.total / 1e9, days: w.train_days || 1e6, violation, r };
+  const v = verdict(r, verdictMode(strict));
+  return { cost: r.cost_usd.total / 1e9, days: r.workload.train_days || 1e6, violation: v.violation, feasible: v.feasible, blocking: v.blocking, r };
 }
 
-/** Physical limits only (no budget or launch cadence), as the Python study counts the margin. */
-export const physicalWorst = (r: ScenarioResult) =>
-  r.limits.filter((l) => l.scales && !PROGRAMME.has(l.id)).reduce<{ id: string; ratio: number } | null>((m, l) => (!m || l.ratio > m.ratio ? { id: l.id, ratio: l.ratio } : m), null);
+/** Limits that block in this mode and grow with the design, money and schedule aside: the Python study's margin. */
+export const physicalWorst = (r: ScenarioResult, strict = false) =>
+  r.limits
+    .filter((l) => l.scales && l.kind !== "programme" && blocksIn(l, verdictMode(strict)))
+    .reduce<{ id: string; ratio: number } | null>((m, l) => (!m || l.ratio > m.ratio ? { id: l.id, ratio: l.ratio } : m), null);
 
 // --- NSGA-II -----------------------------------------------------------------------------------
 
@@ -223,8 +225,8 @@ export interface Point { cost: number; days: number; ok: boolean; front: boolean
 export interface Generation { gen: number; evals: number; points: Point[] }
 
 /** A full NSGA-II run, one generation at a time (the caller decides when to stop). */
-export function* nsga2(base: Scenario, cat: Catalog, o: { pop: number; gens: number; seed: number; strict: boolean; minTrl: number }): Generator<Generation> {
-  const space = designSpace(cat, o.minTrl);
+export function* nsga2(base: Scenario, cat: Catalog, o: { pop: number; gens: number; seed: number; strict: boolean; readiness: ReadinessMode }): Generator<Generation> {
+  const space = designSpace(cat, o.readiness);
   const r = rng(o.seed);
   let evals = 0;
   const make = (x: number[]): Ind => {
@@ -283,4 +285,4 @@ export function* nsga2(base: Scenario, cat: Catalog, o: { pop: number; gens: num
 }
 
 /** The scenario behind a point of the live front. */
-export const pointScenario = (p: Point, base: Scenario, cat: Catalog, minTrl: number) => decode(p.x, designSpace(cat, minTrl), base);
+export const pointScenario = (p: Point, base: Scenario, cat: Catalog, readiness: ReadinessMode) => decode(p.x, designSpace(cat, readiness), base);

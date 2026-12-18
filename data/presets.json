@@ -88,13 +88,13 @@
     {
       "id": "biggest_starship",
       "name": "Biggest single satellite on one Starship",
-      "description": "Fills one 100 t Starship with ~2.3 MW of compute (836 Rubin GPUs). Mass fits, but it needs ~17,700 m² of solar wings, ~7x the ISS, and even 12 wings stay softer than the ISS wings (0.06 Hz): it has to be assembled in orbit.",
+      "description": "Fills one 100 t Starship with ~2.3 MW of compute (836 Rubin GPUs). Mass fits, but it needs ~17,600 m² of solar wings, ~7x the ISS, and even 8 wings, the most any spacecraft flies, stay 2.5x softer than the ISS wings (0.06 Hz): it has to be assembled in orbit.",
       "satellite": {
         "gpu": "rubin",
         "gpu_count": 836,
         "shielding_kg_per_gpu": 1,
         "solar": "si_rollout",
-        "solar_wings": 12,
+        "solar_wings": 8,
         "radiator": "honeycomb_2s",
         "radiator_temp_k": 350,
         "battery": "li_ion_space",

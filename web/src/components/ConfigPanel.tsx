@@ -217,7 +217,7 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
               )}
             />
           ) : (
-            <Slider label={t.config.solarWings} value={s.solar_wings} min={1} max={16} onChange={(v) => sat("solar_wings", Math.max(1, Math.round(v)))}
+            <Slider label={t.config.solarWings} value={s.solar_wings} min={1} max={Math.max(catalog.limits.max_solar_wings ?? 8, s.solar_wings)} onChange={(v) => sat("solar_wings", Math.max(1, Math.round(v)))}
               hint={t.config.wingsHint} />
           )}
           <AutoNum label={tr("Solar array (start of life)", "Panneaux (début de vie)")} unit="kW" value={s.solar_kw} auto={z?.solar_kw.required ?? 0} onChange={(v) => sat("solar_kw", v)}

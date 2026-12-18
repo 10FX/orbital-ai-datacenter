@@ -2,7 +2,8 @@
 // and `npm run figures` writes them into README.md and docs/MODEL.md so the text never drifts from the model.
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
-import { designScenario, type ParetoData } from "../components/pareto";
+import { designScenario, paretoMode, type ParetoData } from "../components/pareto";
+import type { ReadinessMode, VerdictMode } from "../engine/types";
 
 export const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
 export const LOW_KM = 420;
@@ -59,10 +60,13 @@ export function keyFigures() {
 }
 export type KeyFigures = ReturnType<typeof keyFigures>;
 
-/** One design of the optimiser's front (parts that have flown; heritage size limits shown but not blocking), re-evaluated live. */
-export function frontPick(d: ParetoData, days: 60 | 100 | 180) {
-  const m = d.modes.beyond_heritage;
-  const pick = m.highlights.find((h) => new RegExp(`${days} days`).test(h.label)) ?? m.highlights[0];
+/** One design of the optimiser's front (parts of the given readiness, default the file's: flown or announced;
+ *  verdict default beyond heritage: heritage size limits shown but not blocking), re-evaluated live.
+ *  Null when that study has no design within `days` (the flown parts train nothing in 60 days). */
+export function frontPick(d: ParetoData, days: 60 | 100 | 180 | 365, readiness: ReadinessMode = d.default_readiness, mode: VerdictMode = "beyond_heritage") {
+  const m = paretoMode(d, mode, readiness);
+  const pick = m.highlights.find((h) => new RegExp(`≤ ${days} days`).test(h.label));
+  if (!pick) return null;
   const sc = designScenario(d, m.designs[pick.index]);
   const r = evaluateScenario(sc, catalog);
   return {
@@ -76,5 +80,26 @@ export function frontPick(d: ParetoData, days: 60 | 100 | 180) {
     gpus: r.fleet.gpus,
     altKm: sc.satellite.altitude_km,
     spacingKm: r.fleet.neighbour_km,
+  };
+}
+
+/** Engine figures quoted in the optimiser's notes (a few evaluations): one model copy, the laser gap of a
+ *  synchronous constellation, and the time a ~6 MW assembled satellite loses to radiation restarts high and low. */
+export function noteFigures(highKm = 800) {
+  const cs = evaluateScenario(preset("constellation_sync"), catalog);
+  const st = preset("station_100mw");
+  const cellKw = evaluateScenario({ ...st, node: { ...st.node, cells: 1 } }, catalog).node.power_kw;
+  const cells = Math.max(1, Math.round(6000 / cellKw));
+  const waste = (alt: number) =>
+    evaluateScenario({ ...st, node: { ...st.node, cells }, satellite: { ...st.satellite, altitude_km: alt } }, catalog).radiation.waste;
+  return {
+    minGpus: cs.workload.min_gpus_per_replica,
+    copyMw: (cs.workload.min_gpus_per_replica * cs.node.power_kw) / Math.max(1, cs.node.gpus) / 1000,
+    laserGap: cs.workload.required_gbps_per_node / Math.max(1e-9, cs.workload.provided_gbps_per_node),
+    stationMw: (cells * cellKw) / 1000,
+    wasteHigh: waste(highKm),
+    wasteLow: waste(LOW_KM),
+    highKm,
+    lowKm: LOW_KM,
   };
 }

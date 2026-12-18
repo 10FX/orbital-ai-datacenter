@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CASES, projectCandidates, runCase, type GridQuery } from "./grid";
+import { catalog } from "../engine/catalog";
+import { CASES, projectCandidates, runCase, scenarios, type GridQuery } from "./grid";
 
 const q: GridQuery = { model: "frontier_closed_2026", fleetMw: 30, heritage: true, merchantOnly: true };
 
@@ -14,6 +15,22 @@ describe("grid optimiser", () => {
     // A synchronous walker constellation of separate satellites is blocked by the lasers.
     const sync = res.find((r) => r.case === "walker_sync")!;
     expect(sync.best.days === null || sync.best.days.metrics.days! > st.best.days!.metrics.days!).toBe(true);
+  }, 60000);
+
+  it("the 2030s launch-price switch adds the projected price in every readiness mode", () => {
+    const prices = catalog.rules.readiness.exclude_from_search;
+    expect(prices.length).toBeGreaterThan(0);
+    for (const readiness of ["flown", "announced", "prospective"] as const) {
+      const launchers = (futureLaunch: boolean) => {
+        const seen = new Set<string>();
+        for (const { tech } of scenarios("stations_diloco", { ...q, readiness, futureLaunch })) seen.add(tech.launcher);
+        return seen;
+      };
+      for (const id of prices) {
+        expect(launchers(false).has(id), `${readiness} off`).toBe(false);
+        expect(launchers(true).has(id), `${readiness} on`).toBe(true);
+      }
+    }
   }, 60000);
 
   it("rebuilds known projects at the same fleet power", () => {

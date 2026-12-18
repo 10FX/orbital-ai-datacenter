@@ -3,7 +3,8 @@
 // Pure functions so the search can run in a web worker and in tests.
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
-import type { Limit, Scenario } from "../engine/types";
+import { allowedIds, verdict, verdictMode, type Verdict } from "../engine/rules";
+import type { Limit, ReadinessMode, Scenario } from "../engine/types";
 
 export type CaseId = "walker_sync" | "walker_diloco" | "formation" | "station" | "stations_diloco";
 export const CASES: CaseId[] = ["walker_diloco", "walker_sync", "formation", "station", "stations_diloco"];
@@ -17,19 +18,20 @@ export interface GridQuery {
   model: string;
   /** Compute power of the whole fleet, MW. */
   fleetMw: number;
-  /** Soft limits (beyond what has flown) count as failures. */
+  /** The "heritage" verdict mode: flight-experience markers (ISS area and mass) block too. */
   heritage: boolean;
   /** Leave out chips their makers do not sell. */
   merchantOnly: boolean;
-  /** Also try launch prices that are only projected (mid-2030s). */
+  /** Also try launch prices that are only projected (mid-2030s): an economic what-if, added in every readiness mode. */
   futureLaunch?: boolean;
-  /** Platform parts (solar, radiators, lasers, launchers) limited to TRL >= 7. */
+  /** Parts allowed (catalog.rules.readiness): flown, announced (default) or prospective. Applies to every part, GPUs and auxiliaries included. */
+  readiness?: ReadinessMode;
+  /** @deprecated Older switch: true = "flown". */
   provenOnly?: boolean;
 }
 
-/** Readiness a platform part needs in the "flight-proven parts" search. */
-export const PROVEN_TRL = 7;
-const proven = (q: GridQuery) => (x: { evidence?: { trl: number } }) => !q.provenOnly || (x.evidence?.trl ?? 0) >= PROVEN_TRL;
+/** The readiness mode of a query (older queries: provenOnly true = flown). */
+export const readinessOf = (q: GridQuery): ReadinessMode => q.readiness ?? (q.provenOnly ? "flown" : catalog.rules.readiness.default);
 
 export interface Tech {
   gpu: string; solar: string; radiator: string; launcher: string; isl: string;
@@ -51,6 +53,8 @@ export interface Candidate {
   scenario: Scenario;
   metrics: Metrics;
   feasible: boolean;
+  /** The shared verdict (engine/rules.ts), the same as both NSGA-II searches. */
+  verdict: Verdict;
   /** Tightest limit that is over 1 (or the tightest one when everything passes). */
   wall: Pick<Limit, "id" | "label" | "ratio" | "soft"> | null;
   nodes: number;
@@ -72,9 +76,6 @@ function gpuKw(gpu: string): number {
   return kwPerGpu.get(gpu)!;
 }
 
-function failing(limits: Limit[], heritage: boolean): Limit[] {
-  return limits.filter((l) => l.id !== "budget" && l.ratio > 1 && (heritage || !l.soft));
-}
 
 export function metricsOf(r: ScenarioResult, sc: Scenario): Metrics {
   const days = r.workload.train_days;
@@ -90,12 +91,13 @@ export function metricsOf(r: ScenarioResult, sc: Scenario): Metrics {
 
 export function candidateOf(c: CaseId, tech: Tech, sc: Scenario, q: GridQuery): Candidate {
   const r = evaluateScenario(sc, catalog);
-  const fails = failing(r.limits, q.heritage);
+  const v = verdict(r, verdictMode(q.heritage));
   const metrics = metricsOf(r, sc);
-  const w = fails[0] ?? r.limits.find((l) => l.id !== "budget") ?? null;
+  const first = v.blocking.length ? r.limits.find((l) => l.id === v.blocking[0]) : undefined;
+  const w: Limit | null = first ?? r.limits.find((l) => l.id !== "budget") ?? null;
   return {
     case: c, tech, scenario: sc, metrics, nodes: r.fleet.nodes, node_kw: r.node.power_kw,
-    feasible: !fails.length && metrics.days !== null,
+    feasible: v.feasible, verdict: v,
     wall: w ? { id: w.id, label: w.label, ratio: w.ratio, soft: w.soft } : null,
   };
 }
@@ -107,19 +109,30 @@ function walker(nodes: number) {
 
 /** All scenarios of one case for the query. */
 export function* scenarios(c: CaseId, q: GridQuery): Generator<{ tech: Tech; sc: Scenario }> {
-  const gpus = catalog.gpus.filter((g) => !q.merchantOnly || g.availability !== "captive").map((g) => g.id);
+  // Every part from the readiness mode, auxiliaries included (rules.ts, the same lists as the NSGA-II searches).
+  const mode = readinessOf(q);
+  const ok = (list: string, search = true) => new Set(allowedIds(catalog, list, mode, search));
+  const okGpu = ok("gpus");
+  const gpus = catalog.gpus.filter((g) => okGpu.has(g.id) && (!q.merchantOnly || g.availability !== "captive")).map((g) => g.id);
   const station = c === "station" || c === "stations_diloco";
-  const ok = proven(q);
-  const isls = catalog.isl_terminals.filter(ok).filter((t) => (c === "formation" ? t.range_km < 50 : t.range_km >= 50)).map((t) => t.id);
+  const okIsl = ok("isl_terminals");
+  const isls = catalog.isl_terminals.filter((t) => okIsl.has(t.id)).filter((t) => (c === "formation" ? t.range_km < 50 : t.range_km >= 50)).map((t) => t.id);
+  const solars = [...ok("solar")];
+  const radiators = [...ok("radiators")];
+  // Launch-price scenarios (exclude_from_search) are economic what-ifs, not hardware: the 2030s switch adds them in every readiness mode.
+  const prices = catalog.launchers.filter((l) => catalog.rules.readiness.exclude_from_search.includes(l.id)).map((l) => l.id);
+  const launchers = [...ok("launchers"), ...(q.futureLaunch ? prices : [])];
+  const pmad = [...ok("pmad")][0];
+  const thruster = [...ok("thrusters")][0];
   const sizes = station ? SIZES_CELL : SIZES_SAT;
   for (const gpu of gpus)
-    for (const solar of catalog.solar.filter(ok).map((x) => x.id))
-      for (const radiator of catalog.radiators.filter(ok).map((x) => x.id))
-        for (const launcher of catalog.launchers.filter(ok).filter((x) => q.futureLaunch || !x.id.startsWith("future")).map((x) => x.id))
+    for (const solar of solars)
+      for (const radiator of radiators)
+        for (const launcher of launchers)
           for (const isl of isls)
             for (const satKw of sizes) {
               const gpu_count = Math.max(1, Math.round(satKw / gpuKw(gpu)));
-              const satellite = { ...BASE.satellite, gpu, gpu_count, solar, radiator, launcher, isl, isl_count: c === "formation" ? 8 : 4 };
+              const satellite = { ...BASE.satellite, gpu, gpu_count, solar, radiator, launcher, isl, isl_count: c === "formation" ? 8 : 4, pmad, thruster };
               const nodeKw = gpu_count * gpuKw(gpu);
               const tech = { gpu, solar, radiator, launcher, isl, satKw };
               const common = { ...BASE, id: undefined, name: undefined, description: undefined, satellite, workload: q.model, budget_usd: 1e15 };

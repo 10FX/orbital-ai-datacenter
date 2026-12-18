@@ -10,7 +10,7 @@ import { tr } from "../i18n/tr";
 import { nameFor } from "../app/autoName";
 
 const KEY = "orbital.pinned.v1";
-const MISSION = new Set(["model_fit", "isl_bandwidth", "isl_range", "launch_cadence", "budget"]);
+const MISSION = new Set(["model_fit", "isl_bandwidth", "isl_range", "training_window", "launch_cadence", "budget"]);
 
 function loadPin(): Scenario | null {
   try {

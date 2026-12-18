@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { catalog, presets, projects, projectSources, projectsAsOf } from "../engine/catalog";
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
+import { closeness } from "../engine/rules";
 import type { Project, Scenario } from "../engine/types";
 import { listDesigns, removeDesign, type SavedDesign } from "../app/designs";
 import { fmt, mass, power, ratioColor } from "../format";
@@ -26,7 +27,7 @@ interface Props {
 }
 
 /** Tightest physical limit: whether the model fits is a fleet question, not a design one. */
-const wall = (r: ScenarioResult) => [...r.limits].filter((l) => l.group !== "workload").sort((a, b) => b.ratio - a.ratio)[0] ?? null;
+const wall = (r: ScenarioResult) => [...r.limits].filter((l) => l.group !== "workload").sort((a, b) => closeness(b) - closeness(a))[0] ?? null;
 
 const usdPerKw = (r: ScenarioResult) => r.sat.cost_usd.capex / Math.max(1e-9, r.sat.power.compute_kw);
 

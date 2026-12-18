@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Scenario } from "../engine/types";
+import { catalog } from "../engine/catalog";
+import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
 import { busd, fmt } from "../format";
 import Seg from "../ui/Seg";
-import { designScenario, loadPareto, type ParetoData } from "./pareto";
-import { rich, t } from "../i18n";
+import { designScenario, loadPareto, noteFacts, paretoMode, paretoReadiness, type ParetoData } from "./pareto";
+import { noteFigures } from "../site/figures";
+import { getLang, rich, t } from "../i18n";
 import { archetype, highlightLabel, itemName, paretoLimit } from "../i18n/domain";
 
 const ARCH_COLORS: Record<string, string> = {
@@ -32,7 +34,8 @@ function ticks(lo: number, hi: number): number[] {
 
 export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void }) {
   const [data, setData] = useState<ParetoData | null>(null);
-  const [mode, setMode] = useState<"heritage" | "beyond_heritage">("beyond_heritage");
+  const [mode, setMode] = useState<VerdictMode>("beyond_heritage");
+  const [readiness, setReadiness] = useState<ReadinessMode | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [sel, setSel] = useState<number | null>(null);
 
@@ -40,11 +43,17 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
     loadPareto().then(setData);
   }, []);
 
-  const m = data?.modes[mode];
+  const ready = data ? (readiness && data.readiness[readiness] ? readiness : data.default_readiness) : null;
+  const m = data && ready ? paretoMode(data, mode, ready) : undefined;
   const pts = useMemo(() => (m ? m.designs.filter((d) => d.train_days <= 1000) : []), [m]);
-  useEffect(() => setSel(m?.highlights[1]?.index ?? null), [m]);
+  useEffect(() => setSel((m?.highlights[1] ?? m?.highlights[0])?.index ?? null), [m]);
+  const engineNotes = useMemo(() => noteFigures(), []);
+  const facts = useMemo(() => (data && ready ? noteFacts(data, mode, ready, engineNotes) : null), [data, ready, mode, engineNotes]);
 
-  if (!data || !m) return <div className="pareto-loading muted">{t.pareto.loading}</div>;
+  if (!data || !m || !ready || !facts) return <div className="pareto-loading muted">{t.pareto.loading}</div>;
+  const fr = getLang() === "fr";
+  const readyLabel = (r: ReadinessMode) => (fr ? catalog.rules.readiness.modes[r].fr : catalog.rules.readiness.modes[r].en);
+  const notes = (ready === "flown" ? t.pareto.flownNotes : mode === "heritage" ? t.pareto.heritageNotes : t.pareto.beyondNotes)(facts);
 
   const xs = [10, 1000];
   const costs = pts.map((d) => d.cost_busd);
@@ -67,16 +76,24 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
             {t.pareto.kicker} · {itemName(data.workload)}
           </div>
           <h2>{t.pareto.title}</h2>
-          <p className="muted">{t.pareto.intro(data.algorithm.name, fmt(m.evaluations, 0), busd(data.budget_busd, 0), data.deploy_years)}</p>
+          <p className="muted">{t.pareto.intro(data.algorithm.name, fmt(m.evaluations, 0), busd(data.budget_busd, 0), data.deploy_years, readyLabel(ready).toLowerCase())}</p>
+          <p className="muted">{fr ? catalog.rules.readiness.modes[ready].about_fr : catalog.rules.readiness.modes[ready].about}</p>
         </div>
-        <Seg<"heritage" | "beyond_heritage">
-          value={mode}
-          onChange={setMode}
-          options={[
-            { id: "heritage", label: t.pareto.heritage },
-            { id: "beyond_heritage", label: t.pareto.beyond },
-          ]}
-        />
+        <div className="pareto-segs">
+          <Seg<ReadinessMode>
+            value={ready}
+            onChange={setReadiness}
+            options={paretoReadiness(data, catalog.rules.readiness.order).map((r) => ({ id: r, label: readyLabel(r) }))}
+          />
+          <Seg<VerdictMode>
+            value={mode}
+            onChange={setMode}
+            options={[
+              { id: "heritage", label: t.pareto.heritage },
+              { id: "beyond_heritage", label: t.pareto.beyond },
+            ]}
+          />
+        </div>
       </div>
 
       <div className="pareto-body">
@@ -138,7 +155,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
         <div className="pareto-notes">
           <h3>{t.pareto.frontTitle}</h3>
           <ul>
-            {(mode === "heritage" ? t.pareto.heritageNotes : t.pareto.beyondNotes).map((n) => (
+            {notes.map((n) => (
               <li key={n}>{rich(n)}</li>
             ))}
           </ul>

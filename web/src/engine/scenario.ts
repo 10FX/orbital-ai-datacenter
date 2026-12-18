@@ -7,6 +7,7 @@ import { debrisLossesPerYear, lethalDebrisCm, neighbourDistanceKm } from "./orbi
 import { find } from "./catalog";
 import { restartWaste, type RestartWaste } from "./radiation";
 import { meanCapacity } from "./reliability";
+import { closeness, constraintRule } from "./rules";
 
 export interface ScenarioResult {
   sat: SatelliteResult;
@@ -47,12 +48,25 @@ export interface ScenarioResult {
   first: Limit | null;
 }
 
+// Kind and blocking modes come from the catalogue rules (classify, at the end of evaluateScenario).
 function lim(
   id: string, label: string, group: Limit["group"], value: number, limit: number, unit: string,
-  scales: boolean, detail: string, approx = true, inverse = false, soft = false,
+  scales: boolean, detail: string, approx = true, inverse = false,
 ): Limit {
   const ratio = inverse ? (value > 0 ? limit / value : Infinity) : limit > 0 ? value / limit : Infinity;
-  return { id, label, group, value, limit, unit, ratio, scales, detail, approx, soft };
+  return { id, label, group, value, limit, unit, ratio, scales, detail, approx, soft: false, kind: "physics", blocks: [], cap: false };
+}
+
+/** Each limit gets its kind and the verdict modes where it blocks (catalog.rules); soft = not blocking by default. */
+function classify(limits: Limit[], cat: Catalog): Limit[] {
+  for (const l of limits) {
+    const r = constraintRule(cat, l.id);
+    l.kind = r.kind;
+    l.blocks = r.blocks;
+    l.soft = !r.blocks.includes("beyond_heritage");
+    l.cap = r.cap;
+  }
+  return limits;
 }
 
 /** Training FLOPs: 6 x active parameters x tokens. */
@@ -111,14 +125,16 @@ export function satelliteLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog
       `First bending mode of each ${sat.geometry.wing_length_m.toFixed(0)} m wing (scales about as 1/L, fitted on ROSA and the ISS wings) against the minimum the attitude control can live with. Add wings to push it back.`, true, true),
     lim("radiator_stiffness", "Radiator wing stiffness", "structure", sat.geometry.rad_mode_hz, L.min_first_mode_hz, "Hz", true,
       "Same law for the deployable radiators.", true, true),
+    lim("solar_wing_count", "Solar wings per satellite", "structure", sc.satellite.solar_wings, L.max_solar_wings ?? Infinity, "wings", false,
+      `${sc.satellite.solar_wings} wings on this satellite (on each module, when it is assembled in orbit). The ISS, the most winged spacecraft, flies ${L.max_solar_wings ?? 8}: more would crowd the masts and shade each other. An assembled satellite has no cap on its total, each module brings its own.`, false),
     lim("deployed_area", "Deployed area vs. heritage", "structure", sat.area_m2.total, L.max_deployed_area_heritage_m2, "m²", true,
-      "Largest area ever deployed in orbit is the ISS (~3,000 m² of arrays). Beyond it, nothing has been designed or flown.", true, false, true),
+      "Largest area ever deployed in orbit is the ISS (~3,000 m² of arrays). Beyond it, nothing has been designed or flown."),
     lim("junction_temp", "GPU junction temperature", "thermal", sat.thermal.junction_k - 273.15, sat.thermal.junction_max_k - 273.15, "°C", false,
       `Radiator temperature + cold plate and loop drop, at end of life (the coating has darkened: ${sat.thermal.absorbed_w_m2.toFixed(0)} W/m² absorbed per face). Hotter radiators are smaller (T⁴) but the chips cook and die faster (×2 every ~10 °C).`),
     lim("propellant", "Propellant fraction", "orbit", sat.propulsion.propellant_kg / sat.mass_kg.total, L.max_propellant_fraction, "", false,
       `Drag makeup over the lifetime (${sat.propulsion.dv_total_m_s.toFixed(0)} m/s). Low orbits burn fuel fast.`),
     lim("debris_sat", "Debris impacts (≥1 cm) over lifetime", "orbit", sat.kpi.debris_hits_lifetime, L.max_expected_debris_hits_lifetime, "hits", true,
-      "Expected impacts by objects too small to track and avoid, on the whole deployed area.", true, false, true),
+      "Expected impacts by objects too small to track and avoid, on the whole deployed area."),
     lim("tid_lifetime", "Total ionising dose over lifetime (x2 margin)", "radiation", sat.radiation.design_krad, sat.radiation.tid_tolerance_krad, "krad", false,
       `Trapped-belt dose behind ${sat.radiation.shield_mm.toFixed(1)} mm of aluminium, x2 design margin, against the dose where commercial HBM starts to fail (~2 krad). More shielding or a lower orbit.`),
     ...wearLimits(sat, sc, cat),
@@ -145,7 +161,7 @@ export function wearLimits(sat: SatelliteResult, sc: Scenario, cat: Catalog): Li
   const econ = cat.economics.economic_life_years;
   if (econ && d.lifetime_years > econ) out.push(
     lim("obsolescence", "Physical life vs. economic life", "economics", d.lifetime_years, econ, "years", false,
-      `Newer GPUs do 2-3× more per watt every few years: past ~${econ} years the hardware is obsolete, so the cost is not spread over more years than that.`, true, false, true));
+      `Newer GPUs do 2-3× more per watt every few years: past ~${econ} years the hardware is obsolete, so the cost is not spread over more years than that.`));
   return out;
 }
 
@@ -257,8 +273,10 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     const gpuUnit = gpu.price_usd + host.usd_per_gpu + (gpu.mass_kg + host.kg_per_gpu) * (1 + M.packaging_mass_fraction) * launcher.usd_per_kg;
     maintenance = (robots * robotUnit * (1 + M.robot_failures_per_year * life) + replacedPerYr * life * gpuUnit) * nodes;
   }
-  const total = sat.cost_usd.total * cells * overhead * nodes + maintenance;
-  const amortYears = Math.min(life, cat.economics.economic_life_years ?? life);
+  // Funded renewals buy and launch the whole fleet again at each end of life.
+  const renewals = Math.max(0, sc.renewals ?? 0);
+  const total = (sat.cost_usd.total * cells * overhead * nodes + maintenance) * (1 + renewals);
+  const amortYears = Math.min(life, cat.economics.economic_life_years ?? life) * (1 + renewals);
   const per_mw_20y = fleet.power_mw > 0 ? (total / fleet.power_mw) * (20 / amortYears) : 0;
   const per_useful_mw_20y = per_mw_20y / Math.max(1e-9, rel.capacity_mean);
 
@@ -269,9 +287,9 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
       lim("station_span", "Station span (rigidity, attitude)", "assembly", span, SL.max_rigid_span_m, "m", true,
         "A flat sheet of docked cells. Modes fall as 1/L²: below ~0.001 Hz around 800 m, docking shocks and thermal snaps shake the whole structure."),
       lim("station_mass", "Assembly experience (ISS mass)", "assembly", nodeMass / 1000, SL.iss_mass_t, "t", true,
-        "Mass assembled in orbit compared with the ISS (~420 t in 42 flights over 13 years). Beyond 1× is new territory.", true, false, true),
+        "Mass assembled in orbit compared with the ISS (~420 t in 42 flights over 13 years). Beyond 1× is new territory."),
       lim("station_debris", "Modules lost to debris per year", "orbit", debrisLossesPerYear(sc.satellite.altitude_km, nodeArea, sat.mass_kg.total, cat), SL.max_modules_lost_per_year, "modules/yr", true,
-        `Untracked debris above ~${lethalDebrisCm(sat.mass_kg.total, cat).toFixed(0)} cm carries more than 40 J per gram of a ${(sat.mass_kg.total / 1000).toFixed(1)} t cell and destroys it; smaller hits cost an inspection. Compared with about one replacement flight a year.`, true, false, true),
+        `Untracked debris above ~${lethalDebrisCm(sat.mass_kg.total, cat).toFixed(0)} cm carries more than 40 J per gram of a ${(sat.mass_kg.total / 1000).toFixed(1)} t cell and destroys it; smaller hits cost an inspection. Compared with about one replacement flight a year.`),
     );
   }
   {
@@ -297,6 +315,12 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     limits.push(lim("model_fit", `Model fits in one node (${wl.name})`, "workload", minGpus, node.gpus, "GPUs", false,
       `${wl.params_t}T parameters × ${wl.bytes_per_param} bytes need ${minGpus} GPUs of ${gpu.hbm_gb} GB HBM.`, false));
   }
+  // The run needs the whole fleet: it starts when the last node is up, and the first node launched retires first.
+  const windowYears = Math.max(0, life * (1 + renewals) - fleet.launch_years);
+  if (trainDays !== null) {
+    limits.push(lim("training_window", "Training within the fleet's life", "workload", trainDays, windowYears * 365.25, "days", false,
+      `The run needs every node: it can start once the last one is launched (${fleet.launch_years.toFixed(fleet.launch_years < 1 ? 2 : 1)} years of launches) and must end before the first one retires, ${life} years after its launch${renewals > 0 ? `, extended by ${renewals} funded renewal${renewals > 1 ? "s" : ""} of the whole fleet (each one paid in the total cost)` : ""}: ${Math.round(windowYears * 365.25)} days.`));
+  }
   limits.push(
     lim("launch_cadence", "Launch cadence", "launch", fleet.launch_years, sc.deploy_years, "years", true,
       `${Number.isFinite(launches) ? launches : "∞"} launches at ${launcher.launches_per_year}/year for ${launcher.name}.`),
@@ -304,7 +328,8 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
       "Hardware + launch + operations over the satellite lifetime."),
   );
 
-  limits.sort((a, b) => b.ratio - a.ratio);
+  classify(limits, cat);
+  limits.sort((a, b) => closeness(b) - closeness(a));
   return {
     sat, node, fleet,
     workload: {
@@ -340,7 +365,8 @@ export function scalingWalls(sc: Scenario, cat: Catalog, maxSize?: number): Scal
   const station = sc.node.type === "station";
   const upper = maxSize ?? (station ? 100000 : 20000);
   // A growing satellite gets more, shorter wings, up to the most one satellite carries (the ISS flies eight).
-  const wings = Math.max(sc.satellite.solar_wings, cat.limits.max_solar_wings ?? sc.satellite.solar_wings);
+  // Growth always uses the allowed maximum (rule `solar_wing_count`), whatever the design started with.
+  const wings = cat.limits.max_solar_wings ?? sc.satellite.solar_wings;
   const make = (size: number): Scenario =>
     station
       ? { ...sc, fleet: { ...sc.fleet, planes: 1, per_plane: 1 }, node: { ...sc.node, cells: size } }
@@ -350,7 +376,7 @@ export function scalingWalls(sc: Scenario, cat: Catalog, maxSize?: number): Scal
 
   const cellLevel = new Set(["launch_mass", "launch_volume", "solar_wing_stiffness", "radiator_stiffness", "deployed_area", "debris_sat", "adcs_momentum"]);
   const probe = evaluateScenario(make(1), cat).limits.filter(
-    (l) => l.scales && l.id !== "budget" && l.id !== "launch_cadence" && !(station && cellLevel.has(l.id)),
+    (l) => l.scales && l.kind !== "programme" && !(station && cellLevel.has(l.id)),
   );
   const ids = probe.map((l) => l.id);
   const ratioAt = (size: number, id: string) => evaluateScenario(make(size), cat).limits.find((l) => l.id === id)?.ratio ?? 0;
