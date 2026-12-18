@@ -13,12 +13,14 @@ from .catalog import Catalog, find
 from .orbit import debris_losses_per_year, neighbour_distance_km
 from .radiation import restart_waste
 from .reliability import mean_capacity
+from .rules import classify
 from .satellite import evaluate_satellite
 
 INF = float("inf")
 
 
-def _lim(id_, label, group, value, limit, unit, scales, detail, approx=True, inverse=False, soft=False) -> dict:
+def _lim(id_, label, group, value, limit, unit, scales, detail, approx=True, inverse=False) -> dict:
+    """One limit; its kind and blocking modes come from the catalogue rules (``classify``)."""
     if inverse:
         ratio = limit / value if value > 0 else INF
     else:
@@ -34,7 +36,9 @@ def _lim(id_, label, group, value, limit, unit, scales, detail, approx=True, inv
         scales=scales,
         detail=detail,
         approx=approx,
-        soft=soft,
+        soft=False,
+        kind="physics",
+        blocks=[],
     )
 
 
@@ -165,6 +169,16 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
             inverse=True,
         ),
         _lim(
+            "solar_wing_count",
+            "Solar wings per satellite",
+            "structure",
+            sc["satellite"]["solar_wings"],
+            L.get("max_solar_wings", INF),
+            "wings",
+            False,
+            "Wings on one satellite (on each module of an assembled one); the ISS flies eight.",
+        ),
+        _lim(
             "deployed_area",
             "Deployed area vs. heritage",
             "structure",
@@ -173,7 +187,6 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
             "m²",
             True,
             "ISS arrays ~3,000 m2.",
-            soft=True,
         ),
         _lim(
             "junction_temp",
@@ -204,7 +217,6 @@ def satellite_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
             "hits",
             True,
             "Untrackable impacts.",
-            soft=True,
         ),
         _lim(
             "tid_lifetime",
@@ -283,7 +295,6 @@ def wear_limits(sat: dict, sc: dict, cat: Catalog) -> list[dict]:
                 "years",
                 False,
                 "Past the economic life the GPUs are obsolete; the cost is not spread beyond it.",
-                soft=True,
             )
         )
     return out
@@ -413,8 +424,10 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             + (gpu["mass_kg"] + host["kg_per_gpu"]) * (1 + M["packaging_mass_fraction"]) * launcher["usd_per_kg"]
         )
         maintenance = (robots * robot_unit * (1 + M["robot_failures_per_year"] * life) + replaced_per_yr * life * gpu_unit) * nodes
-    total = sat["cost_usd"]["total"] * cells * overhead * nodes + maintenance
-    amort_years = min(life, cat["economics"].get("economic_life_years", life))
+    # Funded renewals buy and launch the whole fleet again at each end of life.
+    renewals = max(0, sc.get("renewals") or 0)
+    total = (sat["cost_usd"]["total"] * cells * overhead * nodes + maintenance) * (1 + renewals)
+    amort_years = min(life, cat["economics"].get("economic_life_years", life)) * (1 + renewals)
     per_mw_20y = total / fleet["power_mw"] * (20 / amort_years) if fleet["power_mw"] > 0 else 0.0
     per_useful_mw_20y = per_mw_20y / max(1e-9, rel["capacity_mean"])
 
@@ -440,7 +453,6 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 "t",
                 True,
                 "ISS ~420 t.",
-                soft=True,
             ),
             _lim(
                 "station_debris",
@@ -451,7 +463,6 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 "modules/yr",
                 True,
                 "Untracked debris that destroys a cell, against about one replacement flight a year.",
-                soft=True,
             ),
         ]
     if True:
@@ -512,6 +523,21 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
                 approx=False,
             )
         )
+    # The run needs the whole fleet: it starts when the last node is up, and the first node launched retires first.
+    window_years = max(0.0, life * (1 + renewals) - fleet["launch_years"])
+    if train_days is not None:
+        limits.append(
+            _lim(
+                "training_window",
+                "Training within the fleet's life",
+                "workload",
+                train_days,
+                window_years * 365.25,
+                "days",
+                False,
+                "From the last launch to the retirement of the first node launched (plus funded renewals).",
+            )
+        )
     limits += [
         _lim(
             "launch_cadence",
@@ -525,6 +551,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         ),
         _lim("budget", "Budget", "economics", total / 1e9, sc["budget_usd"] / 1e9, "B USD", True, "Hardware + launch + operations."),
     ]
+    classify(limits, cat)
     limits.sort(key=lambda lim: -lim["ratio"])
     return {
         "sat": sat,
@@ -571,8 +598,9 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
     """Grow GPUs per satellite (or cells per station) until each limit binds. Sorted from first wall hit."""
     station = sc["node"]["type"] == "station"
     upper = max_size or (100000 if station else 20000)
-    # A growing satellite gets more, shorter wings, up to the most one satellite carries (the ISS flies eight).
-    wings = max(sc["satellite"]["solar_wings"], cat["limits"].get("max_solar_wings", sc["satellite"]["solar_wings"]))
+    # A growing satellite gets more, shorter wings: always the most one satellite may carry (rule ``solar_wing_count``,
+    # the ISS flies eight), whatever the design started with.
+    wings = cat["limits"].get("max_solar_wings", sc["satellite"]["solar_wings"])
 
     def make(size: int) -> dict:
         out = copy.deepcopy(sc)
@@ -594,7 +622,7 @@ def scaling_walls(sc: dict[str, Any], cat: Catalog, max_size: int | None = None)
     probe = [
         lim
         for lim in evaluate_scenario(make(1), cat)["limits"]
-        if lim["scales"] and lim["id"] not in ("budget", "launch_cadence") and not (station and lim["id"] in CELL_LEVEL)
+        if lim["scales"] and lim["kind"] != "programme" and not (station and lim["id"] in CELL_LEVEL)
     ]
 
     def ratio_at(size: int, id_: str) -> float:

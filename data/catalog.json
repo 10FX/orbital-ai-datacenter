@@ -421,6 +421,16 @@
       "title": "Spaceflight Now: Falcon 9 list price 74 M USD (SpaceX Capabilities and Services, 2026)",
       "url": "https://spaceflightnow.com/2026/02/24/live-coverage-spacex-to-launch-29-starlink-satellites-on-falcon-9-rocket-from-cape-canaveral-8/",
       "date": "2026-02"
+    },
+    "airbus_psr100": {
+      "title": "Airbus Defence and Space, PSR 100V power supply regulator datasheet (23 kW, 54 kg; flies on Alphabus, E3000, E3000-NEO, Galileo)",
+      "url": "https://www.airbus.com/sites/g/files/jlcbta136/files/2023-09/PSR%20100V_082023.pdf",
+      "date": "2023-08"
+    },
+    "l3harris_xr5": {
+      "title": "L3Harris (Aerojet Rocketdyne), in-space electric propulsion: XR-5 Hall thruster (1-4.5 kW, 117-290 mN, 1,670-2,020 s, TRL 9)",
+      "url": "https://www.l3harris.com/sites/default/files/2026-06/l3harris-msl-electric-propulsion.PDF",
+      "date": "2026-06"
     }
   },
   "physics": {
@@ -1451,6 +1461,31 @@
         "trl": 6,
         "heritage": "In qualification for NASA's Gateway PPE; 5 kW-class Hall thrusters fly on GEO satellites. Argon at this power is less proven than xenon.",
         "heritage_fr": "En qualification pour le PPE de Gateway (NASA) ; des propulseurs Hall de 5 kW volent sur des satellites géostationnaires. L'argon à cette puissance est moins éprouvé que le xénon."
+      }
+    },
+    {
+      "id": "xr5_xenon",
+      "name": "Hall thruster 4.5 kW (L3Harris XR-5), xenon",
+      "thrust_mn": 290,
+      "isp_s": 1800,
+      "mass_kg": 25,
+      "propellant_kg_per_l": 1.6,
+      "tank_fraction": 0.1,
+      "approx": [
+        "isp_s",
+        "propellant_kg_per_l",
+        "tank_fraction"
+      ],
+      "sources": [
+        "l3harris_xr5",
+        "estimate"
+      ],
+      "notes": "Datasheet: 1-4.5 kW, 117-290 mN, Isp 1,670-2,020 s, thruster 12.3 kg, 70 V power processing unit 12.5 kg (mass here = both). 290 mN is the high-thrust point at 4.5 kW, taken with ~1,800 s. Xenon stored supercritical at ~1.6 kg/L in composite tanks (~10 % of the propellant mass, estimate).",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "L3Harris has flown 3 and 4.5 kW Hall systems on eleven satellites since 2010 (AEHF military telecom satellites).",
+        "heritage_fr": "L3Harris a fait voler des propulseurs Hall de 3 et 4,5 kW sur onze satellites depuis 2010 (satellites militaires de télécommunication AEHF)."
       }
     }
   ],
@@ -4172,7 +4207,7 @@
       "estimate",
       "iss_saw_modal_2010"
     ],
-    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart). Wear limits: at least 75 % of the GPUs must still work at the end of the design life (below that, a quarter of the compute paid for is gone); latch-up losses stay under 1 % of the GPUs a year; solder fatigue damage (Miner's rule) stays under 1. Stiffness floor (Dec. 2026): 0.06 Hz, the ISS solar wings measured in flight (the softest large wings ever operated; NASA studies ask 0.05-0.1 Hz). Was 0.01 Hz, which needs an attitude control 5-10x slower than anything flown. A growing satellite may carry up to 8 wings (the ISS flies eight): the scaling walls add wings up to that count. Heritage limits (deployed area, ISS mass) are shown but never block: they say what has been done, not what physics allows. The truss of a station assembled in orbit keeps the older 0.01 Hz floor: its core and docking control are designed around it, and no flown structure tells us more.",
+    "notes": "ISS arrays ~3,000 m2 is the largest deployed area ever flown. Rigid structures above a few hundred metres have modes below 0.001 Hz. Nodes in a formation are kept at least 3 spans apart (Suncatcher flies ~100-200 m apart). Wear limits: at least 75 % of the GPUs must still work at the end of the design life (below that, a quarter of the compute paid for is gone); latch-up losses stay under 1 % of the GPUs a year; solder fatigue damage (Miner's rule) stays under 1. Stiffness floor (Dec. 2026): 0.06 Hz, the ISS solar wings measured in flight (the softest large wings ever operated; NASA studies ask 0.05-0.1 Hz). Was 0.01 Hz, which needs an attitude control 5-10x slower than anything flown. A growing satellite may carry up to 8 wings (the ISS flies eight): the scaling walls add wings up to that count. Heritage limits (deployed area, ISS mass) say what has been done, not what physics allows: they block only in the strict heritage verdict (rules.constraint_kinds). A satellite carries at most 8 solar wings (solar_wing_count, a design rule; each module of an assembled satellite counts on its own). The truss of a station assembled in orbit keeps the older 0.01 Hz floor: its core and docking control are designed around it, and no flown structure tells us more.",
     "min_eol_capacity": 0.75,
     "max_latchup_per_gpu_year": 0.01,
     "max_cycling_damage": 1,
@@ -4353,6 +4388,31 @@
         "trl": 5,
         "heritage": "The ISS runs a 160 V, ~120 kW bus. MW-class high-voltage buses have not flown.",
         "heritage_fr": "L'ISS utilise un bus de 160 V et ~120 kW. Aucun bus haute tension de classe mégawatt n'a volé."
+      }
+    },
+    {
+      "id": "pmad_100v",
+      "name": "100 V regulated bus, GEO-satellite class (PSR 100V + distribution)",
+      "efficiency": 0.91,
+      "kg_per_kw": 4.0,
+      "l_per_kw": 4,
+      "usd_per_kw": 3000,
+      "approx": [
+        "efficiency",
+        "kg_per_kw",
+        "l_per_kw",
+        "usd_per_kw"
+      ],
+      "sources": [
+        "airbus_psr100",
+        "estimate"
+      ],
+      "notes": "Measured (datasheet): the PSR 100V regulator weighs 54 kg for 23 kW (2.35 kg/kW), 98.8 % efficient in sunlight. Estimated: distribution units, converters to the racks and the 100 V harness bring the chain to ~4 kg/kW and ~91 % (8x the current of an 800 V bus, so heavier cables). Above ~23 kW several regulators run in parallel, as on large telecom satellites and the ISS (eight 160 V channels).",
+      "evidence": {
+        "status": "flown",
+        "trl": 9,
+        "heritage": "The PSR 100V regulator flies on Alphabus, Eurostar E3000, E3000-NEO and Galileo; 100 V regulated buses up to ~25 kW are standard on large telecom satellites.",
+        "heritage_fr": "Le régulateur PSR 100V vole sur Alphabus, Eurostar E3000, E3000-NEO et Galileo ; les bus régulés 100 V jusqu'à ~25 kW sont la norme des gros satellites de télécommunication."
       }
     }
   ],
@@ -4974,5 +5034,235 @@
       "notes": "One order of magnitude above the 2026 frontier (~1e28 FLOP), the scale orbital datacenters are pitched for.",
       "kind": "training"
     }
-  ]
+  ],
+  "rules": {
+    "$comment": "Rules shared by both engines and all three searches (grid, NSGA-II in TypeScript and in Python): which parts a readiness mode allows, and which limits block a design in each verdict mode.",
+    "readiness": {
+      "default": "announced",
+      "order": [
+        "flown",
+        "announced",
+        "prospective"
+      ],
+      "modes": {
+        "flown": {
+          "statuses": [
+            "flown"
+          ],
+          "en": "Flown hardware",
+          "fr": "Matériel qui a volé",
+          "about": "Every part (or this exact product family) works in orbit today.",
+          "about_fr": "Chaque pièce (ou cette famille de produits) fonctionne en orbite aujourd'hui."
+        },
+        "announced": {
+          "statuses": [
+            "flown",
+            "qualified",
+            "announced"
+          ],
+          "en": "Flown or announced",
+          "fr": "Volé ou annoncé",
+          "about": "Adds flight hardware not yet flown in this use (qualified) and products announced for space (e.g. the Rubin space module, first flight planned 2027).",
+          "about_fr": "Ajoute du matériel de vol pas encore utilisé ainsi (qualifié) et des produits annoncés pour l'espace (p. ex. le module spatial Rubin, premier vol prévu en 2027)."
+        },
+        "prospective": {
+          "statuses": [
+            "flown",
+            "qualified",
+            "announced",
+            "ground",
+            "concept"
+          ],
+          "en": "Prospective",
+          "fr": "Prospectif",
+          "about": "Adds ground-only products and design targets from studies: an extrapolation.",
+          "about_fr": "Ajoute des produits qui n'existent qu'au sol et des objectifs de conception tirés d'études : une extrapolation."
+        }
+      },
+      "parts": [
+        "gpus",
+        "hosts",
+        "solar",
+        "radiators",
+        "batteries",
+        "pmad",
+        "adcs",
+        "avionics",
+        "downlinks",
+        "isl_terminals",
+        "thrusters",
+        "launchers"
+      ],
+      "systems": [
+        "thermal_loop"
+      ],
+      "not_filtered": {
+        "structure": "A modelling rule (structure = 25 % of the rest), not a part one buys: it applies in every mode."
+      },
+      "exclude_from_search": [
+        "future_200"
+      ],
+      "exclude_why": "future_200 is a launch-price scenario, not a vehicle: the optimisers leave it out; the grid's '2030s launch prices' switch adds it on purpose."
+    },
+    "verdict_modes": {
+      "beyond_heritage": {
+        "en": "Physics (default)",
+        "fr": "Physique (par défaut)",
+        "about": "Only physical relations, design thresholds and programme constraints block; 'never done bigger' is a marker.",
+        "about_fr": "Seules les relations physiques, les seuils de conception et les contraintes de programme bloquent ; « jamais fait plus grand » est un repère."
+      },
+      "heritage": {
+        "en": "Within flight heritage",
+        "fr": "Dans l'expérience de vol",
+        "about": "Also blocks anything bigger than what has flown or been assembled (ISS area and mass) and the debris risk markers.",
+        "about_fr": "Bloque aussi tout ce qui dépasse ce qui a volé ou été assemblé (surface et masse de l'ISS) et les repères de risque débris."
+      }
+    },
+    "constraint_kinds": {
+      "physics": {
+        "blocks": [
+          "beyond_heritage",
+          "heritage"
+        ],
+        "en": "Physical relation",
+        "fr": "Relation physique",
+        "about": "A balance or capacity the hardware cannot beat: mass a launcher lifts, energy, heat, memory, bandwidth.",
+        "about_fr": "Un bilan ou une capacité que le matériel ne peut pas battre : masse qu'un lanceur emporte, énergie, chaleur, mémoire, débit."
+      },
+      "design": {
+        "blocks": [
+          "beyond_heritage",
+          "heritage"
+        ],
+        "en": "Design threshold",
+        "fr": "Seuil de conception",
+        "about": "A threshold chosen for the design, usually from tests or flight (0.06 Hz wing floor, x2 dose margin, 75 % GPUs alive at end of life).",
+        "about_fr": "Un seuil choisi pour la conception, en général tiré d'essais ou du vol (plancher de 0,06 Hz des ailes, marge ×2 sur la dose, 75 % des GPU vivants en fin de vie)."
+      },
+      "heritage": {
+        "blocks": [
+          "heritage"
+        ],
+        "en": "Flight-experience marker",
+        "fr": "Repère d'expérience en vol",
+        "about": "What has been done before (ISS array area, ISS mass): shown, blocking only in the heritage mode.",
+        "about_fr": "Ce qui a déjà été fait (surface des panneaux de l'ISS, masse de l'ISS) : affiché, bloquant seulement dans le mode expérience de vol."
+      },
+      "programme": {
+        "blocks": [
+          "beyond_heritage",
+          "heritage"
+        ],
+        "en": "Economic or programme constraint",
+        "fr": "Contrainte économique ou de programme",
+        "about": "Money and schedule set by the scenario: budget, launch cadence, training finished within the fleet's life.",
+        "about_fr": "L'argent et le calendrier fixés par le scénario : budget, cadence de lancement, entraînement fini pendant la vie de la flotte."
+      }
+    },
+    "limits": {
+      "power_supply": {
+        "kind": "physics"
+      },
+      "battery_energy": {
+        "kind": "physics"
+      },
+      "adcs_momentum": {
+        "kind": "physics"
+      },
+      "body_radiator_area": {
+        "kind": "physics"
+      },
+      "launch_mass": {
+        "kind": "physics"
+      },
+      "launch_volume": {
+        "kind": "physics"
+      },
+      "junction_temp": {
+        "kind": "physics"
+      },
+      "thermal_cycling": {
+        "kind": "physics"
+      },
+      "radiation_restarts": {
+        "kind": "physics"
+      },
+      "isl_bandwidth": {
+        "kind": "physics"
+      },
+      "isl_range": {
+        "kind": "physics"
+      },
+      "model_fit": {
+        "kind": "physics"
+      },
+      "solar_wing_stiffness": {
+        "kind": "design"
+      },
+      "radiator_stiffness": {
+        "kind": "design"
+      },
+      "solar_wing_count": {
+        "kind": "design"
+      },
+      "propellant": {
+        "kind": "design"
+      },
+      "tid_lifetime": {
+        "kind": "design"
+      },
+      "eol_capacity": {
+        "kind": "design"
+      },
+      "latchup": {
+        "kind": "design"
+      },
+      "ao_erosion": {
+        "kind": "design"
+      },
+      "station_span": {
+        "kind": "design"
+      },
+      "cluster_spacing": {
+        "kind": "design"
+      },
+      "debris_sat": {
+        "kind": "design",
+        "blocks": [
+          "heritage"
+        ],
+        "why": "Counts every hit by a 1 cm object, not whether it destroys anything: a risk marker, blocking only in the heritage mode (as before Dec. 2026).",
+        "why_fr": "Compte chaque impact d'un objet de 1 cm, pas s'il détruit quelque chose : un repère de risque, bloquant seulement dans le mode expérience de vol (comme avant déc. 2026)."
+      },
+      "station_debris": {
+        "kind": "design",
+        "blocks": [
+          "heritage"
+        ],
+        "why": "Lost modules can be replaced; one replacement flight a year is a programme habit, not a failure: blocking only in the heritage mode (as before Dec. 2026).",
+        "why_fr": "Les modules perdus se remplacent ; un vol de remplacement par an est une habitude de programme, pas une panne : bloquant seulement dans le mode expérience de vol (comme avant déc. 2026)."
+      },
+      "deployed_area": {
+        "kind": "heritage"
+      },
+      "station_mass": {
+        "kind": "heritage"
+      },
+      "launch_cadence": {
+        "kind": "programme"
+      },
+      "budget": {
+        "kind": "programme"
+      },
+      "training_window": {
+        "kind": "programme"
+      },
+      "obsolescence": {
+        "kind": "programme",
+        "blocks": [],
+        "why": "The cost is already spread over the economic life only: flying longer is allowed and shown as a marker.",
+        "why_fr": "Le coût est déjà réparti sur la seule vie économique : voler plus longtemps est permis et affiché comme repère."
+      }
+    }
+  }
 }
