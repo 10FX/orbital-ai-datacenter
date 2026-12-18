@@ -11,9 +11,15 @@ Objectives (all minimised):
 Compute (PFLOPS, MW) is not a separate objective: for a given architecture it is the
 inverse of the training time, so it is reported on every design instead.
 
-Constraints: every hard limit of the engine (ratio <= 1), the workload must be
-feasible, and in ``strict`` mode the soft "heritage" limits too (nothing bigger than
-what has been flown or assembled: ISS mass, ISS array area, debris).
+Constraints: the shared verdict of ``rules.py`` (the same as the grid and the browser's
+NSGA-II): every limit that blocks in the verdict mode must be within 1 and the training
+run must be able to happen (model fits, finishes within the fleet's life). ``strict`` is the
+"heritage" verdict mode: flight-experience markers (ISS mass, ISS array area) and the debris
+risk markers block too.
+
+Parts: only those the readiness mode allows (``rules.search_parts``): "flown" (every part
+works in orbit today), "announced" (adds qualified and announced flight hardware, the
+default) or "prospective" (adds ground products and design targets).
 
 Needs the ``optim`` extra: ``uv sync --extra optim``.
 """
@@ -26,21 +32,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .catalog import Catalog, load_catalog
+from .rules import blocks_in, resolve_mode, search_parts, verdict, verdict_mode
 from .scenario import evaluate_scenario
 
-# Limits set by the scenario (money, schedule) rather than by physics.
-PROGRAMME_LIMITS = ("budget", "launch_cadence")
-
-# Technology sets, read from each part's readiness level in the catalogue.
-# "current" = flown or about to fly (TRL >= 7); "near_term" adds design targets (TRL >= 4:
-# lightweight and modern honeycomb radiators, short-range DWDM links, 150 t Starship).
-TECH_MIN_TRL = {"current": 7, "near_term": 4}
-
-
-def tech_set(cat: Catalog, tech: str) -> dict[str, tuple[str, ...]]:
-    lo = TECH_MIN_TRL[tech]
-    pick = lambda k: tuple(x["id"] for x in cat[k] if x["evidence"]["trl"] >= lo)  # noqa: E731
-    return dict(radiators=pick("radiators"), isl=pick("isl_terminals"), launchers=pick("launchers"))
+# Most wings one satellite (or one module of an assembled satellite) may carry: rule ``solar_wing_count``.
+MIN_WINGS = 2
 
 
 @dataclass(frozen=True)
@@ -63,20 +59,23 @@ class Var:
         return int(round(x)) if self.kind == "int" else x
 
 
-def design_space(tech: str = "current", cat: Catalog | None = None) -> list[Var]:
-    t = tech_set(cat if cat is not None else load_catalog(), tech)
+def design_space(tech: str = "announced", cat: Catalog | None = None) -> list[Var]:
+    """Search variables for a readiness mode (old names: current = announced, near_term = prospective)."""
+    cat = cat if cat is not None else load_catalog()
+    t = search_parts(cat, tech)
+    max_wings = cat["limits"].get("max_solar_wings", 8)
     return [
         Var("node_type", "choice", ("satellite", "station")),
-        Var("gpu", "choice", ("rubin", "b300")),
+        Var("gpu", "choice", tuple(t["gpus"])),
         Var("gpu_count", "int", lo=8, hi=2000, log=True),  # per satellite, or per station cell
         Var("cells", "int", lo=2, hi=3000, log=True),  # station only
-        Var("solar", "choice", ("si_rollout", "iii_v_rollout")),
-        Var("solar_wings", "int", lo=2, hi=12),
-        Var("radiator", "choice", t["radiators"]),
+        Var("solar", "choice", tuple(t["solar"])),
+        Var("solar_wings", "int", lo=MIN_WINGS, hi=max_wings),
+        Var("radiator", "choice", tuple(t["radiators"])),
         Var("radiator_temp_k", "real", lo=300, hi=365),  # the junction limit (radiator + 15 K <= 105 C) binds at 363 K
-        Var("isl", "choice", t["isl"]),
+        Var("isl", "choice", tuple(t["isl"])),
         Var("isl_count", "int", lo=1, hi=16),
-        Var("launcher", "choice", t["launchers"]),
+        Var("launcher", "choice", tuple(t["launchers"])),
         Var("altitude_km", "real", lo=400, hi=1500),  # radiation tables cover 400-2000 km: drag closes the bottom, the inner belt the top
         Var("shielding_kg_per_gpu", "real", lo=0, hi=12),  # aluminium around the racks: ~7 mm per kg; tables stop at 100 mm
         Var("orbit", "choice", ("sso_dawn_dusk", "inclined")),
@@ -87,6 +86,8 @@ def design_space(tech: str = "current", cat: Catalog | None = None) -> list[Var]
         Var("strategy", "choice", ("diloco", "sync")),
         Var("spare_gpu_fraction", "real", lo=0, hi=0.6),  # cold spare GPUs on board (GPUs die at ~4-10 %/yr)
         Var("maintenance", "choice", ("none", "robotic")),  # robots swap dead GPUs at each resupply
+        Var("pmad", "choice", tuple(t["pmad"])),  # power conditioning: the flown 100 V bus or the high-voltage one
+        Var("thruster", "choice", tuple(t["thrusters"])),
     ]
 
 
@@ -106,12 +107,16 @@ def encode(sc: dict, space: list[Var]) -> list[float]:
         "strategy": sc["strategy"],
         "spare_gpu_fraction": s.get("spare_gpu_fraction") or 0.0,
         "maintenance": s.get("maintenance") or "none",
+        "pmad": s.get("pmad"),
+        "thruster": s.get("thruster"),
     }
     u = []
     for var in space:
         v = values[var.name]
         if var.kind == "choice":
-            u.append((var.options.index(v) + 0.5) / len(var.options) if v in var.options else 0.5)
+            # Left on auto (None): the first option, the catalogue's default; unknown: the middle.
+            i = var.options.index(v) if v in var.options else 0 if v is None else None
+            u.append((i + 0.5) / len(var.options) if i is not None else 0.5)
         elif var.log:
             u.append((math.log(max(var.lo, min(var.hi, v))) - math.log(var.lo)) / (math.log(var.hi) - math.log(var.lo)))
         else:
@@ -124,12 +129,12 @@ def archetype_seeds(base: dict) -> list[dict]:
     out = []
     for node_type, gpus, cells, wings, nodes, layout, strategy in (
         ("satellite", 83, 1, 2, 200, "walker", "sync"),  # many small satellites
-        ("satellite", 600, 1, 10, 36, "cluster", "diloco"),  # ~1 MW satellites each holding a replica
-        ("satellite", 1200, 1, 12, 1, "cluster", "diloco"),  # one very big satellite
+        ("satellite", 600, 1, 8, 36, "cluster", "diloco"),  # ~1 MW satellites each holding a replica
+        ("satellite", 1200, 1, 8, 1, "cluster", "diloco"),  # one very big satellite
         ("station", 55, 60, 2, 6, "cluster", "diloco"),  # research hybrid
         ("station", 55, 400, 4, 1, "cluster", "diloco"),  # one big station
         ("station", 55, 30, 2, 40, "walker", "sync"),  # many stations, synchronous
-        ("station", 106, 16, 12, 25, "cluster", "diloco"),  # ~5 MW stations, as many as a 2-month run needs
+        ("station", 106, 16, 8, 25, "cluster", "diloco"),  # ~5 MW stations, as many as a 2-month run needs
     ):
         sc = copy.deepcopy(base)
         # Radiators at 350 K (junction 92 C): hotter chips die ~2x faster every 10 K.
@@ -149,8 +154,9 @@ def decode(u, space: list[Var], base: dict) -> dict:
     v = {var.name: var.decode(x) for var, x in zip(space, u, strict=True)}
     sc = copy.deepcopy(base)
     s = sc["satellite"]
-    for k in ("gpu", "gpu_count", "solar", "solar_wings", "radiator", "isl", "isl_count", "launcher", "orbit"):
+    for k in ("gpu", "gpu_count", "solar", "solar_wings", "radiator", "isl", "isl_count", "launcher", "orbit", "pmad", "thruster"):
         s[k] = v[k]
+    s.pop("host", None)  # the accelerator's own host
     s["radiator_temp_k"] = round(v["radiator_temp_k"], 1)
     s["altitude_km"] = round(v["altitude_km"])
     s["shielding_kg_per_gpu"] = round(v["shielding_kg_per_gpu"], 2)
@@ -179,22 +185,22 @@ def decode(u, space: list[Var], base: dict) -> dict:
 
 
 def assess(sc: dict, cat: Catalog, strict: bool) -> dict:
-    """Objectives, constraint violation and summary of one scenario."""
+    """Objectives, constraint violation and summary of one scenario (the shared verdict of ``rules.py``)."""
     r = evaluate_scenario(sc, cat)
     w = r["workload"]
-    # Beyond heritage, "never done bigger" markers are not physics: they neither block nor count in the margin.
-    physical = [lim for lim in r["limits"] if lim["scales"] and lim["id"] not in PROGRAMME_LIMITS and (strict or not lim["soft"])]
-    blocking = [lim for lim in r["limits"] if not lim["soft"] or strict]
-    violation = sum(max(0.0, lim["ratio"] - 1) for lim in blocking if math.isfinite(lim["ratio"]))
-    violation += sum(10.0 for lim in blocking if not math.isfinite(lim["ratio"]))
-    if not w["feasible"] or not w["train_days"]:
-        violation += 10.0
+    mode = verdict_mode(strict)
+    v = verdict(r, mode)
+    # The margin counts the limits that block in this mode and grow with the design, money and schedule aside.
+    physical = [lim for lim in r["limits"] if lim["scales"] and lim["kind"] != "programme" and blocks_in(lim, mode)]
+    violation = v["violation"]
     days = w["train_days"] if w["train_days"] else 1e6
     margin = max((lim["ratio"] for lim in physical), default=0.0)
     soft_over = [lim["id"] for lim in r["limits"] if lim["soft"] and lim["ratio"] > 1]
     return {
         "objectives": [r["cost_usd"]["total"] / 1e9, days, min(margin, 1e3)],
         "violation": violation,
+        "feasible": v["feasible"],
+        "blocking": v["blocking"],
         "result": r,
         "physical": physical,
         "soft_over": soft_over,
@@ -285,7 +291,7 @@ def optimise(
     pop_size: int = 200,
     generations: int = 300,
     seeds: tuple[int, ...] = (1, 2, 3),
-    tech: str = "current",
+    tech: str = "announced",
     refine_targets: tuple[float, ...] = (),
     refine_generations: int = 150,
     refine_pop: int = 100,
@@ -305,6 +311,7 @@ def optimise(
     from pymoo.operators.mutation.pm import PM
     from pymoo.optimize import minimize
 
+    tech = resolve_mode(tech)
     space = design_space(tech, cat)
 
     class Problem(ElementwiseProblem):
@@ -403,7 +410,11 @@ def optimise(
 
 # ---- Export --------------------------------------------------------------------
 
-TARGET_DAYS = (30, 60, 100, 180)
+# One year was added with the readiness modes: with flown parts only (H100 GPUs) no run under $100 B
+# finishes in 180 days, and each study needs at least one pick.
+TARGET_DAYS = (30, 60, 100, 180, 365)
+# The amortised-run pick stays among runs of at most six months, as before.
+RUN_PICK_MAX_DAYS = 180
 
 
 def _round(x: Any, sig: int = 4) -> Any:
@@ -438,7 +449,7 @@ def highlights(front: list[dict]) -> list[dict]:
         if ok:
             best = min(ok, key=lambda d: d["cost_busd"])
             picks.append({"label": f"Train in ≤ {target} days", "index": front.index(best)})
-    runs = [d for d in front if d["run_cost_busd"] is not None and d["train_days"] <= max(TARGET_DAYS)]
+    runs = [d for d in front if d["run_cost_busd"] is not None and d["train_days"] <= RUN_PICK_MAX_DAYS]
     if runs:
         best = min(runs, key=lambda d: d["run_cost_busd"])
         if front.index(best) not in {p["index"] for p in picks}:
