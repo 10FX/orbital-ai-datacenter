@@ -12,8 +12,8 @@ import { LOOKS, useMat } from "./kit";
 import { Hov } from "./parts";
 import { BatchedPiece, useBatch } from "./batch";
 
-export const ALL_PARTS = ["hall", "cmg", "wheel", "laser", "battery", "sada", "pump", "dish", "gputray", "astronaut"] as const;
-export type PartName = (typeof ALL_PARTS)[number];
+import { ALL_PARTS, type PartName } from "./partNames";
+export { ALL_PARTS, type PartName } from "./partNames";
 
 interface Piece { geometry: THREE.BufferGeometry; k: string; look: string; own: THREE.Material; lo?: THREE.BufferGeometry | null }
 
@@ -47,6 +47,10 @@ function load(url: string): Promise<Piece[]> {
 
 const lodOf = (level: Level) => (level === "low" ? null : level === "mid" ? 1 : 0);
 const urlOf = (name: PartName, lod: number) => `${import.meta.env.BASE_URL}models/${name}.lod${lod}.glb`;
+
+export function prepareModels() {
+  return Promise.all(ALL_PARTS.flatMap(name => [0, 1].map(lod => load(urlOf(name, lod)))));
+}
 
 const paired = new Map<string, Piece[]>();
 

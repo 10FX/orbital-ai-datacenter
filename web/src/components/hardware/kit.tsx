@@ -3,7 +3,7 @@
 // pieces at once, and dims the rest, without rebuilding any geometry.
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
+import { shieldTexture, carbonWeave, brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
 
 export interface MatDef {
   color?: string;
@@ -159,7 +159,8 @@ export const LOOKS = {
   copper: { color: "#c77b4a", metalness: 1, roughness: 0.28 },
   gold: { color: "#d4a640", metalness: 1, roughness: 0.25 },
   whitePaint: { color: "#eef1f5", metalness: 0.02, roughness: 0.6 },
-  carbon: { color: "#25282d", metalness: 0.35, roughness: 0.38 },
+  carbon: { map: carbonWeave, color: "#f5f6fb", metalness: 0.16, roughness: 0.41, repeat:[3,6] },
+  shield: { map: shieldTexture, metalness: 0.24, roughness: 0.52 },
   ceramic: { color: "#f3efe6", metalness: 0, roughness: 0.85 },
   pcb: { color: "#1e5a3a", metalness: 0.2, roughness: 0.55 },
   coldBlue: { color: "#3f86d8", metalness: 0.3, roughness: 0.45 },
@@ -170,17 +171,18 @@ export const LOOKS = {
   glass: { color: "#1a2333", metalness: 0.9, roughness: 0.08 },
   batteryCase: { color: "#5a616d", metalness: 0.55, roughness: 0.5 },
   // Cover glass over the cells: a clear coat that catches the sun, satin metal under it.
-  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.6, clearcoat: 1, clearcoatRoughness: 0.04, metalness: 0.45, roughness: 1, color: "#b4c0e0", front: true },
+  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.6, clearcoat: 1, clearcoatRoughness: 0.04, metalness: 0.45, roughness: 1, color: "#e1e9ff", front: true },
+  blanketTape: { color:"#b3915b", metalness:0.36, roughness:0.54 },
   solarBack: { map: solarBackTexture, metalness: 0.15, roughness: 0.6, color: "#ffffff", front: true },
   // Z-93 white paint is a matte, almost perfectly diffuse coating.
   radiatorPanel: { map: radiatorTexture, bumpMap: radiatorHeight, bumpScale: 2, metalness: 0, roughness: 0.82, color: "#ffffff", front: true },
-  mli: { map: mliTexture, bumpMap: mliHeight, bumpScale: 2.5, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
-  mliSilver: { map: mliTexture, bumpMap: mliHeight, bumpScale: 2.5, metalness: 0.95, roughness: 0.3, color: "#c9d0db" },
+  mli: { map: mliTexture, bumpMap: mliHeight, bumpScale: 0.64, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
+  mliSilver: { map: () => mliTexture(true), bumpMap: mliHeight, bumpScale: 0.64, metalness: 0.87, roughness: 0.34, color: "#f7f9ff" },
   trayCompute: { map: () => trayTexture("compute"), emissiveMap: () => trayTexture("compute", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   traySwitch: { map: () => trayTexture("switch"), emissiveMap: () => trayTexture("switch", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   trayPower: { map: () => trayTexture("power"), emissiveMap: () => trayTexture("power", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
   ledBlue: { basic: true, emissive: [0.3, 1.4, 3] },
   ledGreen: { basic: true, emissive: [0.3, 2.4, 1.1] },
-  laser: { basic: true, emissive: [3, 0.6, 1.4] },
-  plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.5, alphaMap: plumeFalloff },
+  laser: { basic: true, emissive: [0.12, 0.26, 0.48] },
+  plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.22, alphaMap: plumeFalloff },
 } satisfies Record<string, MatDef & { repeat?: [number, number] }>;

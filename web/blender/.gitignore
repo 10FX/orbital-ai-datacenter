@@ -1,1 +1,5 @@
 raw/
+.venv313/
+.browser/
+stage/
+overrides/*.blend[0-9]*

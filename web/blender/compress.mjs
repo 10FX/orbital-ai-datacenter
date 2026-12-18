@@ -12,12 +12,14 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const raw = pjoin(here, "raw");
-const out = pjoin(here, "..", "public", "models");
+const out = process.env.MODEL_STAGE || pjoin(here, "..", "public", "models");
 mkdirSync(out, { recursive: true });
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 const kb = (n) => (n / 1024).toFixed(1).padStart(7);
-for (const f of readdirSync(raw).filter((x) => x.endsWith(".glb")).sort()) {
+const parts = process.argv.slice(2);
+const files = parts.length ? parts.flatMap(name => [0, 1].map(lod => `${name}.lod${lod}.glb`)) : readdirSync(raw).filter(x => x.endsWith(".glb")).sort();
+for (const f of files) {
   const doc = await io.read(pjoin(raw, f));
   await doc.transform(flatten(), join(), weld(), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: "high" }), prune());
   const dst = pjoin(out, f);

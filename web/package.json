@@ -10,7 +10,12 @@
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
     "figures": "vitest run src/site/figures.test.ts",
-    "models": "node blender/compress.mjs"
+    "models": "node blender/compress.mjs",
+    "3d:setup": "bash blender/workflow.sh setup",
+    "3d:build": "bash blender/workflow.sh build",
+    "3d:apply": "bash blender/workflow.sh apply",
+    "3d:check": "vitest run src/components/hardware/assets.test.ts",
+    "3d": "vite --config blender/vite.config.ts --port 5183 --strictPort"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

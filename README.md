@@ -114,6 +114,8 @@ flowchart LR
 
 ## Run it
 
+For the [3D workshop](web/blender/README.md), run `npm run 3d` from `web/` after installing dependencies.
+
 ```bash
 # Web app
 cd web
