@@ -18,6 +18,7 @@
 
 .lab-stage { position: fixed; inset: 0; }
 .lab-embed { position: fixed; inset: 0; background: #000; }
+.lab-embed .as-3d .overlay { display: none; }
 
 .panel {
   position: fixed; z-index: 20; top: 76px; bottom: 16px; width: 340px; overflow-y: auto; overscroll-behavior: contain;

@@ -540,7 +540,7 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
           </HoverProvider>
         </KitProvider>
         <OrbitControls makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
-        <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.25, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} />
+        <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.39, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} />
         <KeyFly scale={size} />
         <Effects bloom={0.8} threshold={0.9} />
       </Canvas>

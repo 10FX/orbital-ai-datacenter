@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
-import { makeAtmosphereMaterial, makeEarthMaterial, useCompiled, useEarthTextures, useGlowTexture } from "../earth";
+import { orbitalEarth } from "../orbitalEarth";
+import { useCompiled, useEarthTextures, useGlowTexture } from "../earth";
 import { useGraphics } from "../graphics";
 import { Model } from "./models";
 
@@ -61,34 +62,23 @@ export const earthDistance = (size: number) => Math.max(30000, size * 400);
 /** The Earth below, at the angular size it has from the orbit's altitude, turning at orbital rate. */
 export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; altitudeKm: number; periodMin: number }) {
   const { gfx } = useGraphics();
-  const tex = useEarthTextures(gfx.earthRes);
+  const tex = useEarthTextures(gfx.earthRes, true);
   const D = earthDistance(size);
   const Re = catalog.physics.earth_radius_km;
   const radius = (D * Re) / (Re + altitudeKm);
-  const center = useMemo(() => new THREE.Vector3(0, -D, 0), [D]);
-  const earthMat = useMemo(() => {
-    const m = makeEarthMaterial(tex, SUN_DIR);
-    m.uniforms.nightGain.value = 3;
-    m.uniforms.hazeGain.value = 0.3;
-    m.uniforms.orbitView.value = 1;
-    return m;
-  }, [tex]);
+  const earthMat = useMemo(() => orbitalEarth(tex, SUN_DIR, Re), [tex, Re]);
+  earthMat.uniforms.earthRadius.value = radius;
+  useEffect(() => () => earthMat.dispose(), [earthMat]);
   const shown = useCompiled(earthMat);
-  const atmoMat = useMemo(() => makeAtmosphereMaterial(SUN_DIR, center, radius, 0.006, 2.2), [center, radius]);
   const spin = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
     // Ground track runs along Z: rotate about the orbit normal (X) at the orbital rate.
     if (spin.current) spin.current.rotation.x -= (dt * 2 * Math.PI) / (periodMin * 60);
   });
   return (
-    <group position={center}>
-      <group ref={spin} rotation={[0.35, 0, Math.PI / 2]}>
-        <mesh material={earthMat} scale={radius} visible={shown}>
-          <sphereGeometry args={[1, gfx.earthSeg[0], gfx.earthSeg[1]]} />
-        </mesh>
-      </group>
-      <mesh material={atmoMat} scale={radius * 1.07}>
-        <sphereGeometry args={[1, 96, 64]} />
+    <group ref={spin} position={[0, -D, 0]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
+      <mesh material={earthMat} scale={radius * 1.035} visible={shown}>
+        <sphereGeometry args={[1, 64, 40]} />
       </mesh>
     </group>
   );
