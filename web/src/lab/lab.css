@@ -353,17 +353,10 @@
   .og-ico { width: 36px; height: 36px; }
 }
 
-/* Both cameras are live during the handoff. Keep the builder under the globe
-   until its first textured frames arrive, including on slow mobile GPUs. */
-.lab.in-flight .lab-stage { pointer-events: none; }
-.lab.in-flight .station-stage { position: fixed; inset: 0; }
-.lab.in-flight .orbit-stage { z-index: 1; }
-.lab.in-flight .orbit-stage.waiting { opacity: 0; }
-.lab.in-flight .orbit-stage.arriving { animation: reveal-orbit .62s ease-in-out both; }
-@keyframes reveal-orbit { from { opacity: 0; } to { opacity: 1; } }
+/* One persistent stage, with DOM controls layered above the WebGL canvas. */
+.lab.in-flight .lab-stage, .lab.in-flight .m-steps { pointer-events: none; }
 .lab.in-flight .overlay, .lab.in-flight .m-steps, .lab.in-flight .tooltip,
-.lab.in-flight .orbit-stage > :not(:first-child) { visibility: hidden; }
+.lab.in-flight .orbit-hud { visibility: hidden; }
+.ship-hud:not([hidden]), .ship-hud .as-3d.fill, .orbit-hud { display: contents; }
+.lab-embed .lab-stage { position: absolute; inset: 0; height: 100%; }
 .fleet-key { color: var(--text-2); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
-@media (max-width: 1180px) { .lab.in-flight .station-stage { top: 64px; } }
-@media (max-width: 820px) { .lab.in-flight .station-stage { top: 104px; } }
-@media (max-width: 640px) { .lab.in-flight .station-stage { top: 109px; } }

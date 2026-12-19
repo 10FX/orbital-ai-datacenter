@@ -48,6 +48,8 @@ function load(url: string): Promise<Piece[]> {
 const lodOf = (level: Level) => (level === "low" ? null : level === "mid" ? 1 : 0);
 const urlOf = (name: PartName, lod: number) => `${import.meta.env.BASE_URL}models/${name}.lod${lod}.glb`;
 
+export const warmPart = (name: PartName, lod: 0 | 1) => load(urlOf(name, lod));
+
 export function prepareModels() {
   return Promise.all(ALL_PARTS.flatMap(name => [0, 1].map(lod => load(urlOf(name, lod)))));
 }
@@ -77,7 +79,7 @@ export function usePart(name: PartName): Piece[] | null {
   }, [url, loUrl]);
   if (!url) return null;
   const main = ready.get(url);
-  if (!main) return null;
+  if (!main) return loUrl ? ready.get(loUrl) ?? null : null;
   const low = loUrl ? ready.get(loUrl) : undefined;
   if (!low) return main;
   const key = `${url}+lo`;
@@ -89,6 +91,8 @@ export function usePart(name: PartName): Piece[] | null {
   }
   return out;
 }
+
+const grouped = new WeakMap<Piece[], Map<string, Piece[]>>();
 
 function KitPiece({ p }: { p: Piece }) {
   const m = useMat(p.k, (p.look in LOOKS ? p.look : "aluminium") as keyof typeof LOOKS);
@@ -104,8 +108,15 @@ function KitPiece({ p }: { p: Piece }) {
 export function Model({ name, extra = {}, fallback, scale }: { name: PartName; extra?: Record<string, string>; fallback: ReactNode; scale?: [number, number, number] }) {
   const pieces = usePart(name);
   if (!pieces) return <>{fallback}</>;
-  const byKey = new Map<string, Piece[]>();
-  pieces.forEach((p) => byKey.set(p.k, [...(byKey.get(p.k) ?? []), p]));
+  let byKey = grouped.get(pieces);
+  if (!byKey) {
+    byKey = new Map<string, Piece[]>();
+    for (const piece of pieces) {
+      if (!byKey.has(piece.k)) byKey.set(piece.k, []);
+      byKey.get(piece.k)!.push(piece);
+    }
+    grouped.set(pieces, byKey);
+  }
   return (
     <group scale={scale}>
       {[...byKey].map(([k, ps]) =>
@@ -119,14 +130,4 @@ export function Model({ name, extra = {}, fallback, scale }: { name: PartName; e
       )}
     </group>
   );
-}
-
-/** Starts downloading parts ahead of time (when a 3D view opens), at the current level. */
-export function usePreloadParts(names: readonly PartName[]) {
-  const { level } = useGraphics();
-  useEffect(() => {
-    const lod = lodOf(level);
-    if (lod === null) return;
-    names.forEach((n) => void load(urlOf(n, lod)).catch(() => undefined));
-  }, [level]); // eslint-disable-line react-hooks/exhaustive-deps
 }

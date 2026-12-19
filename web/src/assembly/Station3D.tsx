@@ -2,29 +2,23 @@
 // Frame (as on the satellite view): sun along +X, along-track Z, Earth along -Y. The truss
 // points at the Earth (gravity-gradient attitude), modules hang on either side of it (±X),
 // solar wings open along the track facing the sun, radiator wings open edge-on to it.
-import { Detailed, OrbitControls, Stars } from "@react-three/drei";
-import { Canvas } from "@react-three/fiber";
-import { Suspense, useMemo, useState } from "react";
+import { Detailed } from "@react-three/drei";
+import { useMemo, useState } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
 import { FleetBeams } from "../components/hardware/FleetBeams";
-import { PullBack, type OrbitFlight } from "../components/OrbitFlight";
+import { ShipLayer } from "../components/OrbitFlight";
 import type { Scenario } from "../engine/types";
-import { orbitInfo } from "../engine/orbit";
 import { evaluateSatellite } from "../engine/satellite";
 import { fmt, mass, power } from "../format";
 import { isFr, tr } from "../i18n/tr";
-import Effects from "../components/Effects";
 import GraphicsHud from "../components/GraphicsHud";
-import KeyFly, { NAV_BUTTONS } from "../components/KeyFly";
-import { useGraphics } from "../components/graphics";
-import { isMobile } from "../components/earth";
+import KeyFly from "../components/KeyFly";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
 import { KitProvider, KitScope, useKit, useMat } from "../components/hardware/kit";
 import { Batch } from "../components/hardware/batch";
 import { BatteryOru, Box, Copv, Cyl, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
 import { SatelliteHardware, satLayout } from "../components/hardware/Satellite";
-import { CameraKeeper, EarthBelow, Lights, SunDisc, earthDistance } from "../components/hardware/scene";
 import { ADAPTER, DRIVE_OFFSET, PALLET_GAP, palletLayout, serviceLayout, wingStation } from "./interfaces";
 import { BerthingPort, PalletRails, WingMount } from "./Mounts";
 import { cellDesign, WING_MAST, type Assembly, type AssemblyResult, type ModuleResult, type StationModule } from "./model";
@@ -472,7 +466,7 @@ const coreYOf = (r: AssemblyResult) => {
 const NO_MORE: { a: Assembly; r: AssemblyResult }[] = [];
 
 export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHover, height = 560, fill = false, caption, scenario, flight }: {
-  scenario?: Scenario; flight?: OrbitFlight | null;
+  scenario?: Scenario; flight?: boolean;
   a: Assembly; r: AssemblyResult; hover: string | null; onHover: (uid: string | null) => void; height?: number; fill?: boolean;
   /** Further parallel trusses (same frame, side by side along the wings' axis) and their spacing. */
   more?: { a: Assembly; r: AssemblyResult }[]; pitch?: number;
@@ -484,8 +478,6 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   const [reset, setReset] = useState(0);
   const [cutaway,setCutaway] = useState(false);
   const [spin, setSpin] = useState(true);
-  const mobile = useMemo(isMobile, []);
-  const { gfx } = useGraphics();
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
   const comX = r.com.x;
   const items = useMemo(() => [{ a, r }, ...more], [a, r, more]);
@@ -493,7 +485,6 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   const zOf = (i: number) => (i - (n - 1) / 2) * pitch;
   const reach = Math.max(10, ...r.modules.map((m) => m.wing_len_m + 2 * m.body_radius_m + truss.width_m)) + ((n - 1) * pitch) / 2;
   const size = Math.max(r.length_m / 2, reach);
-  const D = earthDistance(size);
   void comX;
   // Gravity gradient: the truss hangs towards the Earth (-Y). Inertial: it lies along the track (Z).
   const inertial = (a.attitude ?? "tea") === "tea";
@@ -501,7 +492,6 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   // the camera aims at the middle of the trusses.
   const midY = items.reduce((s, it) => s + (it.r.modules.find((m) => m.kind === "core")?.x_m ?? it.r.com.x) - it.r.length_m / 2, 0) / n;
   const target: V3 = inertial ? [0, 0, midY] : [0, midY, 0];
-  const period = useMemo(() => orbitInfo(a.altitude_km, a.orbit, a.inclination_deg, a.beta_worst_deg, catalog).period_min, [a.altitude_km, a.orbit, a.inclination_deg, a.beta_worst_deg]);
   const api = useMemo<HoverApi>(() => ({
     enter: (_k, extra, e, scope) => { setTip({ extra, scope, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }); onHover(scope); },
     leave: () => { setTip(null); onHover(null); },
@@ -530,13 +520,7 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   const tipModule = tip?.scope ? items.flatMap((x) => x.r.modules).find((m) => m.uid === tip.scope) : null;
   return (
     <div className={`as-3d ${fill ? "fill" : ""}`} style={{ height: fill ? "100%" : height }}>
-      <Canvas camera={{ fov: 40, position: [200, 80, 300] }} shadows gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
-        <Lights size={size} target={target} />
-        <Stars key={gfx.stars} radius={D * 2.5} depth={D * 0.5} count={Math.round((mobile ? 2000 : 4000) * gfx.stars)} factor={D * 0.09} saturation={0.2} fade />
-        <SunDisc size={size} />
-        <Suspense fallback={null}>
-          <EarthBelow size={size} altitudeKm={a.altitude_km} periodMin={period} />
-        </Suspense>
+      <ShipLayer size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.39, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} spin={spin} onStart={() => setSpin(false)}>
         <KitProvider value={kit}>
           <HoverProvider value={api}>
             <Batch enter={api.enter} leave={api.leave}>
@@ -545,12 +529,8 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
           </HoverProvider>
         </KitProvider>
         {scenario && <FleetBeams scenario={scenario} size={size} />}
-        {flight && <PullBack flight={flight} size={size} />}
-        <OrbitControls enabled={!flight} makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin && !flight} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
-        <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.39, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} />
-        <KeyFly scale={size} />
-        <Effects bloom={0.8} threshold={0.9} />
-      </Canvas>
+        {!flight && <KeyFly scale={size} />}
+      </ShipLayer>
       {tip ? (
         <div className="tooltip" style={{ left: tip.x + 14, top: tip.y + 14 }}>
           {tipModule ? <><b>{kindName(tipModule.kind)}</b> · {mass(tipModule.mass_kg)}<div className="muted">{tip.extra}</div></> : <b>{tip.extra}</b>}

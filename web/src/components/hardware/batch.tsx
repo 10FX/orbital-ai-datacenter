@@ -112,7 +112,6 @@ export function BatchedPiece({ store, geo, lo = null, mat, position, rotation, q
   return <primitive object={obj} position={position} rotation={rotation} quaternion={quaternion} scale={scale} />;
 }
 
-const tmp = new THREE.Matrix4();
 const inv = new THREE.Matrix4();
 const wp = new THREE.Vector3();
 const camL = new THREE.Vector3();
@@ -150,7 +149,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     const moved = L.frame % 8 === 0 && camera.position.distanceToSquared(L.cam) > 1e-4;
     if (L.stamp === store.stamp && !moved) return;
     const r = root.current;
-    if (!r) return;
+    if (!r || r.parent?.visible === false) return;
     const fresh = L.stamp !== store.stamp;
     if (fresh) r.updateWorldMatrix(true, true);
     inv.copy(r.matrixWorld).invert();
@@ -161,7 +160,9 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     }
     // Levels are picked in the root's frame: the camera is brought into it.
     camL.copy(camera.position).applyMatrix4(inv);
-    const ih: number[] = [], il: number[] = [];
+    const { hi: ih, lo: il } = idx.current;
+    ih.length = il.length = 0;
+    let changed = fresh;
     for (let i = 0; i < es.length && i < n; i++) {
       const w = es[i].local ?? es[i].obj.matrixWorld;
       wp.setFromMatrixPosition(w);
@@ -174,26 +175,28 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
       const cull = en.level === 0 ? CULL * (1 - h) : CULL * (1 + h);
       const far = en.level === 2 ? LOD_FAR * (1 - h) : LOD_FAR * (1 + h);
       if (rel > cull) {
+        if (en.level !== 0) changed = true;
         en.level = 0;
         continue;
       }
-      tmp.copy(w);
-      en.level = lo && rel > far ? 2 : 1;
+      const level = lo && rel > far ? 2 : 1;
+      if (level !== en.level) changed = true;
+      en.level = level;
       if (en.level === 2 && lo) {
-        lo.setMatrixAt(il.length, tmp);
+        if (changed) lo.setMatrixAt(il.length, w);
         il.push(i);
       } else {
-        hi.setMatrixAt(ih.length, tmp);
+        if (changed) hi.setMatrixAt(ih.length, w);
         ih.push(i);
       }
     }
-    for (const [m, list] of [[hi, ih], [lo, il]] as const) {
+    if (changed) for (const [m, list] of [[hi, ih], [lo, il]] as const) {
       if (!m) continue;
       m.count = list.length;
       m.instanceMatrix.needsUpdate = true;
       m.computeBoundingSphere();
     }
-    idx.current = { hi: ih, lo: il };
+
     L.stamp = store.stamp;
     L.cam.copy(camera.position);
   });

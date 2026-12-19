@@ -7,12 +7,13 @@ const vertex = /* glsl */ `
   #include <logdepthbuf_pars_vertex>
   uniform float earthRadius;
   uniform vec3 sunDir;
-  varying vec3 eye, ray, sun;
+  varying vec3 eye, ray, sun, vWorldRay;
   void main() {
     mat3 axes = mat3(normalize(modelMatrix[0].xyz), normalize(modelMatrix[1].xyz), normalize(modelMatrix[2].xyz));
     vec4 world = modelMatrix * vec4(position,1.0);
     eye = ((cameraPosition - modelMatrix[3].xyz) * axes) / earthRadius;
-    ray = (world.xyz - cameraPosition) * axes / earthRadius;
+    vWorldRay = world.xyz - cameraPosition;
+    ray = vWorldRay * axes / earthRadius;
     sun = sunDir * axes;
     gl_Position = projectionMatrix * viewMatrix * world;
     #include <logdepthbuf_vertex>
@@ -21,8 +22,8 @@ const vertex = /* glsl */ `
 const fragment = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   uniform sampler2D dayMap, nightMap, terrainMap, noiseMap;
-  uniform float resolution, kmRadius;
-  varying vec3 eye, ray, sun;
+  uniform float resolution, kmRadius, earthRadius;
+  varying vec3 eye, ray, sun, vWorldRay;
   const float TAU = 6.28318530718;
   vec2 coords(vec3 n) {
     return vec2(atan(n.z,-n.x)/TAU+0.5, asin(clamp(n.y,-1.0,1.0))*2.0/TAU+0.5);
@@ -38,13 +39,19 @@ const fragment = /* glsl */ `
     return normalize(closest-dir*sqrt(max(0.0,r*r-impact2)));
   }
   void main() {
-    #include <logdepthbuf_fragment>
+
     vec3 d=normalize(ray);
     float t=-dot(eye,d);
     vec3 closest=eye+d*t;
     float b2=dot(closest,closest);
     float altitude=(sqrt(b2)-1.0)*kmRadius;
     if(t<=0.0 || altitude>132.0) discard;
+    // Write the front intersection, not the back of the bounding sphere.
+    // The orbital paths and satellites now share this depth buffer.
+    #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+      float depth=(t-sqrt(max(0.0,1.0-b2)))*earthRadius*(-(viewMatrix * vec4(normalize(vWorldRay),0.0)).z);
+      gl_FragDepth=log2(1.0+max(0.0,depth))*logDepthBufFC*0.5;
+    #endif
     vec3 ground=hit(closest,d,b2,0.0);
     vec3 skyPoint=hit(closest,d,b2,9.0);
     float light=dot(ground,sun);

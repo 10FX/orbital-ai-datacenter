@@ -20,6 +20,15 @@ const SD = [
 // oceans) and clouds (B). Built by web/scripts/make_earth_textures.py.
 const HD = (n: number) => [`${BASE}textures/earth_day_${n}.webp`, `${BASE}textures/earth_night_${n}.webp`, `${BASE}textures/earth_relief_${n}.webp`];
 
+const bitmapOptions = (loader: THREE.ImageBitmapLoader) =>
+  loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+
+export function preloadEarth(n: 2048 | 4096 | 8192) {
+  // Same cache key as useEarthTextures. Decoding runs off the main thread.
+  useLoader.preload(THREE.ImageBitmapLoader, HD(n), bitmapOptions);
+  return Promise.resolve();
+}
+
 /** Earth textures: the light 2048 px set, or the NASA set at 4096 or 8192 px (8192 only where the GPU takes it). */
 export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048, nasa2048 = false) {
   const max = useThree((s) => s.gl.capabilities.maxTextureSize);
@@ -31,7 +40,7 @@ export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048, nasa2048 = fals
   const bitmaps = useLoader(
     THREE.ImageBitmapLoader,
     nasa ? HD(n) : [],
-    (l) => (l as THREE.ImageBitmapLoader).setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }),
+    bitmapOptions,
   ) as ImageBitmap[];
   const sd = useLoader(THREE.TextureLoader, nasa ? [] : SD);
   const tex = useMemo(() => {

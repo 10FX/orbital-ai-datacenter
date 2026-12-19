@@ -1,8 +1,8 @@
 // Shared pieces of the 3D scenes: sun, Earth below at its true angular size, lights,
 // a camera that frames once and then stays put, labels and an astronaut for scale.
 import { Environment, Lightformer, Line } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { memo, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
@@ -15,55 +15,11 @@ import { Model } from "./models";
 // Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
 export const SUN_DIR = new THREE.Vector3(1, 0.45, 0.08).normalize();
 
-/**
- * Frames the model once, when the view opens (or on "Recenter"). Editing the design never
- * moves the camera: only the clipping planes follow the zoom so close-ups stay sharp.
- */
-export function CameraKeeper({ size, reset, dir = [0.55, 0.32, 0.95], distance, target = [0, 0, 0] }: { size: number; reset: number; dir?: [number, number, number]; distance?: number; target?: [number, number, number] }) {
-  const frameRef = useRef({ dir, distance, target });
-  frameRef.current = { dir, distance, target };
-  const { camera, controls } = useThree() as unknown as { camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update: () => void } | null };
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
-  useEffect(() => {
-    if (!controls) return;
-    const f = frameRef.current;
-    const d = f.distance ?? sizeRef.current * 2.3 + 5;
-    const [dx, dy, dz] = f.dir;
-    const [tx, ty, tz] = f.target;
-    // ?cam=x,y,z[,tx,ty,tz] opens on a given viewpoint (used by the showcase captures).
-    const cam = new URLSearchParams(window.location.search).get("cam")?.split(",").map(Number);
-    if (reset === 0 && cam && cam.length >= 3 && cam.every(Number.isFinite)) {
-      camera.position.set(cam[0], cam[1], cam[2]);
-      controls.target.set(cam[3] ?? 0, cam[4] ?? 0, cam[5] ?? 0);
-    } else {
-      camera.position.set(tx + d * dx, ty + d * dy, tz + d * dz);
-      controls.target.set(tx, ty, tz);
-    }
-    controls.update();
-  }, [reset, camera, controls]);
-  useFrame(() => {
-    const dist = controls ? camera.position.distanceTo(controls.target) : 50;
-    // Near plane as far out as the zoom allows: thin parts (blankets, panels) need the depth precision.
-    const near = Math.min(50, Math.max(0.005, dist / 400));
-    const far = earthDistance(sizeRef.current) * 4;
-    if (Math.abs(camera.near - near) / near > 0.2 || camera.far !== far) {
-      camera.near = near;
-      camera.far = far;
-      camera.updateProjectionMatrix();
-    }
-  });
-  return null;
-}
-
-/** Distance at which the backdrop Earth is drawn (scene units = metres of the model). */
-export const earthDistance = (size: number) => Math.max(30000, size * 400);
-
 /** The Earth below, at the angular size it has from the orbit's altitude, turning at orbital rate. */
-export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; altitudeKm: number; periodMin: number }) {
+export function EarthBelow({ altitudeKm, periodMin, orbitClock }: { altitudeKm: number; periodMin: number; orbitClock?: { current: { vis: number } } }) {
   const { gfx } = useGraphics();
   const tex = useEarthTextures(gfx.earthRes, true);
-  const D = earthDistance(size);
+  const D = (catalog.physics.earth_radius_km + altitudeKm) * 1000;
   const Re = catalog.physics.earth_radius_km;
   const radius = (D * Re) / (Re + altitudeKm);
   const earthMat = useMemo(() => orbitalEarth(tex, SUN_DIR, Re), [tex, Re]);
@@ -71,9 +27,15 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
   useEffect(() => () => earthMat.dispose(), [earthMat]);
   const shown = useCompiled(earthMat);
   const spin = useRef<THREE.Group>(null);
+  const previous = useRef<number | null>(null);
   useFrame((_, dt) => {
-    // Ground track runs along Z: rotate about the orbit normal (X) at the orbital rate.
-    if (spin.current) spin.current.rotation.x -= (dt * 2 * Math.PI) / (periodMin * 60);
+    if (!spin.current) return;
+    // Ground track in the builder, sidereal spin in orbit. Accumulating
+    // deltas keeps the same terrain in view when changing reference frames.
+    const now = orbitClock?.current.vis ?? null;
+    if (now == null) spin.current.rotation.x -= (Math.min(dt, 0.1) * 2 * Math.PI) / (periodMin * 60);
+    else if (previous.current != null) spin.current.rotateY((now - previous.current) * 2 * Math.PI / 86164);
+    previous.current = now;
   });
   return (
     <group ref={spin} position={[0, -D, 0]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
@@ -84,9 +46,9 @@ export function EarthBelow({ size, altitudeKm, periodMin }: { size: number; alti
   );
 }
 
-export function SunDisc({ size }: { size: number }) {
+export function SunDisc() {
   const glow = useGlowTexture();
-  const D = earthDistance(size) * 1.8;
+  const D = catalog.physics.earth_radius_km * 60000;
   return (
     <group position={SUN_DIR.clone().multiplyScalar(D)}>
       <sprite scale={[D * 0.45, D * 0.45, 1]}>
@@ -218,13 +180,21 @@ export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; targe
       {/* Earthshine from below (blue) and a faint fill so shadowed faces are not pure black. */}
       <hemisphereLight args={["#0b0e18", "#3d6fb0", 0.55]} />
       <ambientLight intensity={0.08} />
-      <Environment key={gfx.env} resolution={gfx.env} frames={1}>
+      <Reflections resolution={gfx.env} />
+    </>
+  );
+}
+
+
+// Drei captures every face of the reflection cube whenever its children change.
+// Keep that expensive pass independent of hover, the mission clock and panels.
+const Reflections = memo(function Reflections({ resolution }: { resolution: number }) {
+  return (
+      <Environment key={resolution} resolution={resolution} frames={1}>
         {/* the sun as glossy parts see it: a small, very bright disc, so cover glass shows a round glint */}
         <Lightformer form="circle" intensity={14} color="#fff3e0" position={[10, 1, 0]} scale={[1.6, 1.6, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.4} color="#4f86d9" position={[0, -10, 0]} scale={[30, 30, 1]} target={[0, 0, 0]} />
         <Lightformer form="ring" intensity={0.4} color="#ffffff" position={[-6, 6, 6]} scale={3} target={[0, 0, 0]} />
       </Environment>
-    </>
   );
-}
-
+});

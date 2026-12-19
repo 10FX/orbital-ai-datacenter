@@ -48,3 +48,18 @@ describe("laser bearings in the station view", () => {
     expect(sightlines(sc).map(l => l.active)).toEqual([false, false]);
   });
 });
+
+it("points at the true four neighbours of a 4 × 23 sun-synchronous fleet", () => {
+  const sc = fleet(4, 23);
+  sc.satellite.altitude_km = 550;
+  const lines = sightlines(sc);
+  expect(lines).toHaveLength(4);
+  expect(new Set(lines.map(l => l.index))).toEqual(new Set([0, 24, 45, 46]));
+  for (const { dir, active, distance } of lines) {
+    expect(active).toBe(true);
+    const radius = 6371 + sc.satellite.altitude_km;
+    const target = dir.clone().multiplyScalar(distance);
+    target.y += radius;
+    expect(target.length()).toBeCloseTo(radius, 2);
+  }
+});

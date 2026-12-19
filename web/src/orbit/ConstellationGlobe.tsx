@@ -1,24 +1,22 @@
 // Several groups on one globe: each group in its colour with its own laser mesh,
 // plus live links between groups whenever their closest nodes are within range.
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { OrbitControls, Stars } from "@react-three/drei";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { visibleLink } from "../engine/visibility";
+import { anchorIndex } from "../components/hardware/sightlines";
 import { catalog } from "../engine/catalog";
 import { slotPosition, type OrbitalSlot } from "../engine/orbit";
-import { Atmosphere, Earth, Fleet, Intro, OrbitLines, SUN, Sun, fleetLinkPairs } from "../components/GlobeView";
-import { RevealGlobe, type OrbitFlight } from "../components/OrbitFlight";
-import Effects from "../components/Effects";
-import { useGraphics } from "../components/graphics";
-import { isMobile } from "../components/earth";
+import { Fleet, OrbitLines, SUN, fleetLinkPairs } from "../components/GlobeView";
 import type { ScenarioResult } from "../engine/scenario";
-import { groupSlots, pairRangeKm, thin, type OrbitGroup } from "./constellation";
+import { groupIsl, groupSlots, pairRangeKm, thin, type OrbitGroup } from "./constellation";
 import { SatelliteHardware } from "../components/hardware/Satellite";
 import { StationCells } from "../components/hardware/Station";
 import { SUN_DIR } from "../components/hardware/scene";
 import { KitProvider, useKit } from "../components/hardware/kit";
 import { HoverProvider, type HoverApi } from "../components/hardware/parts";
+import { canPreload, smallDevice } from "../components/preload";
 import { Batch } from "../components/hardware/batch";
 
 const NO_HOVER: HoverApi = { enter: () => undefined, leave: () => undefined };
@@ -26,9 +24,6 @@ const noop = () => undefined;
 
 const R = catalog.physics.earth_radius_km;
 const MAX_PER_GROUP = 3000;
-const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
-const CAM_TO = new THREE.Vector3(1.9, 1.15, 3.5); // on the day side, the terminator still in view
-
 const tintOf = (hex: string) => {
   const c = new THREE.Color(hex);
   return [c.r * 1.5, c.g * 1.5, c.b * 1.5];
@@ -45,22 +40,26 @@ function CrossLinks({ groups, slots, timeRef }: { groups: OrbitGroup[]; slots: O
     return out;
   }, [groups]);
   const few = useMemo(() => slots.map((s) => thin(s, 120)), [slots]);
+  const last = useRef(-Infinity);
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(Math.max(1, pairs.length) * 6), 3));
     return g;
   }, [pairs]);
-  useEffect(() => () => geo.dispose(), [geo]);
+  useEffect(() => { last.current = -Infinity; return () => geo.dispose(); }, [geo, few]);
   const mat = useMemo(() => new THREE.LineBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), []);
+  useEffect(() => () => mat.dispose(), [mat]);
   useFrame(() => {
     const t = timeRef.current;
+    if (!pairs.length || t === last.current) return;
+    last.current = t;
     const pos = few.map((s) => s.map((x) => slotPosition(x, t, catalog)));
     const arr = geo.attributes.position.array as Float32Array;
     pairs.forEach(({ a, b, range }, k) => {
       let best = Infinity, pa = pos[a][0], pb = pos[b][0];
       for (const p of pos[a]) for (const q of pos[b]) {
         const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
-        if (d < best) { best = d; pa = p; pb = q; }
+        if (d < best && visibleLink(...p, ...q, R, range)) { best = d; pa = p; pb = q; }
       }
       const on = Math.sqrt(best) <= range;
       const v = on ? [pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]] : [0, 0, 0, 0, 0, 0];
@@ -86,7 +85,7 @@ const VIS_MAX = 600;
 function Clock({ clock, timeRef, cap = VIS_MAX }: { clock: React.MutableRefObject<MissionClock>; timeRef: React.MutableRefObject<number>; cap?: number }) {
   useFrame((_, dt) => {
     const c = clock.current;
-    if (!c.playing) return;
+    if (!c.playing || cap === 0) return;
     const d = Math.min(dt, 0.1);
     c.vis += d * Math.min(c.speed, cap);
     c.age += d * c.speed;
@@ -96,7 +95,7 @@ function Clock({ clock, timeRef, cap = VIS_MAX }: { clock: React.MutableRefObjec
       c.onEnd?.();
     }
     timeRef.current = c.vis;
-  });
+  }, -3);
   return null;
 }
 
@@ -126,7 +125,7 @@ function makeSatGeometry() {
   return merged;
 }
 
-function FleetModels({ count, posRef, spanR, skipFirst = false }: { count: number; posRef: React.MutableRefObject<Float32Array | null>; spanR: number; skipFirst?: boolean }) {
+function FleetModels({ count, posRef, spanR, orbitRadius, skipFirst = false }: { count: number; orbitRadius: number; posRef: React.MutableRefObject<Float32Array | null>; spanR: number; skipFirst?: boolean }) {
   const geo = useMemo(makeSatGeometry, []);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.45 }), []);
   const mesh = useRef<THREE.InstancedMesh>(null);
@@ -135,14 +134,17 @@ function FleetModels({ count, posRef, spanR, skipFirst = false }: { count: numbe
   const m = useMemo(() => new THREE.Matrix4(), []);
   const p = useMemo(() => new THREE.Vector3(), []);
   const sc = useMemo(() => new THREE.Vector3(), []);
+  const eye = useMemo(() => new THREE.Vector3(), []);
   useEffect(() => () => { geo.dispose(); mat.dispose(); }, [geo, mat]);
   useFrame(() => {
     const im = mesh.current, pos = posRef.current;
     if (!im || !pos) return;
+    const localEye = im.worldToLocal(eye.copy(camera.position));
+    if (localEye.length() > 0.46 + (orbitRadius || 1.3)) { im.count = 0; return; }
     let n = 0;
     for (let i = skipFirst ? 1 : 0; i < count && i * 3 + 2 < pos.length; i++) {
       p.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-      const d = p.distanceTo(camera.position);
+      const d = p.distanceTo(localEye);
       if (d > 0.45) continue;
       // Real wingspan, or ~0.4 % of the distance so a ship stays readable from a few hundred km.
       const s = Math.max(spanR, d * 0.004);
@@ -159,7 +161,7 @@ function FleetModels({ count, posRef, spanR, skipFirst = false }: { count: numbe
  * at real size, riding its orbit: its belly toward the Earth and its wings toward the sun, as in
  * the Satellites view. Model units are metres; one scene unit is the Earth's radius.
  */
-function FollowedHardware({ posRef, scenario, result }: { posRef: { current: Float32Array | null }; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
+function FollowedHardware({ visible, position, scenario, result }: { visible: boolean; position: THREE.Vector3; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
   const g = useRef<THREE.Group>(null);
   const kit = useKit(null);
   const station = scenario.node.type === "station";
@@ -168,22 +170,23 @@ function FollowedHardware({ posRef, scenario, result }: { posRef: { current: Flo
     const y = new THREE.Vector3(0, 1, 0);
     const z = new THREE.Vector3().crossVectors(SUN_DIR, y).normalize();
     const x = new THREE.Vector3().crossVectors(y, z);
-    return new THREE.Matrix4().makeBasis(x, y, z);
+    return new THREE.Matrix4().makeBasis(x, y, z).invert();
   }, []);
   const m = useMemo(() => new THREE.Matrix4(), []);
   const up = useMemo(() => new THREE.Vector3(), []);
   const ax = useMemo(() => new THREE.Vector3(), []);
   const az = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
-    const pos = posRef.current, o = g.current;
-    if (!pos || pos.length < 3 || !o) return;
-    o.position.set(pos[0], pos[1], pos[2]);
+    const o = g.current;
+    if (!o || !visible) return;
+    // Keep the camera and model on the same double precision track.
+    o.position.copy(position);
     up.copy(o.position).normalize();
     az.crossVectors(SUN, up);
     if (az.lengthSq() < 1e-8) az.set(0, 0, 1);
     az.normalize();
     ax.crossVectors(up, az);
-    m.makeBasis(ax, up, az).multiply(local.clone().invert());
+    m.makeBasis(ax, up, az).multiply(local);
     o.quaternion.setFromRotationMatrix(m);
   });
   const body = useMemo(
@@ -191,7 +194,7 @@ function FollowedHardware({ posRef, scenario, result }: { posRef: { current: Flo
     [station, result.sat, result.node.cells, scenario.satellite],
   );
   return (
-    <group ref={g} scale={1 / (R * 1000)}>
+    <group ref={g} visible={visible} matrixWorldAutoUpdate={visible} scale={1 / (R * 1000)}>
       <Suspense fallback={null}>
         <KitProvider value={kit}>
           <HoverProvider value={NO_HOVER}>
@@ -203,105 +206,62 @@ function FollowedHardware({ posRef, scenario, result }: { posRef: { current: Flo
   );
 }
 
-/** Keeps the near plane close when the camera skims the fleet, without losing depth far out. */
-/**
- * Close-up on one satellite of a group: the camera flies next to it, then rides along
- * (target and camera move with it), so it can still be orbited and zoomed. Mounted after
- * the fleets so it reads this frame's positions.
- */
-function Follow({ focus, posRefs, spanR }: {
-  focus: number | null; posRefs: { current: Float32Array | null }[]; spanR: number[];
-}) {
-  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
-  const camera = useThree((st) => st.camera);
-  const last = useRef<THREE.Vector3 | null>(null);
-  const p = useMemo(() => new THREE.Vector3(), []);
-  useEffect(() => {
-    last.current = null;
-    if (focus === null && controls) {
-      // Back to the globe: look at the Earth again from a little above the fleet.
-      const d = Math.max(camera.position.length(), 2.8);
-      camera.position.setLength(d);
-      controls.target.set(0, 0, 0);
-      controls.update();
-    }
-  }, [focus, controls, camera]);
-  useFrame(() => {
-    if (focus === null || !controls) return;
-    const pos = posRefs[focus]?.current;
-    if (!pos || pos.length < 3) return;
-    p.set(pos[0], pos[1], pos[2]);
-    if (!last.current) {
-      // Fly in: a few spans away on the sun's side, a little above, so the lit face of the
-      // wings shows and the Earth's limb runs behind.
-      const s = spanR[focus] ?? 1e-5;
-      const up = p.clone().normalize();
-      const dir = SUN.clone().multiplyScalar(0.8).addScaledVector(up, 0.5).add(new THREE.Vector3(0, 1, 0).cross(up).normalize().multiplyScalar(0.35)).normalize();
-      camera.position.copy(p).addScaledVector(dir, s * 3.2);
-      controls.target.copy(p);
-      controls.update();
-      last.current = p.clone();
-      return;
-    }
-    camera.position.add(p.clone().sub(last.current));
-    controls.target.copy(p);
-    last.current.copy(p);
-  });
-  return null;
-}
-
-function NearPlane() {
-  const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera;
-  useFrame((st) => {
-    const controls = st.controls as unknown as { target: THREE.Vector3 } | null;
-    const toTarget = controls ? camera.position.distanceTo(controls.target) : Infinity;
-    const alt = Math.min(camera.position.length() - 1, toTarget);
-    const near = Math.min(0.01, Math.max(1e-8, alt * 0.05));
-    if (Math.abs(camera.near - near) / near > 0.2) {
-      camera.near = near;
-      camera.updateProjectionMatrix();
-    }
-  });
-  return null;
-}
-
 const NONE: OrbitalSlot[] = [];
-
 export interface FleetLook { alive: boolean; tone: "ok" | "warn" }
+export interface OrbitScene {
+  groups: OrbitGroup[];
+  results: ScenarioResult[];
+  clock: React.MutableRefObject<MissionClock>;
+  focus: number | null;
+  looks: FleetLook[];
+}
 
-export default function ConstellationGlobe({ groups, results, clock, looks, focus = null, flight, onReady }: {
-  flight?: OrbitFlight | null; onReady?: () => void;
-  groups: OrbitGroup[]; results: ScenarioResult[]; clock: React.MutableRefObject<MissionClock>;
-  /** Group whose first satellite the camera rides along with, or null for the whole globe. */
-  focus?: number | null;
-  /** Per group: still in orbit, and whether a limit has been passed (drawn amber). */
-  looks?: FleetLook[];
+// Map the first node to the builder origin, velocity along +Z and zenith along +Y.
+function localFrame(slot?: OrbitalSlot) {
+  if (!slot) return new THREE.Quaternion();
+  const y = new THREE.Vector3(...slotPosition(slot, 0, catalog)).normalize();
+  const x = y.clone().cross(new THREE.Vector3(...slotPosition(slot, 1, catalog))).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))).invert();
+}
+
+export default function ConstellationGlobe({ groups, results, clock, looks, focus, centre, radius, tracked, switching }: OrbitScene & {
+  centre: THREE.Vector3; radius: number; tracked: React.MutableRefObject<THREE.Vector3>; switching: boolean;
 }) {
-  const skipIntro = useRef(!!flight || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const mobile = useMemo(isMobile, []);
-  const { gfx } = useGraphics();
   const timeRef = useRef(clock.current.vis);
   const slots = useMemo(() => groups.map((g) => groupSlots(g).slice(0, MAX_PER_GROUP)), [groups]);
   const linkPairs = useMemo(() => groups.map((g, i) => fleetLinkPairs(g.scenario, slots[i].length, results[i]?.fleet.neighbour_km ?? 0)), [groups, slots, results]);
   const posRefs = useMemo(() => groups.map(() => ({ current: null as Float32Array | null })), [groups]);
-  // Closest zoom: a little above the lowest orbit, so the satellites stay in front of the camera.
-  const lowest = groups.length ? Math.min(...groups.map((g) => g.scenario.satellite.altitude_km)) : 600;
-  const minDist = 1 + Math.max(60, lowest + 120) / catalog.physics.earth_radius_km;
+  const [frame] = useState(() => localFrame(slots[0]?.[anchorIndex(groups[0].scenario)]));
+  const position = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    const slot = focus != null ? slots[focus]?.[0] : null;
+    if (slot) {
+      position.set(...slotPosition(slot, timeRef.current, catalog)).multiplyScalar(1 / R);
+      tracked.current.copy(position).multiplyScalar(radius).applyQuaternion(frame).add(centre);
+    }
+  }, -2);
   const spanR = results.map((r) => (r?.node.span_m ?? 50) / 1000 / R);
   const following = focus !== null && focus < groups.length;
-  const shown = slots.map((s, i) => (looks?.[i]?.alive === false ? NONE : s));
+  // Keep just the last detailed model ready for repeated magnifier visits.
+  const [cached, setCached] = useState<string | null>(null);
+  const selected = focus == null ? null : groups[focus]?.key;
+  useEffect(() => {
+    if (selected) { setCached(selected); return; }
+    // Prepare one simple satellite while reading the orbit results. Avoid
+    // building a speculative multi-cell station or delaying the camera move.
+    if (switching || cached || smallDevice || !canPreload() || !window.requestIdleCallback) return;
+    const first = groups[0];
+    if (first?.scenario.node.type !== "satellite") return;
+    let idle = 0;
+    const timer = window.setTimeout(() => {
+      idle = window.requestIdleCallback(() => { if (!document.hidden) setCached(first.key); });
+    }, 1200);
+    return () => { window.clearTimeout(timer); if (idle) window.cancelIdleCallback(idle); };
+  }, [selected, cached, switching, groups]);
+  const shown = useMemo(() => slots.map((s, i) => (looks[i]?.alive === false ? NONE : s)), [slots, looks]);
   return (
-    <Canvas camera={{ fov: 40, position: (skipIntro.current ? CAM_TO : CAM_FROM).toArray(), near: 0.01, far: 300 }} gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
-      <Clock clock={clock} timeRef={timeRef} cap={following ? 20 : VIS_MAX} />
-      <NearPlane />
-      <directionalLight position={SUN.clone().multiplyScalar(10)} intensity={2.6} />
-      <ambientLight intensity={0.15} />
-      <Stars key={gfx.stars} radius={90} depth={40} count={Math.round((mobile ? 3000 : 7000) * gfx.stars)} factor={3.2} saturation={0.2} fade speed={0.3} />
-      <Sun />
-      <Suspense fallback={null}>
-        <Earth timeRef={timeRef} onReady={onReady} />
-      </Suspense>
-      <Atmosphere />
+    <group quaternion={frame}>
+      <Clock clock={clock} timeRef={timeRef} cap={switching ? 0 : following ? 12 : VIS_MAX} />
       {groups.map((g, i) => {
         const r = results[i];
         const bw = r?.limits.find((l) => l.id === "isl_bandwidth");
@@ -314,6 +274,8 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
             <Fleet
               key={shown[i].length ? "on" : "off"}
               slots={shown[i]}
+              rangeKm={groupIsl(g).range_km}
+              hideFirst={following && focus === i}
               timeRef={timeRef}
               speed={0}
               advance={false}
@@ -324,24 +286,12 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
               tint={warn ? [1.9, 1.05, 0.25] : tintOf(g.color)}
               posOut={posRefs[i]}
             />
-            {shown[i].length ? <FleetModels count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} skipFirst={following && focus === i} /> : null}
-            {following && focus === i && shown[i].length && r ? <FollowedHardware posRef={posRefs[i]} scenario={g.scenario} result={r} /> : null}
+            {shown[i].length ? <FleetModels orbitRadius={shown[i][0].radiusKm / R} count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} skipFirst={following && focus === i} /> : null}
+            {(selected ?? cached) === g.key && shown[i].length && r ? <FollowedHardware visible={focus === i} position={position} scenario={g.scenario} result={r} /> : null}
           </group>
         );
       })}
-      <CrossLinks groups={groups} slots={shown} timeRef={timeRef} />
-      {flight ? <RevealGlobe flight={flight} to={CAM_TO} altitude={lowest / R} /> : !skipIntro.current && <Intro from={CAM_FROM} to={CAM_TO} />}
-      <OrbitControls
-        makeDefault
-        enabled={!flight}
-        enablePan={false}
-        enableDamping={!following}
-        minDistance={flight ? 0.01 : following ? spanR[focus!] * 0.8 : minDist}
-        maxDistance={following ? 0.3 : 12}
-        zoomSpeed={1.2}
-      />
-      <Follow focus={following ? focus : null} posRefs={posRefs} spanR={spanR} />
-      <Effects bloom={1.1} threshold={0.75} />
-    </Canvas>
+      {groups.length > 1 && <CrossLinks groups={groups} slots={shown} timeRef={timeRef} />}
+    </group>
   );
 }

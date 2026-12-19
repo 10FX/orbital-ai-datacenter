@@ -322,7 +322,7 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
 
         <Group title={t.config.fleet} summary={t.config.nodes(nodes)} open={open === "fleet"} onToggle={() => toggle("fleet")}>
           {nodes > 1 && s.isl_count > 0 && <p className="fleet-key">
-            {tr("Red lines show nearby laser directions. Dashes mark neighbours beyond range or below the horizon.", "Les traits rouges indiquent les directions des lasers. Les pointillés signalent un voisin hors de portée ou sous l’horizon.")}
+            {tr("Light pulses trace optical links in range and above the horizon.", "Les impulsions lumineuses suivent les liaisons optiques à portée et au-dessus de l’horizon.")}
           </p>}
           <Select
             label={t.config.layout}

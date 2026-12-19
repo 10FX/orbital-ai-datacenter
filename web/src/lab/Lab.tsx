@@ -10,7 +10,8 @@ import SatelliteView from "../components/SatelliteView";
 import OptimiserPage from "../optimiser/OptimiserPage";
 import AppHeader, { type Tab } from "../app/AppHeader";
 import StationGallery from "../pages/StationGallery";
-import { ARRIVAL_MS, type OrbitFlight } from "../components/OrbitFlight";
+import { FlightStage } from "../components/OrbitFlight";
+import { useIdleAssets } from "../components/preload";
 import OrbitPage from "../orbit/OrbitPage";
 import { isSavedId, loadCurrent, saveCurrent, saveDesign } from "../app/designs";
 import { tr } from "../i18n/tr";
@@ -157,36 +158,36 @@ export default function Lab() {
   const [step, setStep] = useState<Step>("view");
   const goStep = (x: Step) => { setStep(x); window.scrollTo({ top: 0 }); };
 
-  const [flight, setFlight] = useState<OrbitFlight | null>(null);
-  const orbitReady = useCallback(() => {
-    const now = performance.now();
-    setFlight(f => f && f.arrival === null ? { ...f, arrival: now } : f);
-  }, []);
-  const [globeReady, setGlobeReady] = useState(false);
-  const markGlobeReady = useCallback(() => setGlobeReady(true), []);
-  useEffect(() => {
-    if (!flight) return;
-    // Keep the station visible while the next WebGL context compiles its globe.
-    // Also finish navigation if the globe can't signal readiness.
-    const id = flight.arrival === null
-      ? window.setTimeout(orbitReady, flight.departure + (globeReady ? 600 : 5000) - performance.now())
-      : window.setTimeout(() => setFlight(null), flight.arrival + ARRIVAL_MS - performance.now());
-    return () => clearTimeout(id);
-  }, [flight, orbitReady, globeReady]);
+  const [flight, setFlight] = useState(false);
+  useIdleAssets(gallery || view === "pareto" || (view === "globe" && !flight), gallery || view === "pareto");
+  const arrived = useCallback(() => setFlight(false), []);
+  const [visited, setVisited] = useState(view === "satellite");
+  const selectedOrbit = useRef<Scenario | null>(null);
+  const animate = webgl && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const enterOrbit = () => {
-    if (webgl && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setGlobeReady(false);
-      setFlight({ departure: performance.now(), arrival: null });
-    }
+    setVisited(true);
+    setFlight(animate);
     setView("globe");
     goStep("view");
   };
   // The explicit send action keeps the design in browser history.
   useEffect(() => {
-    const back = () => { if (location.pathname === "/station" && view === "globe") location.reload(); };
+    const back = () => {
+      const returning = location.pathname === "/station" && view === "globe";
+      if (!returning && !(location.pathname === "/orbit" && view === "satellite")) return;
+      if (returning) {
+        const design = fromHash();
+        if (design) setScenario(flatten(design));
+        setBuilding(true);
+      }
+      setVisited(true);
+      setStep("view");
+      setFlight(animate);
+      setView(returning ? "satellite" : "globe");
+    };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, [view]);
+  }, [view, animate]);
 
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
   const writeUrl = useRef<() => void>(() => {});
@@ -223,7 +224,7 @@ export default function Lab() {
   const walls = useMemo(() => scalingWalls(deferred, catalog), [deferred]);
   // One builder: once a satellite no longer fits one Starship (mass, volume) or one pair of wings
   // and radiators (stiffness), the same design is assembled in orbit from modules on trusses.
-  const stationVisible = view === "satellite" || !!flight;
+  const stationVisible = view === "satellite" || visited;
   const reason = stationVisible ? assemblyReason(result, scenario.satellite.solar_wings, scenario.satellite.solar) : null;
   const deferredResult = useMemo(() => evaluateScenario(deferred, catalog), [deferred]);
   const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings, deferred.satellite.solar) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
@@ -323,7 +324,7 @@ export default function Lab() {
   ) : assembling ? (
     <Suspense fallback={null}>
       <Station3D
-        scenario={deferred} flight={flight}
+        scenario={deferred} flight={flight || view === "globe"}
         a={built.trusses[0]}
         r={built.results[0]}
         more={builtMore}
@@ -334,13 +335,22 @@ export default function Lab() {
         caption={<><b>{tr("Assembled in orbit", "Assemblé en orbite")}</b> · {how}</>}
       />
     </Suspense>
-  ) : view === "globe" && !flight ? (
+  ) : view === "globe" && embed ? (
     <GlobeView scenario={scenario} result={result} variant={embed ? "bare" : "full"} />
   ) : (
-    <SatelliteView flight={flight} scenario={scenario} result={result} highlight={highlight} onHover={setHighlight} bare={embed} />
+    <SatelliteView flight={flight || view === "globe"} scenario={scenario} result={result} highlight={highlight} onHover={setHighlight} bare={embed} />
   );
 
-  if (embed) return <div className="lab-embed">{stage}</div>;
+  const orbitPage = view === "globe" && !embed ? (
+    <OrbitPage seed={scenario} webgl={webgl} focus={focus || flight} selected={selectedOrbit} onFocusView={() => goStep("view")} />
+  ) : null;
+  const scene = webgl && !(embed && view === "globe") ? (
+    <FlightStage globe={view === "globe"} switching={flight} onArrive={arrived}
+      altitude={scenario.satellite.altitude_km} period={result.sat.orbit.period_min} orbitPage={orbitPage}>
+      {stationVisible ? stage : null}
+    </FlightStage>
+  ) : <><div className="lab-stage">{stage}</div>{orbitPage}</>;
+  if (embed) return <div className="lab-embed">{scene}</div>;
 
   const sum = view === "satellite" ? (assembling ? asmVerdict(built.merged) : satVerdict(result)) : null;
   const steps: [Step, string][] = view === "globe"
@@ -379,8 +389,12 @@ export default function Lab() {
             enterOrbit();
             return true;
           }
-          // The Station tab always lands on the gallery.
-          if (tab === "station") setBuilding(false);
+          if (tab === "station" && view === "globe") {
+            if (!visited && selectedOrbit.current) setScenario(flatten(selectedOrbit.current));
+            setBuilding(true);
+            setVisited(true);
+            setFlight(animate);
+          } else if (tab === "station") setBuilding(false);
           setView(VIEW_OF[tab]);
           setStep("view");
           window.scrollTo({ top: 0 });
@@ -410,7 +424,7 @@ export default function Lab() {
             }}
           />
         </main>
-      ) : view === "globe" && !flight ? null : view === "pareto" ? (
+      ) : view === "pareto" ? (
         <main className="lab-pareto">
           <OptimiserPage
             design={scenario}
@@ -425,9 +439,9 @@ export default function Lab() {
         </main>
       ) : (
         <>
-          <div className="lab-stage station-stage">{stage}</div>
+          {scene}
           <AnimatePresence initial={false}>
-            {!focus && !flight ? (
+            {view === "satellite" && !focus && !flight ? (
               <motion.aside
                 key="left"
                 className="panel panel-left"
@@ -445,7 +459,7 @@ export default function Lab() {
                 />
               </motion.aside>
             ) : null}
-            {!focus && !flight ? (
+            {view === "satellite" && !focus && !flight ? (
               <motion.aside
                 key="right"
                 className="panel panel-right"
@@ -459,9 +473,6 @@ export default function Lab() {
             ) : null}
           </AnimatePresence>
         </>
-      )}
-      {view === "globe" && (
-        <OrbitPage seed={scenario} webgl={webgl} focus={focus || !!flight} flight={flight} onReady={flight ? markGlobeReady : undefined} />
       )}
     </div>
   );

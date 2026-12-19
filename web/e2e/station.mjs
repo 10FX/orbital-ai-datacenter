@@ -35,6 +35,7 @@ try {
     assert.equal((await action.boundingBox()).y, rect.y);
     await action.click();
     await page.locator(".station-stage canvas").waitFor();
+    await page.evaluate(() => { window.stationCanvas = document.querySelector(".lab-stage canvas"); });
     if (phone) {
       await page.locator('.app-tabbar a[href="/orbit"]').click();
       assert.equal(await page.locator(".in-flight").count(), 0);
@@ -48,6 +49,39 @@ try {
     assert.equal(groups.length, 1);
     assert.equal(groups[0].scenario.fleet.per_plane, 81);
     assert.equal(await page.locator(".lab-stage canvas").count(), 1);
+    const sameCanvas = () => page.evaluate(() => window.stationCanvas === document.querySelector(".lab-stage canvas"));
+    assert.ok(await sameCanvas());
+    if (phone) {
+      await page.locator(".m-steps button").nth(1).click();
+      await page.locator(".og-item-head .og-ico").first().click();
+      await page.locator(".og-back").waitFor();
+      await page.locator(".og-back").click();
+    } else {
+      await page.locator(".panel-left .panel-section > .btn.full").first().click();
+      await page.locator(".og-pick .preset").first().click();
+      const inactive = page.locator('.og-switch[aria-checked="false"]');
+      const active = page.locator('.og-switch[aria-checked="true"]');
+      assert.equal(await inactive.count(), 1);
+      assert.equal(await active.count(), 1);
+      await inactive.click();
+      assert.equal(await active.count(), 2);
+      await active.first().click();
+      await active.first().click();
+      assert.equal(await inactive.count(), 2);
+      await inactive.first().click();
+      await page.waitForFunction(() => {
+        const { groups } = JSON.parse(decodeURIComponent(atob(location.hash.slice(3))));
+        return groups.length === 2 && !groups[0].disabled && groups[1].disabled;
+      });
+      await page.goBack();
+      await page.locator(".lab:not(.in-flight) .station-stage canvas").waitFor();
+      assert.ok(await sameCanvas());
+      await page.locator(".bld-test").click();
+      await page.locator(".lab:not(.in-flight) .orbit-stage canvas").waitFor();
+      assert.equal(await active.count(), 1);
+      assert.equal(await inactive.count(), 2);
+    }
+    assert.ok(await sameCanvas());
     assert.deepEqual(errors, []);
     console.log(phone ? "Phone with reduced motion" : "Desktop with zoom", "OK");
     await page.close();
