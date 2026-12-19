@@ -635,9 +635,18 @@ export function explainCheck(c: Check, a: Assembly, r: AssemblyResult): Explanat
         formula: ["EI = E × 4A × (w/2)²   (four longerons)", "f₁ ≈ (1/2π) √(K / M_eff)   (Rayleigh, mode shape 1 − cos(πx/2a))", "each half cantilevered from the core, modules as point masses"],
         steps: [S("Truss", "Poutre", `${truss.name}, ${n(r.length_m, 0)} m, ${n(r.truss.kg_per_m, 1)} kg/m`), S("Bending stiffness EI", "Rigidité en flexion EI", `${n(r.truss.ei_n_m2 / 1e9, 2)} GN·m²`), S("Mass on the truss", "Masse sur la poutre", `${n(r.mass.total / 1000, 0)} t`), S("First mode", "Premier mode", `${n(c.value * 1000, 2)} mHz`), S("Floor", "Plancher", `${n(c.limit * 1000, 1)} mHz`)],
         levers: T("Shorter trusses (spread the modules over parallel trusses), heavy modules near the core, or a stiffer truss.", "Des poutres plus courtes (répartir les modules sur des poutres parallèles), les modules lourds près du cœur, ou une poutre plus rigide."), sources: sourcesOf(cat.assembly.sources, "iss_eps") };
+    case "solar_wing_count":
+      return { ...base, formula: ["wings per module ≤ max_solar_wings (8, the ISS count)"],
+        steps: [S("Most-winged module", "Module le plus ailé", vs(c.value, 0)), S("Rule", "Règle", vs(c.limit, 0))],
+        levers: T("Sized automatically: a segment that needs more area gets more power segments. Only an older design asking for more wings exceeds it.", "Dimensionné tout seul : un segment qui a besoin de plus de surface reçoit plus de segments énergie. Seul un ancien design qui demande plus d'ailes le dépasse."), sources: sourcesOf("nasa_irosa") };
+    case "cross_truss_mode":
+      return { ...base,
+        formula: ["f₁ ≈ (1/2π) √(K / M_eff)   (Rayleigh, mode shape 1 − cos(πx/2a))", "cross truss cantilevered from the middle, each parallel truss as a point mass at its core"],
+        steps: [S("Parallel trusses", "Poutres parallèles", n(r.modules.filter((m) => m.kind === "core").length, 0)), S("First mode", "Premier mode", `${n(c.value * 1000, 2)} mHz`), S("Floor", "Plancher", `${n(c.limit * 1000, 1)} mHz`)],
+        levers: T("Fewer, longer trusses (smaller compute modules), a stiffer or deeper cross truss, or several separate satellites flying in formation.", "Moins de poutres, plus longues (modules de calcul plus petits), une poutre transversale plus rigide ou plus profonde, ou plusieurs satellites séparés en formation."), sources: sourcesOf(cat.assembly.sources, "iss_eps") };
     case "wing_mode":
       return { ...base, formula: ["f = f_ref × (L_ref / L)^n   (fitted on ROSA and the ISS wings)"], steps: [S("Softest wing", "Aile la plus souple", vs(c.value, 4)), S("Floor", "Plancher", vs(c.limit, 3))],
-        levers: T("Sized automatically: each wing is split into more pairs until it clears the floor.", "Dimensionné tout seul : chaque aile est découpée en plus de paires jusqu'au plancher."), sources: sourcesOf("nasa_irosa") };
+        levers: T("Sized automatically: each wing is split into more pairs until it clears the floor, up to 8 solar wings a segment; past that, more power segments.", "Dimensionné tout seul : chaque aile est découpée en plus de paires jusqu'au plancher, jusqu'à 8 ailes solaires par segment ; au-delà, plus de segments énergie."), sources: sourcesOf("nasa_irosa") };
     case "docking_moment":
       return { ...base, formula: ["F = m v² / (2 × 0.15 m)   (attenuator stroke)", "M = F × distance to the centre of mass built so far", "capacity = 2 w × min(yield, Euler buckling over one bay) × A"],
         steps: [S("Worst module", "Module le plus défavorable", r.docking.worst_module ?? "—"), S("Force", "Force", `${n(r.docking.worst_force_n, 0)} N`), S("Moment", "Moment", vs(c.value, 1)), S("Truss capacity", "Capacité de la poutre", vs(c.limit, 1))],

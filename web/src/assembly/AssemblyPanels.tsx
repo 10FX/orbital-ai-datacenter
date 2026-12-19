@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { useState } from "react";
 import { isFr, tr } from "../i18n/tr";
 import Seg from "../ui/Seg";
-import type { Assembly, AssemblyResult, ModuleKind } from "./model";
+import { nearness, type Assembly, type AssemblyResult, type ModuleKind } from "./model";
 import { explainCheck } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import "./assembly.css";
@@ -24,25 +24,26 @@ type RTab = "limits" | "mass";
 
 /** Whether the assembled satellite holds, in one word and a colour (phone summary bar). */
 export function asmVerdict(r: AssemblyResult): { status: "ok" | "warn" | "bad"; label: string } {
-  const sorted = [...r.checks].sort((p, q) => q.ratio - p.ratio);
+  // A cap reached exactly (8 wings) is allowed: it sorts last and never reads as "near a limit".
+  const sorted = [...r.checks].sort((p, q) => nearness(q) - nearness(p));
   const fail = sorted.find((c) => c.ratio > 1 && !c.soft);
   const beyond = !fail && sorted.some((c) => c.ratio > 1 && c.soft);
   const top = fail ?? sorted.find((c) => !c.soft && !(r.cmg_auto && (c.id === "attitude" || c.id === "docking_momentum")));
-  const status = fail ? "bad" : beyond || (top && top.ratio > 0.9) ? "warn" : "ok";
+  const status = fail ? "bad" : beyond || (top && nearness(top) > 0.9) ? "warn" : "ok";
   return { status, label: fail ? t.results.notFeasible : beyond ? t.results.beyond : status === "warn" ? t.results.near : t.results.feasible };
 }
 
 export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyResult; a?: Assembly; hover?: string | null; onHover?: (uid: string | null) => void; note?: React.ReactNode }) {
   const [tab, setTab] = useState<RTab>("limits");
   const [sheet, setSheet] = useState<SheetData | null>(null);
-  const sorted = [...r.checks].sort((p, q) => q.ratio - p.ratio);
+  const sorted = [...r.checks].sort((p, q) => nearness(q) - nearness(p));
   const fail = sorted.find((c) => c.ratio > 1 && !c.soft);
   // Gyroscopes sized automatically sit at 100 % by design: the headline shows the next limit.
   // Headline: the first hard failure, else the tightest physical check (heritage markers never lead).
   const top = fail ?? sorted.find((c) => !c.soft && !(r.cmg_auto && (c.id === "attitude" || c.id === "docking_momentum")));
   const { status, label: verdict } = asmVerdict(r);
   const L = (x: [string, string]) => (isFr() ? x[1] : x[0]);
-  const fig = fail ? t.results.timesLimit(fmt(fail.ratio, 1)) : top ? t.results.pctLimit(Math.round(top.ratio * 100)) : "";
+  const fig = fail ? t.results.timesLimit(fmt(fail.ratio, 1)) : top ? t.results.pctLimit(Math.round(nearness(top) * 100)) : "";
   const kinds = (Object.keys(KIND_COLOR) as ModuleKind[]).filter((k) => r.modules.some((m) => m.kind === k));
   const rows: { id: string; name: string; kg: number; color: string; kind?: ModuleKind }[] = [
     ...kinds.map((k) => ({ id: k, kind: k, name: `${L(KIND_NAME[k])} × ${r.modules.filter((m) => m.kind === k).length}`, kg: r.modules.filter((m) => m.kind === k).reduce((x, m) => x + m.mass_kg - catalog.assembly.docking.mechanism_kg, 0), color: KIND_COLOR[k] })),
@@ -80,7 +81,7 @@ export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyRes
           <div className="tab-intro">{tr("Every check, tightest first. Hover one to read what it means.", "Toutes les vérifications, la plus serrée d'abord. Survolez-en une pour lire ce qu'elle veut dire.")}</div>
           {sorted.map((c) => {
             const digits = Math.abs(c.limit) < 0.1 ? 4 : Math.abs(c.limit) < 10 ? 2 : 0;
-            const u = c.unit === "hits/yr" ? tr("hits/yr", "impacts/an") : c.unit;
+            const u = c.unit === "hits/yr" ? tr("hits/yr", "impacts/an") : c.unit === "wings" ? tr("wings", "ailes") : c.unit;
             return (
               <div
                 key={c.id}

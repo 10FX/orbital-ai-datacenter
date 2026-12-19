@@ -150,6 +150,7 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
   const [open, setOpen] = useState<string | null>("compute");
   const toggle = (k: string) => setOpen((o) => (o === k ? null : k));
   const s = sc.satellite;
+  const maxWings = catalog.limits.max_solar_wings ?? 8;
   // A saved design keeps its id and name while edited (so saving updates it); a preset
   // becomes an unnamed variant ("… (modified)").
   const set = (patch: Partial<Scenario>) =>
@@ -207,13 +208,13 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
             <Slider
               label={tr("Solar wings per power segment", "Ailes solaires par segment énergie")}
               value={sw.wings}
-              min={sw.needed}
-              max={Math.max(sw.needed * 3, sw.needed + 24)}
+              min={Math.min(sw.needed, maxWings)}
+              max={Math.max(maxWings, sw.wings)}
               step={2}
-              onChange={(v) => sat("solar_wings", Math.max(sw.needed, Math.round(v)))}
+              onChange={(v) => sat("solar_wings", Math.max(Math.min(sw.needed, maxWings), Math.round(v)))}
               hint={tr(
-                `Assembled in orbit: each power segment needs at least ${sw.needed} wings to stay stiff. More wings are shorter and stiffer.`,
-                `Assemblé en orbite : chaque segment énergie a besoin d'au moins ${sw.needed} ailes pour rester rigide. Plus d'ailes, ce sont des ailes plus courtes et plus rigides.`,
+                `Assembled in orbit: each power segment carries ${sw.needed >= maxWings ? "" : `${sw.needed} to `}${maxWings} wings, the most one module may carry (the ISS count). More solar area means more power segments, not more wings.`,
+                `Assemblé en orbite : chaque segment énergie porte ${sw.needed >= maxWings ? "" : `de ${sw.needed} à `}${maxWings} ailes, le plus qu'un module puisse porter (autant que l'ISS). Plus de surface solaire, ce sont plus de segments énergie, pas plus d'ailes.`,
               )}
             />
           ) : (

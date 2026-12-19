@@ -52,6 +52,10 @@ export interface Assembly {
   attitude?: "tea" | "gravity_gradient";
   /** "berth": a robotic arm brings each module in at ~1 cm/s (ISS modules). "dock": it flies in at 0.1 m/s. */
   joining?: "berth" | "dock";
+  /** Parts chosen on the satellite this assembly comes from (left out: the catalogue's first, as before). */
+  pmad?: string;
+  battery?: string;
+  thruster?: string;
   modules: StationModule[];
   /** The few numbers the modules were built from (absent once edited module by module). */
   recipe?: Recipe;
@@ -106,7 +110,16 @@ export interface Check {
   detail: [string, string];
   /** A heritage marker (what has been done before), not physics: shown, never blocks. */
   soft?: boolean;
+  /** A count allowed up to its limit (8 wings): reaching it is not "near a limit". */
+  cap?: boolean;
 }
+
+/** How close a check is to stopping the design: a cap reached exactly counts as 0 (rules.ts `closeness`). */
+export const nearness = (c: Pick<Check, "ratio" | "cap">) => (c.cap && c.ratio <= 1 ? 0 : c.ratio);
+
+/** Most solar wings one module (power segment or self-contained cell) may carry: the engine's
+ *  `solar_wing_count` rule (catalog limits.max_solar_wings, the ISS's eight). */
+export const maxWingPairs = (cat: Catalog) => Math.max(1, Math.floor((cat.limits.max_solar_wings ?? 8) / 2));
 
 export interface AssemblyResult {
   modules: ModuleResult[];
@@ -144,7 +157,8 @@ const G0 = 9.80665;
 /** Design of a self-contained cell: its preset, with the station's parts so the comparison with specialised modules is fair. */
 export function cellDesign(m: StationModule, a: Assembly): SatelliteDesign {
   const p = presets.find((x) => x.id === m.cell) ?? presets[0];
-  return { ...p.satellite, gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher };
+  const parts = { ...(a.pmad ? { pmad: a.pmad } : {}), ...(a.battery ? { battery: a.battery } : {}), ...(a.thruster ? { thruster: a.thruster } : {}) };
+  return { ...p.satellite, ...parts, gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher };
 }
 
 /** Depth of a power or radiator pallet off the truss face (m). */
@@ -166,11 +180,11 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
   const host = find(cat.hosts, partsOf({ ...presets[0].satellite, gpu: a.gpu }, cat).host);
   const solar = find(cat.solar, a.solar);
   const rad = find(cat.radiators, a.radiator);
-  const bat = cat.batteries[0];
-  const pmad = cat.pmad[0];
+  const bat = a.battery ? find(cat.batteries, a.battery) : cat.batteries[0];
+  const pmad = a.pmad ? find(cat.pmad, a.pmad) : cat.pmad[0];
   const isl = find(cat.isl_terminals, a.isl);
   const cmg = find(cat.adcs, "cmg_large");
-  const thr = cat.thrusters[0];
+  const thr = a.thruster ? find(cat.thrusters, a.thruster) : cat.thrusters[0];
   const avio = cat.avionics[0];
   const TL = cat.thermal_loop;
   const fill = cat.structure.stowed_fill_factor;
@@ -527,7 +541,7 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
   const computeKw = modules.reduce((s, m) => s + m.compute_kw, 0);
   const gpus = modules.reduce((s, m) => s + m.gpus, 0);
   const ref = presets[0].satellite;
-  const refSat = evaluateSatellite({ ...ref, gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher }, cat);
+  const refSat = evaluateSatellite({ ...ref, ...(a.pmad ? { pmad: a.pmad } : {}), ...(a.battery ? { battery: a.battery } : {}), ...(a.thruster ? { thruster: a.thruster } : {}), gpu: a.gpu, shielding_kg_per_gpu: a.shielding_kg_per_gpu, solar: a.solar, radiator: a.radiator, radiator_temp_k: a.radiator_temp_k, altitude_km: a.altitude_km, orbit: a.orbit, inclination_deg: a.inclination_deg, beta_worst_deg: a.beta_worst_deg, lifetime_years: a.lifetime_years, launcher: a.launcher }, cat);
   const cellsKg = refSat.kpi.kg_per_kw * computeKw * (1 + cat.limits.station.structure_overhead);
   const cost = modules.reduce((s, m) => s + m.cost_usd, 0) + trussKg * truss.usd_per_kg + (cablesKg + pipesKg) * cat.economics.bus_usd_per_kg + total * launcher.usd_per_kg;
   const junction = a.radiator_temp_k + cat.thermal_loop.chip_to_radiator_dt_k + FL.delta_t_k / 2;
@@ -535,6 +549,10 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
   // ---- Checks ---------------------------------------------------------------------
   const SL = cat.limits.station;
   const hasCells = modules.some((m) => m.kind === "cell");
+  // Solar wings on the most-winged module: a power segment's pairs, or a cell's own wings.
+  const wingsOf = (m: StationModule) => (m.kind === "power" ? 2 * Math.max(1, Math.round(m.wing_pairs ?? 1)) : m.kind === "cell" ? cellDesign(m, a).solar_wings : 0);
+  const mostWings = a.modules.reduce((s, m) => Math.max(s, wingsOf(m)), 0);
+  const maxWings = cat.limits.max_solar_wings ?? 8;
   const checks: Check[] = [
     ...(gen > 0 || !hasCells ? [lim("power_balance", ["Power: modules' demand vs supply", "Puissance : demande des modules vs production"], use + cableLoss + pumpKw, gen, "kW", true,
       ["Power modules give their continuous output (eclipse included, end of life). Cable losses and line pumps are added to the demand.", "Les modules d'énergie donnent leur puissance continue (éclipse comprise, fin de vie). Les pertes des câbles et les pompes des lignes s'ajoutent à la demande."])] : []),
@@ -546,6 +564,8 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
       ["Rayleigh estimate: each half of the truss cantilevered from the core, modules as point masses. Below ~0.01 Hz attitude control and docking shocks excite the structure.", "Estimation de Rayleigh : chaque moitié de la poutre encastrée sur le module cœur, les modules en masses ponctuelles. Sous ~0,01 Hz, le contrôle d'attitude et les chocs d'amarrage font vibrer la structure."]),
     ...(wingMode !== null ? [lim("wing_mode", ["First mode of the softest wing", "Premier mode de l'aile la plus souple"], wingMode, cat.limits.min_first_mode_hz, "Hz", false,
       ["Solar and radiator wings follow the stiffness law fitted on ROSA and the ISS wings (about 1/L).", "Les ailes solaires et de radiateurs suivent la loi de rigidité calée sur ROSA et les ailes de l\u2019ISS (environ 1/L)."])] : []),
+    ...(mostWings > 0 ? [{ ...lim("solar_wing_count", ["Solar wings per module", "Ailes solaires par module"], mostWings, maxWings, "wings", true,
+      [`At most ${maxWings} solar wings on one module, the ISS count: the same rule as for a satellite launched whole. A segment that needs more wing area gets more power segments, not more wings.`, `Au plus ${maxWings} ailes solaires par module, autant que l'ISS : la même règle que pour un satellite lancé d'un bloc. Un segment qui a besoin de plus de surface reçoit plus de segments énergie, pas plus d'ailes.`]), cap: true }] : []),
     lim("docking_moment", ["Docking: bending moment on the truss", "Amarrage : moment de flexion sur la poutre"], worstM, mCap, "kN·m", true,
       [
         `A module ${a.joining === "dock" ? "docks at 0.1 m/s" : "is berthed by the arm at 1 cm/s"}; the attenuators stop it over 15 cm. The push, times its distance to the centre of mass already built, bends the truss; longerons yield or buckle at the limit.`,
