@@ -250,7 +250,7 @@ const fr: Dict = {
     stationNote: (alt) => `Pointillés : emprise de l'ISS. Terre dessinée à sa vraie taille depuis ${alt} km.`,
     realScale: "Échelle réelle.",
     satCaption: (wl, ww, n, rl, rw, racks) => ` Ailes ${wl} m × ${ww} m (${n}), radiateurs ${rl} m × ${rw} m, ${racks} baie${racks > 1 ? "s" : ""}.`,
-    satNote: (alt) => `Chaque pièce à sa vraie taille : baies NVL72 et leurs plateaux 1U (l'un sorti pour montrer 4 GPU), batteries et panneaux de radiateur au format ISS, ailes déroulables, réservoirs d'argon en carbone, propulseurs Hall, terminaux laser. Astronaute = 1,8 m. Parois avant du bus découpées. Soleil en +X, Terre en dessous à sa vraie taille depuis ${alt} km. Survolez une pièce pour sa masse et son volume.`,
+    satNote: (alt) => `Chaque pièce à sa vraie taille : baies NVL72 et leurs plateaux 1U, batteries et panneaux de radiateur au format ISS, ailes déroulables, réservoirs d'argon en carbone, propulseurs Hall, terminaux laser. En coupe, le plateau sorti montre 4 GPU et l’astronaute mesure 1,8 m. La vue en coupe ouvre les trappes du bus. Soleil en +X, Terre en dessous à sa vraie taille depuis ${alt} km. Survolez une pièce pour sa masse et son volume.`,
     rackNote: (ratio) => `Baies dessinées au format NVL72 au sol ; le moteur compte le volume conditionné du catalogue, ${ratio} fois plus petit pour ce GPU.`,
     issFootprint: "Emprise de l'ISS (109 m × 73 m)",
     stowedL: "L replié",

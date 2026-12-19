@@ -1,3 +1,4 @@
+import { bakePart } from "./bake";
 // Detailed parts modelled in Blender (web/blender/build_parts.py), loaded as meshopt-compressed GLB.
 // Each GLB material is named "<budget line>|<look>": it is swapped for the shared kit material,
 // so hovering still lights the part and every look is edited in one place (kit.tsx LOOKS).
@@ -31,7 +32,7 @@ function load(url: string): Promise<Piece[]> {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         // Bake the node transform so every piece shares the part's origin.
-        const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+        const geometry = bakePart(mesh.geometry, mesh.matrixWorld);
         const own = mesh.material as THREE.Material;
         const [k, look] = (own.name || "_|").split("|");
         out.push({ geometry, k, look, own });

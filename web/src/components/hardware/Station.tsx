@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { SatelliteResult } from "../../engine/satellite";
 import type { SatelliteDesign } from "../../engine/types";
+import { BLANKET_START, RADIATOR_START } from "./mounting";
 import { useMat } from "./kit";
 import { SatelliteHardware, satLayout } from "./Satellite";
 
@@ -15,8 +16,8 @@ type V3 = [number, number, number];
 export function stationGrid(s: SatelliteResult, d: SatelliteDesign, cells: number) {
   const L = satLayout(s, d);
   const g = s.geometry;
-  const pitchZ = 2 * (L.hz + 0.8 + g.wing_length_m) + 2;
-  const pitchY = Math.max(L.stack, 2 * (L.hy + 0.65 + g.rad_length_m)) + 2;
+  const pitchZ = 2 * (L.hz + BLANKET_START + g.wing_length_m) + 2;
+  const pitchY = Math.max(L.stack, 2 * (L.hy + RADIATOR_START + g.rad_length_m)) + 2;
   const cols = Math.max(1, Math.round(Math.sqrt((cells * pitchY) / pitchZ)));
   const rows = Math.ceil(cells / cols);
   const pos: V3[] = [];
@@ -75,7 +76,7 @@ export function StationCells({ s, design, cells, near = 3 }: { s: SatelliteResul
     bus: new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2),
     wing: new THREE.BoxGeometry(0.03, g.wing_width_m, g.wing_length_m),
     rad: new THREE.BoxGeometry(g.rad_width_m, g.rad_length_m, 0.05),
-    link: new THREE.CylinderGeometry(0.35, 0.35, 1, 10),
+    link: new THREE.CylinderGeometry(1,1,1,10),
   }), [hx, hy, hz, g.wing_width_m, g.wing_length_m, g.rad_width_m, g.rad_length_m]);
 
   const mats = useMemo(() => {
@@ -84,17 +85,37 @@ export function StationCells({ s, design, cells, near = 3 }: { s: SatelliteResul
     const m = (x: number, y: number, z: number, q?: THREE.Quaternion, sc?: THREE.Vector3) =>
       new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q ?? new THREE.Quaternion(), sc ?? new THREE.Vector3(1, 1, 1));
     const up = new THREE.Quaternion();
+    const alongZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2);
+    const alongX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),Math.PI/2);
+    // Offset the lattice from both the thermal panels and the solar drives.
+    // The short transverse stubs meet the corner of each load frame.
+    const tube = (x:number,y:number,z:number,q:THREE.Quaternion,len:number,r:number) =>
+      link.push(m(x,y,z,q,new THREE.Vector3(r,len,r)));
     G.pos.forEach(([, y, z], i) => {
-      // Docking links to the right and lower neighbours (bus to bus), drawn for every cell.
-      const c = i % G.cols, r = Math.floor(i / G.cols);
-      if (c < G.cols - 1 && i + 1 < cells) link.push(m(-hx * 0.6, y, z + G.pitchZ / 2, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2), new THREE.Vector3(1, G.pitchZ - 2 * hz, 1)));
-      if (r < G.rows - 1 && i + G.cols < cells) link.push(m(-hx * 0.6, y - G.pitchY / 2, z - hz * 0.7, up, new THREE.Vector3(1, G.pitchY - 2 * hy, 1)));
+      const c = i % G.cols;
+      const x = hx+0.38, top = y+hy, rear = z-hz;
+      tube(hx+0.19,top,rear,alongX,0.42,0.16);
+      tube(x,top,rear,up,0.42,0.23);
+      if (c < G.cols-1 && i+1<cells) {
+        tube(x,top,rear+G.pitchZ/2,alongZ,G.pitchZ,0.12);
+        for (const dz of [0.26,G.pitchZ/2,G.pitchZ-0.26]) tube(x,top,rear+dz,alongZ,0.12,0.21);
+      }
+      if (i+G.cols<cells) {
+        tube(x,top-G.pitchY/2,rear,up,G.pitchY,0.12);
+        for (const dy of [0.26,G.pitchY/2,G.pitchY-0.26]) tube(x,top-dy,rear,up,0.12,0.21);
+      }
       if (hide.has(i)) return;
       bus.push(m(0, y, z));
+      for(const side of [-1,1]) {
+        tube(0,y,z+side*(hz+0.12),up,Math.max(hy*2,wingY(pairs-1)*2),0.11);
+        tube(0,y+side*hy,z,alongX,Math.max(hx*2,radX(pairs-1)*2),0.11);
+      }
       for (let k = 0; k < wings; k++) {
         const side = k % 2 === 0 ? 1 : -1;
-        wing.push(m(0, y + wingY(Math.floor(k / 2)), z + side * (hz + 0.8 + g.wing_length_m / 2)));
-        rad.push(m(radX(Math.floor(k / 2)), y + side * (hy + 0.65 + g.rad_length_m / 2), z));
+        tube(0,y+wingY(Math.floor(k/2)),z+side*(hz+BLANKET_START/2),alongZ,BLANKET_START,0.16);
+        tube(radX(Math.floor(k/2)),y+side*(hy+RADIATOR_START/2),z,up,RADIATOR_START,0.16);
+        wing.push(m(0, y + wingY(Math.floor(k / 2)), z + side * (hz + BLANKET_START + g.wing_length_m / 2)));
+        rad.push(m(radX(Math.floor(k / 2)), y + side * (hy + RADIATOR_START + g.rad_length_m / 2), z));
       }
     });
     return { bus, wing, rad, link };

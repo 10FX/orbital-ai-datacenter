@@ -133,7 +133,8 @@ export function ScaleRefs({ y, x = 0, z = 0, upright = false }: { y: number; x?:
 export function Astronaut({ position }: { position: [number, number, number] }) {
   return (
     <group position={position} rotation={[0, -0.6, 0.15]}>
-      <Model name="astronaut" fallback={<AstronautPrim />} />
+      {/* The suited mesh spans 2.07 m from boot to helmet before scaling. */}
+      <Model name="astronaut" scale={[1.8/2.07,1.8/2.07,1.8/2.07]} fallback={<AstronautPrim />} />
     </group>
   );
 }

@@ -2,7 +2,7 @@
 // plus live links between groups whenever their closest nodes are within range.
 import { useFrame, useThree } from "@react-three/fiber";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { fleetLinkPairs, pulseInterval } from "../engine/optical";
 import { visibleLink } from "../engine/visibility";
@@ -181,7 +181,9 @@ function FleetModels({ count, posRef, spanR, orbitRadius, skipFirst = false }: {
  * at real size, riding its orbit: its belly toward the Earth and its wings toward the sun, as in
  * the Satellites view. Model units are metres; one scene unit is the Earth's radius.
  */
-function FollowedHardware({ visible, position, scenario, result }: { visible: boolean; position: THREE.Vector3; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
+const FollowedStation = lazy(() => import("./FollowedStation"));
+
+function FollowedHardware({ visible, position, scenario, assembly, result }: { assembly?: OrbitGroup["scenario"]; visible: boolean; position: THREE.Vector3; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
   const g = useRef<THREE.Group>(null);
   const kit = useKit(null);
   const station = scenario.node.type === "station";
@@ -210,8 +212,8 @@ function FollowedHardware({ visible, position, scenario, result }: { visible: bo
     o.quaternion.setFromRotationMatrix(m);
   });
   const body = useMemo(
-    () => (station ? <StationCells s={result.sat} design={scenario.satellite} cells={result.node.cells} /> : <SatelliteHardware s={result.sat} design={scenario.satellite} />),
-    [station, result.sat, result.node.cells, scenario.satellite],
+    () => (assembly ? <FollowedStation scenario={assembly}/> : station ? <StationCells s={result.sat} design={scenario.satellite} cells={result.node.cells} /> : <SatelliteHardware s={result.sat} design={scenario.satellite} />),
+    [assembly, station, result.sat, result.node.cells, scenario.satellite],
   );
   return (
     <group ref={g} visible={visible} matrixWorldAutoUpdate={visible} scale={1 / (R * 1000)}>
@@ -229,7 +231,7 @@ function FollowedHardware({ visible, position, scenario, result }: { visible: bo
 const NONE: OrbitalSlot[] = [];
 export interface FleetLook { alive: boolean; tone: "ok" | "warn" }
 export interface OrbitScene {
-  groups: OrbitGroup[];
+  groups: (OrbitGroup & {assembly?: OrbitGroup["scenario"]})[];
   results: ScenarioResult[];
   clock: React.MutableRefObject<MissionClock>;
   focus: number | null;
@@ -308,7 +310,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
               posOut={posRefs[i]}
             />
             {shown[i].length ? <FleetModels orbitRadius={shown[i][0].radiusKm / R} count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} skipFirst={following && focus === i} /> : null}
-            {(selected ?? cached) === g.key && shown[i].length && r ? <FollowedHardware visible={focus === i} position={position} scenario={g.scenario} result={r} /> : null}
+            {(selected ?? cached) === g.key && shown[i].length && r ? <FollowedHardware visible={focus === i} position={position} assembly={g.assembly} scenario={g.scenario} result={r} /> : null}
           </group>
         );
       })}

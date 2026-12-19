@@ -34,6 +34,7 @@ interface Hover { key: string; extra: string; x: number; y: number }
 
 export default function SatelliteView({ scenario, result, highlight, onHover, flight, bare = false }: Props & { bare?: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
+  const [cutaway, setCutaway] = useState(false);
   const [grid, setGrid] = useState(false);
   const [spin, setSpin] = useState(true);
   const [reset, setReset] = useState(0);
@@ -57,12 +58,12 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
     <>
             {station ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} /> : (
               <>
-                <SatelliteHardware s={s} design={scenario.satellite} />
-                <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />
+                <SatelliteHardware cutaway={cutaway} s={s} design={scenario.satellite} />
+                {cutaway && <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />}
               </>
             )}
     </>
-  ), [station, s, scenario.satellite, result.node.cells, lay.hx, lay.hz]);
+  ), [cutaway, station, s, scenario.satellite, result.node.cells, lay.hx, lay.hz]);
 
   return (
     <>
@@ -92,6 +93,9 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
         <>
       <div className="overlay tr">
         <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{t.views.recenter}</button>
+        {!station && <button className="btn btn-ghost btn-sm" aria-pressed={cutaway} onClick={() => setCutaway(v=>!v)}>
+          {getLang()==="fr" ? (cutaway ? "Extérieur" : "Vue en coupe") : (cutaway ? "Exterior" : "Cutaway")}
+        </button>}
         <GraphicsHud fly>
           <label className="check">
             <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}

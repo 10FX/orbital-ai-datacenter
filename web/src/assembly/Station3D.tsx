@@ -2,7 +2,7 @@
 // Frame (as on the satellite view): sun along +X, along-track Z, Earth along -Y. The truss
 // points at the Earth (gravity-gradient attitude), modules hang on either side of it (±X),
 // solar wings open along the track facing the sun, radiator wings open edge-on to it.
-import { Detailed } from "@react-three/drei";
+import { axialBay, BLANKET_START, RADIATOR_START } from "../components/hardware/mounting";
 import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -18,9 +18,9 @@ import KeyFly from "../components/KeyFly";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
 import { KitProvider, KitScope, useKit, useMat } from "../components/hardware/kit";
 import { Batch } from "../components/hardware/batch";
-import { BatteryOru, Box, Copv, Cyl, Plane, Unit, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
+import { Avionics, BatteryOru, RodField, Box, Copv, Cyl, Plane, Unit, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
 import { SatelliteHardware, satLayout } from "../components/hardware/Satellite";
-import { ADAPTER, DRIVE_OFFSET, PALLET_GAP, palletLayout, serviceLayout, wingStation } from "./interfaces";
+import { ADAPTER, crossBays, gyroLayout, installationOrder, DRIVE_OFFSET, PALLET_GAP, palletLayout, serviceLayout, wingStation } from "./interfaces";
 import { BerthingPort, PalletRails, WingMount } from "./Mounts";
 import { cellDesign, WING_MAST, type Assembly, type AssemblyResult, type ModuleResult, type StationModule } from "./model";
 
@@ -164,10 +164,54 @@ export function Ring({ r }: { r: number }) {
  * Real NVL72 racks inside the shell, lying radially like spokes: depth along the module axis,
  * height towards the shell, two layers back to back, slice after slice (nobody walks in there).
  */
-export function ComputeInside({ r, len, gpus, perRack }: { r: number; len: number; gpus: number; perRack: number }) {
+type ComputeProps = { r:number; len:number; gpus:number; perRack:number };
+export function ComputeInside(props: ComputeProps) {
+  const { r,len,gpus,perRack } = props;
+  const racks = Math.max(1,Math.ceil(gpus/perRack));
+  const height = rackHeight(Math.min(gpus,perRack),perRack);
+  const bay = axialBay(r,racks,RACK.w,RACK.d,height);
+  if (rackBay(r,racks,height).chord >= RACK.w+0.05) return <RadialRacks {...props}/>;
+  if (!bay || bay.length>len) return null;
+  const label = tr(`${racks} axial racks`,`${racks} baies longitudinales`);
+  const deckY = (i:number) => (i-(bay.decks-1)/2)*bay.step-height/2;
+  const positions = bay.slots.map(({x,z,side,deck}) => ({
+    p:[x,deckY(deck),z] as V3, r:[0,side>0?0:Math.PI,0] as V3,
+  }));
+  const partial = gpus%perRack;
+  const last = positions[racks-1];
+  return <group>
+    <RackField racks={partial ? positions.slice(0,-1) : positions} gpus={perRack} perRack={perRack} extra={()=>label}/>
+    {partial>0 && <group position={last.p} rotation={last.r}><Rack gpus={partial} perRack={perRack} extra={label}/></group>}
+    {Array.from({length:bay.decks},(_,d) => <group key={d} position={[0,deckY(d),0]}>
+      <Cyl k="structure" look="aluminium" r={r-0.045} h={0.075} position={[0,-0.0375,0]}/>
+      {[-1,1].map(side => <group key={side} position={[0,0,side*(RACK.d+0.12)]}>
+        <Box k="structure" look="aluminium" size={[2.8,0.07,0.07]} position={[0,height+0.02,0]}/>
+        <Box k="structure" look="steel" size={[2.8,0.08,0.09]} position={[0,0.035,0]}/>
+        {[-1,1].map(end => <group key={end}>
+          <Box k="structure" look="steel" size={[0.07,height,0.08]} position={[end*1.35,height/2,0]}/>
+          <Rod k="structure" look="aluminium" r={0.036}
+            a={[end*1.35,height+0.02,0]} b={[end*Math.sqrt(r*r-(RACK.d+0.12)**2),height+0.02,0]}/>
+        </group>)}
+      </group>)}
+      {[-1,1].map(side => <group key={side}>
+        <Rod k="thermal_loop" look={side<0?"coldBlue":"hotRed"} r={0.033}
+          a={[-r+0.1,0.12,side*0.05]} b={[r-0.1,0.12,side*0.05]}/>
+        <Rod k="pmad" look="harnessOrange" r={0.032}
+          a={[-r+0.2,height-0.11,side*0.045]} b={[r-0.2,height-0.11,side*0.045]}/>
+      </group>)}
+    </group>)}
+    {[-1,1].map(side => <RodField key={side} k="thermal_loop" look={side<0?"coldBlue":"hotRed"} r={0.018} extra={label}
+      rods={bay.slots.map(({x,side:f,deck})=>[
+        [x+side*f*0.23,deckY(deck)+0.12,side*0.05],
+        [x+side*f*0.23,deckY(deck)+0.2,f*0.18],
+      ])}/>)}
+  </group>;
+}
+
+function RadialRacks({ r, len, gpus, perRack }: ComputeProps) {
   const racks = Math.max(1, Math.ceil(gpus / perRack));
   const H = rackHeight(Math.min(gpus, perRack), perRack);
-  const { chord, across, perSlice } = rackBay(r, racks, H);
+  const { chord, perSlice } = rackBay(r, racks, H);
   const slices = Math.max(1, Math.floor((len - 0.15) / (RACK.d + 0.1)));
   const fit = Math.min(racks, perSlice * slices);
   const pos: { p: V3; up: 1 | -1 }[] = [];
@@ -175,7 +219,8 @@ export function ComputeInside({ r, len, gpus, perRack }: { r: number; len: numbe
     const sl = Math.floor(k / perSlice), j = k % perSlice;
     const up = j % 2 === 0 ? 1 : -1;
     const col = Math.floor(j / 2);
-    const x = (col - (across - 1) / 2) * (RACK.w + 0.05);
+    const used = Math.ceil(Math.min(perSlice,fit-sl*perSlice)/2);
+    const x = (col - (used - 1) / 2) * (RACK.w + 0.05);
     const y = (sl - (Math.ceil(fit / perSlice) - 1) / 2) * (RACK.d + 0.1);
     pos.push({ p: [x, y, up * 0.08], up });
   }
@@ -194,6 +239,22 @@ export function ComputeInside({ r, len, gpus, perRack }: { r: number; len: numbe
       )))}
       <RackField racks={full} gpus={perRack} perRack={perRack} extra={() => extra} />
       <Box k="structure" look="aluminium" size={[chord, len, 0.16]} />
+      {/* The rear of each radial rack faces +Y or -Y depending on its deck.
+          Both lines drop through the service gap to their own side header. */}
+      {[-1,1].map(side => <RodField key={side} k="thermal_loop" look={side<0?"coldBlue":"hotRed"}
+        r={0.018} extra={extra} rods={pos.flatMap(({p:[x,y],up}) => {
+          const tap = x+side*(RACK.w/2-0.07);
+          const back = y+up*(RACK.d/2+0.035);
+          const branch = side*(chord/2+0.105);
+          return [
+            [[tap,back-up*0.095,up*0.16],[tap,back,up*0.16]],
+            [[tap,back,up*0.16],[branch,back,up*0.16]],
+            [[branch,back,up*0.16],[branch,back,0]],
+          ] as [V3,V3][];
+        })} />)}
+      {Array.from({length:Math.ceil(fit/perSlice)},(_,i) => [-1,1].map(edge =>
+        <Box key={i+"_"+edge} k="structure" look="steel" size={[chord,0.07,0.20]}
+          position={[0,(i-(Math.ceil(fit/perSlice)-1)/2)*(RACK.d+0.1)+edge*(RACK.d/2-0.04),0]}/>))}
       {[-1,1].map(s => <group key={s}>
         <Box k="structure" look="steel" size={[0.1,len,0.2]} position={[s*chord/2,0,0]}/>
         <Rod k="thermal_loop" look={s<0?"coldBlue":"hotRed"} r={0.053}
@@ -221,9 +282,11 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
   const kName = kindName(def.kind);
   const pairs = m.wing_pairs;
   const pairY = (j: number) => wingStation(j,pairs,m.wing_width_m);
-  const far = Math.max(60, len * 6, m.wing_len_m * 2);
-  const cmgN = Math.min(24, Math.round(m.cmg_nms / catalog.adcs.find((c) => c.id === "cmg_large")!.momentum_nms));
+  const jets = Math.min(24, Math.max(0, Math.round(def.thrusters ?? 2)));
+  const cmgN = Math.round(m.cmg_nms / catalog.adcs.find((c) => c.id === "cmg_large")!.momentum_nms);
   const islN = Math.min(24, def.isl_count ?? 4);
+  const decks = gyroLayout(r,len,cmgN);
+  const shownGyros = decks.reduce((total,d)=>total+d.seats.length,0);
 
   // Self-contained cell: the whole satellite, beside the truss.
   if (cell) {
@@ -231,11 +294,8 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
     const cx = m.side * (width / 2 + L.hx + ADAPTER);
     return (
       <KitScope value={def.uid}>
-        <group position={[cx, yC, 0]}>
-          <Detailed distances={[0, Math.max(150, L.radius * 4)]}>
-            <SatelliteHardware s={cell} design={cellDesign(def, a)} />
-            <CellFar s={cell} />
-          </Detailed>
+        <group position={[cx,yC,0]} rotation={[0,m.side>0?Math.PI:0,0]}>
+          <SatelliteHardware s={cell} design={cellDesign(def,a)} cutaway={cutaway} reversed={m.side>0}/>
         </group>
         <Hov k="structure" extra={`${kName} · ${tr("docking adapter", "adaptateur d'amarrage")}`}>
           <group position={[m.side*width/2,yC,0]} rotation={[0,m.side<0?Math.PI:0,0]}>
@@ -272,6 +332,14 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
               </group>
             );
           })}
+          {def.kind==="power" && [-1,1].map(side =>
+            <group key={side} position={[m.side*(depth/2+0.03),0,side*(width/2-0.09)]}>
+              <Rod k="pmad" look={side>0?"harnessOrange":"harness"} r={0.027} a={[0,-len/2+0.10,0]} b={[0,len/2-0.45,0]}/>
+              <Rod k="pmad" look="harness" r={0.028} a={[0,len/2-0.45,0]} b={[0,len/2-0.45,-side*(width/2-0.09)]}/>
+              {Array.from({length:Math.ceil(oruN/perRow)},(_,row) =>
+                <Rod key={row} k="pmad" look="harness" r={0.022} a={[0,bays.y(row*perRow)+0.33,0]}
+                  b={[0,bays.y(row*perRow)+0.33,-side*(width/2-0.09)]}/>)}
+            </group>)}
           {def.kind === "power" ? (
             <group position={[m.side * (depth / 2 + 0.30), len / 2 - 0.54, 0]} rotation={[0,m.side*Math.PI/2,0]}>
               <PowerBox size={[1.2, 0.8, 0.6]} extra={`${tr("power distribution", "distribution d'énergie")} · ${power(m.gen_kw)}`} />
@@ -279,6 +347,11 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
           ) : (
             <group position={[m.side * (depth / 2 + 0.06), 0, 0]} rotation={[0, 0, -m.side * Math.PI / 2]}>
               <PumpPackage extra={tr("pump package", "groupe de pompage")} />
+              {[-1,1].map(side => <group key={side} position={[side*0.75,0.16,side<0?0:-0.3]}>
+                <Rod k="thermal_loop" look={side<0?"coldBlue":"hotRed"} r={0.03} a={[0,0,0]} b={[side*0.10,0,0]}/>
+                <Rod k="thermal_loop" look="hoseGrey" r={0.03} a={[side*0.10,0,0]} b={[side*0.10,-0.23,0]}/>
+                <Cyl k="thermal_loop" look="steel" r={0.066} h={0.1} seg={8} position={[side*0.10,-0.185,0]}/>
+              </group>)}
             </group>
           )}
         </group>
@@ -291,6 +364,8 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
             return <group key={t}>
               <Rod k="lines" look={look} a={[x,yC+pairY(0)-0.25,z]} b={[x,yC+pairY(pairs-1)+0.25,z]} r={0.042}/>
               <Rod k="lines" look={look} a={[x,yC+t*0.12,z]} b={[m.side*(width/2+PALLET_GAP),yC+t*0.12,z]} r={0.042}/>
+              <Cyl k="lines" look="steel" seg={8} h={0.13} r={0.067}
+                position={[m.side*(width/2+PALLET_GAP-0.045),yC+t*0.12,z]} rotation={[0,0,Math.PI/2]}/>
               {Array.from({length:pairs},(_,j)=>
                 <Rod key={j} k="lines" look={look} a={[x,yC+pairY(j)+t*0.2,z]} b={[0,yC+pairY(j)+t*0.2,s*width/2]} r={0.038}/>)}
             </group>;
@@ -340,37 +415,57 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
           <Shell r={r} len={len} cutaway={cutaway} />
         </Hov>
         {cutaway && def.kind === "compute" ? (
-          <Detailed distances={[0, far]}>
-            <ComputeInside r={r} len={len} gpus={m.gpus} perRack={gpu.gpus_per_rack} />
-            <ComputeFar r={r} len={len} />
-          </Detailed>
+          <ComputeInside r={r} len={len} gpus={m.gpus} perRack={gpu.gpus_per_rack} />
         ) : null}
         {def.kind === "core" ? (
           <>
-            {cutaway && <Cyl k="structure" look="aluminium" r={r-0.06} h={0.08} position={[0,-len/2+0.26,0]}/>}
-            {cutaway && Array.from({ length: cmgN }, (_, i) => {
-              const perDeck = Math.max(1, Math.floor((2 * Math.PI * (r - 1)) / 1.5));
-              const d = Math.floor(i / perDeck), k = i % perDeck;
-              const ang = (k / Math.min(perDeck, cmgN)) * Math.PI * 2;
-              return (
-                <group key={i} position={[Math.sin(ang) * (r - 1.1), -len / 2 + 0.3 + d * 1.6, Math.cos(ang) * (r - 1.1)]} rotation={[0, ang, 0]}>
-                  <Gyro kind="cmg" extra={tr(`${cmgN} control moment gyroscopes`, `${cmgN} gyroscopes`)} />
+            {cutaway && <>
+              {decks.map(({y,half,seats},d) => (
+                <group key={d} position={[0,y,0]}>
+                  <Box k="structure" look="aluminium" size={[2*half,0.06,2*half]} position={[0,-0.03,0]}/>
+                  {[-1,1].map(sign => [-1,1].map(side => (
+                    <Rod key={sign+"_"+side} k="structure" look="steel" r={0.035}
+                      a={[sign*half,-0.03,side*half]} b={[sign*r/Math.SQRT2,-0.03,side*r/Math.SQRT2]}/>
+                  )))}
+                  {seats.map(([x,z],i) =>
+                    <group key={i} position={[x,0,z]} rotation={[0,i%2*Math.PI/2,0]}>
+                      <Gyro kind="cmg" extra={tr(`${shownGyros} of ${cmgN} gyros shown`,`${shownGyros} gyroscopes représentés sur ${cmgN}`)} />
+                    </group>)}
                 </group>
-              );
-            })}
-            <group position={[0, 0, 0]}>
-              <Copv d={0.7} l={1.8} extra={tr("argon tanks", "réservoirs d'argon")} />
-            </group>
-            {Array.from({ length: Math.min(8, def.thrusters ?? 2) }, (_, i) => (
-              <group key={i} position={[((i % 2) - 0.5) * r, len / 2 - 0.4 - Math.floor(i / 2) * 0.6, -r - 0.32]} rotation={[-Math.PI / 2, 0, 0]}>
-                <Box k="structure" look="anodised" size={[0.4,0.14,0.4]} position={[0,-0.275,0]}/>
-                {[-1,1].map(s => <Cyl key={s} k="structure" look="steel" r={0.06} h={0.68} position={[s*0.12,-0.66,0]}/>)}
-                <HallThruster extra={tr("Hall thrusters for reboost", "propulseurs Hall pour la remontée")} />
+              ))}
+              {/* The saddles tie the axial tank to the inside of the barrel. */}
+              <group position={[-r+0.37,len/2-1.1,0]} rotation={[0,0,Math.PI/2]}>
+                <Copv d={0.55} l={1.8} extra={tr("argon storage", "stockage d’argon")} />
+                {[-1,1].map(sign => <Box key={sign} k="structure" look="steel" size={[0.11,0.06,0.54]} position={[sign*0.4375,0.34,0]}/>)}
+                <Rod k="propellant" look="steel" r={0.02} a={[0.975,0,0]} b={[1.1,0,0]}/>
               </group>
-            ))}
+              <group position={[r-0.3,len/2-0.25,0]}>
+                <Box k="structure" look="aluminium" size={[0.12,0.45,0.65]} position={[0.245,0,0]}/>
+                <Avionics size={[0.4,0.32,0.5]} extra={tr("Flight computer","Ordinateur de bord")}/>
+              </group>
+            </>}
+            {jets>0 && <group position={[0,len/2,0]}>
+              {/* Outboard reboost deck clears the domed cap and adjacent beams. */}
+              <Rod k="propellant" look="steel" r={0.028} a={[-r+0.37,0,0]} b={[0,r*0.16,0]}/>
+              <Cyl k="structure" look="anodised" r={0.24} h={0.23} position={[0,r*0.16+0.08,0]}/>
+              {Array.from({length:jets},(_,i) => {
+                const angle = i*2*Math.PI/jets;
+                const reach = Math.min(r-0.3, Math.max(r*0.58,jets*0.09));
+                const level = r*0.16+0.16;
+                return <group key={i} rotation={[0,angle,0]}>
+                  <Rod k="structure" look="aluminium" r={0.07} a={[0,level,0]} b={[0,level,reach]}/>
+                  <Rod k="structure" look="steel" r={0.055} a={[0,0,r]} b={[0,level,reach]}/>
+                  <Rod k="propellant" look="steel" r={0.018} a={[0.09,level,0]} b={[0.09,level,reach]}/>
+                  <Box k="structure" look="anodised" size={[0.42,0.12,0.42]} position={[0,level,reach]}/>
+                  <group position={[0,level+0.265,reach]}>
+                    <HallThruster firing={false} extra={tr("Hall thrusters for reboost", "Propulseurs Hall de rehaussement")} />
+                  </group>
+                </group>;
+              })}
+            </group>}
           </>
         ) : null}
-        {def.kind === "comms" && <Ring r={r}/>}
+        {def.kind === "comms" && <group rotation={[Math.PI/2,0,0]}><Ring r={r}/></group>}
         {def.kind === "comms" ? (
           Array.from({ length: islN }, (_, i) => {
             const ang = (i / islN) * Math.PI * 2;
@@ -378,6 +473,9 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
               <group key={i} position={[Math.sin(ang) * r, 0, Math.cos(ang) * r]} rotation={[0, ang, 0]}>
                 <group rotation={[Math.PI / 2, 0, 0]}>
                   <Cyl k="structure" look="anodised" r={0.2} h={0.12} position={[0,0.04,0]}/>
+                  {[-1,1].map(sign=><Cyl key={sign} k="structure" look="steel" seg={6} r={0.022} h={0.065} position={[sign*0.17,0.10,0]}/>)}
+                  <Rod k="isl" look="harness" r={0.019} a={[0,0.13,-0.12]} b={[0,0.06,-0.25]}/>
+                  <Rod k="isl" look="harness" r={0.019} a={[0,0.06,-0.25]} b={[0,0,-0.25]}/>
                   <group position={[0,0.1,0]}>
                   <group name="isl-aperture" position={[0, (isl.dims_m?.[2] ?? 0.47) * 0.72, Math.min(isl.dims_m?.[0] ?? 0.31, isl.dims_m?.[1] ?? 0.29) * 0.88]} />
                   <LaserTerminal dims={(isl.dims_m ?? [0.31, 0.29, 0.47]) as [number, number, number]} extra={`${islN} × ${isl.name}`} />
@@ -392,17 +490,31 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
   );
 }
 
-/** A cell far away: bus, wings and radiators as plain boards. */
-function CellFar({ s }: { s: NonNullable<ReturnType<typeof evaluateSatellite>> }) {
+const CellOverview = memo(function CellOverview({a,def,m,width,yC}: {
+  a: Assembly; def: StationModule; m: ModuleResult; width: number; yC: number;
+}) {
+  const d = cellDesign(def,a);
+  const s = evaluateSatellite(d,catalog);
+  const { hx,hy,hz } = satLayout(s,d);
   const g = s.geometry;
-  return (
-    <group>
-      <Box k="compute" look="mli" size={[2, 3, 3]} />
-      <Box k="solar" look="solarCells" size={[0.05, g.wing_width_m, g.wing_length_m * 2 + 4]} repeat={[g.wing_length_m, g.wing_width_m]} />
-      <Box k="radiators" look="radiatorPanel" size={[g.rad_width_m, g.rad_length_m * 2 + 3, 0.05]} />
+  const pairs = Math.ceil(g.rad_panels/2);
+  return <KitScope value={def.uid}>
+    <group position={[m.side*(width/2+ADAPTER+hx),yC,0]}>
+      <Box k="structure" look="aluminium" size={[ADAPTER,0.9,0.9]} position={[-m.side*(hx+ADAPTER/2),0,0]}/>
+      <Box k="structure" look="mli" size={[hx*2,hy*2,hz*2]}/>
+      {Array.from({length:g.rad_panels},(_,i) => {
+        const side = i%2 ? -1 : 1, index = Math.floor(i/2)-(pairs-1)/2;
+        const y = index*(g.wing_width_m+1.2), x = index*(g.rad_width_m+0.6);
+        return <group key={i}>
+          <Box k="structure" look="aluminium" size={[0.22,Math.abs(y)+0.2,BLANKET_START]} position={[0,y/2,side*(hz+BLANKET_START/2)]}/>
+          <Box k="structure" look="aluminium" size={[Math.abs(x)+0.2,RADIATOR_START,0.22]} position={[x/2,side*(hy+RADIATOR_START/2),0]}/>
+          <Box k="solar" look="solarOverview" size={[0.04,g.wing_width_m,g.wing_length_m]} position={[0,y,side*(hz+BLANKET_START+g.wing_length_m/2)]}/>
+          <Box k="radiators" look="whitePaint" size={[g.rad_width_m,g.rad_length_m,0.05]} position={[x,side*(hy+RADIATOR_START+g.rad_length_m/2),0]}/>
+        </group>;
+      })}
     </group>
-  );
-}
+  </KitScope>;
+});
 
 const KIND_FR: Record<string, string> = { compute: "Module de calcul", power: "Module d'énergie", radiator: "Module radiateurs", core: "Module cœur", comms: "Module liens laser", cell: "Cellule autonome" };
 const KIND_EN: Record<string, string> = { compute: "Compute module", power: "Power module", radiator: "Radiator module", core: "Core module", comms: "Laser-link module", cell: "Self-contained cell" };
@@ -411,9 +523,12 @@ const kindName = (k: string) => (isFr() ? KIND_FR : KIND_EN)[k];
 /** Power cables and ammonia lines along the truss, sized segment by segment by the model. */
 export function Lines({ r, comX, width, installed=r.modules.length }: { r: AssemblyResult; comX: number; width: number; installed?:number }) {
   const {h,pitch,segments} = serviceLayout(r,width);
+  const mounted = new Set(installationOrder(r).slice(0,installed));
+  const live = (i: number) => mounted.has(i) && mounted.has(i+1);
   return (
     <group>
       {segments.map((s, i) => {
+        if (!live(i)) return null;
         const y0 = comX - s.x0, y1 = comX - s.x1;
         const { mm2, cable:rc, pipe:rp } = s;
         const lbl = `${power(s.power_kw)} · ${fmt(mm2, 0)} mm² · ${power(s.heat_kw)} ${tr("of heat", "de chaleur")} · ⌀ ${fmt(s.bore_mm, 0)} mm`;
@@ -437,8 +552,9 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
           </Hov>
         );
       })}
-      {r.modules.slice(0,installed).map((m,i) => {
-        const adjacent = [segments[i-1],segments[i]].filter(Boolean);
+      {r.modules.map((m,i) => {
+        if (!mounted.has(i)) return null;
+        const adjacent = [i-1,i].filter(live).map(j=>segments[j]);
         const services = [
           {look:"harnessOrange", x:-h, z:-h, port:-0.32, active: m.gen_kw+m.use_kw>0 && adjacent.some(s=>s.power_kw>0.5)},
           {look:"coldBlue", x:h, z:-h, port:0.19, active: m.heat_kw+m.reject_kw>0 && adjacent.some(s=>s.heat_kw>0.5)},
@@ -448,13 +564,16 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
         return <Hov key={m.uid} k="lines" extra={kindName(m.kind)} position={[0,comX-m.x_m,0]}>
           {services.map(({look,x,z,port,active},k) => {
             if (!active) return null;
-            const y = (k-1)*0.13;
+            const y = (k-1)*0.15;
+            const portZ = m.mount==="truss" ? port : (m.kind==="cell" ? 0.79 : 1.07);
+            const end = m.mount==="truss" ? face : face + m.side*ADAPTER;
             const neck = m.side*(width/2-0.22);
             return <group key={look}>
-              <Rod k="lines" look={look} a={[x,0,z]} b={[neck,y,port]} r={0.038}/>
-              <Rod k="lines" look={look} a={[neck,y,port]} b={[face+m.side*0.04,y,port]} r={0.038}/>
-              <Rod k="lines" look="steel" a={[neck,y,port]} b={[neck+m.side*0.105,y,port]} r={0.062}/>
-              <Cyl k="lines" look="anodised" r={0.073} h={0.078} position={[face,y,port]} rotation={[0,0,Math.PI/2]} seg={8}/>
+              <Rod k="lines" look={look} a={[x,0,z]} b={[neck,y,z]} r={0.038}/>
+              <Rod k="lines" look={look} a={[neck,y,z]} b={[neck,y,portZ]} r={0.038}/>
+              <Rod k="lines" look={look} a={[neck,y,portZ]} b={[end,y,portZ]} r={0.038}/>
+              {[neck,end-m.side*0.045].map(xp =>
+                <Cyl key={xp} k="lines" look="steel" r={0.065} h={0.105} position={[xp,y,portZ]} rotation={[0,0,Math.PI/2]} seg={8}/>)}
             </group>;
           })}
         </Hov>;
@@ -481,11 +600,11 @@ const OverviewModule = memo(function OverviewModule({ cutaway, m, width, yC }: {
     <KitScope value={m.uid}>
       <Hov k="structure" extra={kindName(m.kind)} position={[0, yC, 0]}>
         {isPallet ? (
-          <Box k="structure" look={solar ? "whitePaint" : "aluminium"} position={[x,0,0]} size={[2*r,len,width*0.96]} />
+          <Box k="structure" look={solar ? "whitePaint" : "aluminium"} position={[x-m.side*PALLET_GAP/2,0,0]} size={[2*r+PALLET_GAP,len,width*0.96]} />
         ) : (
           <>
             <group position={[x,0,0]} rotation={[0,0,-m.side*Math.PI/2]}>
-              {cutaway ? (
+              {cutaway && m.kind==="compute" ? (
                 <>
                   <Unit k="structure" look="whitePaint" geoKey="station-open" make={openHull} scale={[r,len,r]}/>
                   <ComputeFar r={r} len={len}/>
@@ -552,6 +671,7 @@ export function TrussBody({ a, r, cutaway=false, installed=r.modules.length, ada
   const comX = r.com.x;
   const { root, detail } = useTrussDetail(r, adaptive);
   const Spine = adaptive ? AdaptiveTruss : Truss;
+  const mounted = useMemo(() => new Set(installationOrder(r).slice(0,installed)), [r,installed]);
   return (
     <group ref={root}>
       {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
@@ -559,8 +679,10 @@ export function TrussBody({ a, r, cutaway=false, installed=r.modules.length, ada
         <Spine length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
       </Hov>
       {(!adaptive || detail.length > 0) && <DetailLines r={r} comX={comX} width={truss.width_m} installed={installed}/>}
-      {r.modules.slice(0,installed).map((m, i) =>
-        adaptive && !detail.includes(i) && m.kind !== "comms" && m.kind !== "cell" ? (
+      {r.modules.map((m, i) => !mounted.has(i) ? null :
+        adaptive && !detail.includes(i) && m.kind === "cell" ? (
+          <CellOverview key={m.uid} a={a} def={a.modules[i]} m={m} width={truss.width_m} yC={comX-m.x_m}/>
+        ) : adaptive && !detail.includes(i) && m.kind !== "comms" ? (
           <OverviewModule cutaway={cutaway} key={m.uid} m={m} width={truss.width_m} yC={comX - m.x_m} />
         ) : (
           <DetailModule cutaway={cutaway} key={m.uid} def={a.modules[i]} m={m} a={a} yC={comX - m.x_m} width={truss.width_m} />
@@ -576,6 +698,38 @@ const coreYOf = (r: AssemblyResult) => {
 
 const NO_MORE: { a: Assembly; r: AssemblyResult }[] = [];
 
+export function StationHardware({items,pitch,cutaway=false}: {
+  items: typeof NO_MORE; pitch:number; cutaway?:boolean;
+}) {
+  const { a } = items[0];
+  const truss = catalog.assembly.trusses.find(t => t.id===a.truss) ?? catalog.assembly.trusses[0];
+  const inertial = (a.attitude ?? "tea") === "tea";
+  const h = truss.width_m/2;
+  const n = items.length;
+  return <group name="StationHardware" rotation={inertial ? [Math.PI/2,0,0] : [0,0,0]}>
+    {items.map((it,i) => (
+      <group key={i} position={[0,-coreYOf(it.r),(i-(n-1)/2)*pitch]}>
+        <TrussBody adaptive cutaway={cutaway} a={it.a} r={it.r}/>
+      </group>
+    ))}
+    {crossBays(n,pitch,2*h).map(({z,length,shoe},i) =>
+      <Hov key={i} k="truss" extra={tr("Cross truss and four-point joints","Traverse et jonctions à quatre points")} position={[0,0,z]}>
+        <group rotation={[Math.PI/2,0,0]}>
+          <AdaptiveTruss length={length} width={2*h} bay={truss.bay_m} odMm={truss.longeron_od_mm}
+            look={truss.id==="iss_its" ? "aluminium" : "carbon"}/>
+        </group>
+        {[-1,1].map(end => <group key={end} position={[0,0,end*(length/2+shoe)]}>
+          {[-1,1].map(x => [-1,1].map(y =>
+            <group key={x+"_"+y} position={[x*h,y*h,0]}>
+              <Box k="truss" look="anodised" size={[0.32,0.44,shoe*2]}/>
+              <Cyl k="truss" look="aluminium" r={0.19} h={0.11} rotation={[Math.PI/2,0,0]} position={[0,0,-end*shoe]}/>
+              <Rod k="truss" look="steel" r={0.048} a={[0,y*0.52,0]} b={[0,0,-end*0.62]}/>
+            </group>))}
+        </group>)}
+      </Hov>)}
+  </group>;
+}
+
 export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHover, height = 560, fill = false, caption, scenario, flight }: {
   scenario?: Scenario; flight?: boolean;
   a: Assembly; r: AssemblyResult; hover: string | null; onHover: (uid: string | null) => void; height?: number; fill?: boolean;
@@ -590,13 +744,12 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   const [cutaway,setCutaway] = useState(false);
   const [spin, setSpin] = useState(true);
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
-  const comX = r.com.x;
   const items = useMemo(() => [{ a, r }, ...more], [a, r, more]);
   const n = items.length;
-  const zOf = (i: number) => (i - (n - 1) / 2) * pitch;
+
   const reach = Math.max(10, ...r.modules.map((m) => m.wing_len_m + 2 * m.body_radius_m + truss.width_m)) + ((n - 1) * pitch) / 2;
   const size = Math.max(r.length_m / 2, reach);
-  void comX;
+
   // Gravity gradient: the truss hangs towards the Earth (-Y). Inertial: it lies along the track (Z).
   const inertial = (a.attitude ?? "tea") === "tea";
   // Every truss is placed with its core at the origin, so the cores line up on the cross truss;
@@ -609,22 +762,7 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   }), [onHover]);
   // The hardware tree is built once per design: hovering (tooltip, highlight) must not re-render
   // tens of thousands of pieces.
-  const body = useMemo(() => (
-            <group rotation={inertial ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
-            {items.map((it, i) => (
-              <group key={i} position={[0, -coreYOf(it.r), zOf(i)]}>
-                <TrussBody adaptive cutaway={cutaway} a={it.a} r={it.r} />
-              </group>
-            ))}
-            {n > 1 ? (
-              <Hov k="truss" extra={tr(`Cross truss joining ${n} parallel trusses at their cores · ${fmt((n - 1) * pitch, 0)} m`, `Poutre transversale reliant ${n} poutres parallèles à leurs cœurs · ${fmt((n - 1) * pitch, 0)} m`)} position={[0, 0, 0]}>
-                <group rotation={[Math.PI / 2, 0, 0]}>
-                  <AdaptiveTruss length={(n - 1) * pitch} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
-                </group>
-              </Hov>
-            ) : null}
-            </group>
-  ), [items, n, pitch, truss, inertial, cutaway]);
+  const body = useMemo(() => <StationHardware items={items} pitch={pitch} cutaway={cutaway}/>, [items,pitch,cutaway]);
   const cutButton = <button className="btn btn-ghost btn-sm" aria-pressed={cutaway} onClick={() => setCutaway(v=>!v)}>
     {cutaway ? tr("Exterior","Extérieur") : tr("Cutaway","Vue en coupe")}
   </button>;

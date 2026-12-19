@@ -21,7 +21,7 @@ import { t } from "../i18n";
 import "../app/app.css";
 import "./lab.css";
 import { AssemblyResults, asmVerdict } from "../assembly/AssemblyPanels";
-import { assemblyReason, MAX_WINGS, stationFromScenario, stiffnessAtMaxWings } from "../assembly/fromScenario";
+import { assemblyReason, MAX_DRAWN, MAX_WINGS, stationFromScenario, stiffnessAtMaxWings } from "../assembly/fromScenario";
 import { fmt, power } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
 import { useModel } from "../app/model";
@@ -48,7 +48,7 @@ function hasWebGL(): boolean {
 }
 
 /** Parallel trusses drawn in 3D at most (the rest are identical; the caption gives the count). */
-const MAX_DRAWN = 12;
+
 
 /** Old `?mode=assembly` / `#a=` links: open a design big enough to be assembled. */
 function bigStation(): Scenario {

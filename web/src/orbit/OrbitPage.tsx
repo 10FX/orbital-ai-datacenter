@@ -288,7 +288,12 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
 
   // Designs past one launch fly as what they are: modules assembled in orbit, each with its own lasers.
   const active = useMemo(() => st.groups.filter(g => !g.disabled), [st]);
-  const groups = useMemo(() => active.map((g) => ({ ...g, scenario: asAssembled({ ...g.scenario, workload: st.model }) })), [active, st.model]);
+  const groups = useMemo(() => active.map(g => {
+    const original = {...g.scenario, workload: st.model};
+    const scenario = asAssembled(original);
+    // The per-cell budget is lossy. Keep the actual design for the 3D magnifier.
+    return {...g, scenario, assembly: scenario !== original ? original : undefined};
+  }), [active, st.model]);
   const nearIdx = near ? groups.findIndex((g) => g.key === near) : -1;
   const cs = useMemo(() => contacts(groups), [groups]);
   const comb = useMemo(() => combine(groups, cs), [groups, cs]);

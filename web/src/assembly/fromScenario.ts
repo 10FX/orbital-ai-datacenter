@@ -35,6 +35,7 @@ export function assemblyReason(r: ScenarioResult, wings = 2, solar?: string, cat
   return r.limits.filter((l) => (ASSEMBLE_WHEN as readonly string[]).includes(l.id) && at(l) > 1).sort((a, b) => at(b) - at(a))[0] ?? null;
 }
 
+export const MAX_DRAWN = 12;
 export interface BuiltStation {
   /** One entry per truss (identical trusses share the same object). */
   trusses: Assembly[];

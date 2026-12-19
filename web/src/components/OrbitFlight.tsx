@@ -8,6 +8,7 @@ import { useGraphics } from "./graphics";
 import { EarthBelow, Lights, SunDisc } from "./hardware/scene";
 import { NAV_BUTTONS } from "./KeyFly";
 import Effects from "./Effects";
+import { assemblyView } from "../orbit/assemblyView";
 import ConstellationGlobe, { type OrbitScene } from "../orbit/ConstellationGlobe";
 
 export const RADIUS = catalog.physics.earth_radius_km * 1000;
@@ -121,6 +122,8 @@ function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StagePr
   const fleet = useRef<THREE.Group>(null);
   const tracked = useRef(new THREE.Vector3());
   const closeKey = globe && orbit?.focus != null ? orbit.groups[orbit.focus]?.key : null;
+  const design = globe && orbit?.focus != null ? orbit.groups[orbit.focus]?.assembly : undefined;
+  const trussSpan = useMemo(() => design ? assemblyView(design).span : undefined,[design]);
   const mode = !globe ? "ship" : closeKey ?? "world";
   const [lastFocus, setLastFocus] = useState<string | null>(null);
   useLayoutEffect(() => { if (closeKey) setLastFocus(closeKey); }, [closeKey]);
@@ -164,7 +167,7 @@ function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StagePr
       s.ready = false;
     }
     if (closeKey && orbit && orbit.focus != null) {
-      const span = Math.max(3, orbit.results[orbit.focus]?.node.span_m ?? 50);
+      const span = Math.max(3, trussSpan ?? orbit.results[orbit.focus]?.node.span_m ?? 50);
       s.near.target.copy(tracked.current);
       s.eyeDir.subVectors(tracked.current, centre).normalize().addScaledVector(homeDirection, 0.9).normalize();
       s.near.eye.copy(tracked.current).addScaledVector(s.eyeDir, span * 2.4);

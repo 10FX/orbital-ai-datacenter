@@ -1,5 +1,7 @@
 # Atelier 3D Orbital AI
 
+Voir la [revue des assemblages](ASSEMBLAGE.md) pour les interfaces, la séquence de montage et les contrôles géométriques.
+
 Depuis Ubuntu ou WSL, dans `web/`, utiliser Node 22.12+ ou 24, npm et uv.
 
 ```bash

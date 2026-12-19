@@ -500,6 +500,8 @@ function SadaPrim({ r = 0.22 }: { r?: number }) {
   return (
     <Hov k="solar" extra="Solar array drive">
       <Cyl k="solar" look="aluminium" r={r} h={0.3} rotation={[Math.PI / 2, 0, 0]} />
+      {[-1,1].map(side => <Cyl key={side} k="solar" look="steel" r={r*1.08} h={0.035}
+        rotation={[Math.PI/2,0,0]} position={[0,0,side*0.15]}/>)}
       <Cyl k="solar" look="darkMetal" r={r * 0.6} h={0.42} rotation={[Math.PI / 2, 0, 0]} />
     </Hov>
   );
@@ -618,10 +620,12 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
           <Rod k="thermal_loop" look="steel" a={[s*(hw+0.06), y0-0.06,0.1]} b={[s*(hw+0.06),y0+0.105,0.03]} r={0.031}/>
           <Cyl k="thermal_loop" look={s>0?"hotRed":"coldBlue"} r={0.042} h={0.09} position={[s*(hw+0.06),y0+0.145,0.03]}/>
           <Cyl k="thermal_loop" look="steel" r={0.035} h={0.12} position={[s*(hw+0.06),y0+length-0.09,0.03]}/>
-          <Rod k="thermal_loop" look="steel" a={[s*0.12,0.23,0]} b={[s*0.33,y0-0.06,0.1]} r={0.042}/>
+          <Rod k="thermal_loop" look="steel" a={[s*0.12,0.23,0]} b={[s*Math.min(hw,0.33),y0-0.06,0]} r={0.042}/>
+          <Rod k="thermal_loop" look="hoseGrey" a={[s*0.11,0.27,0.14]} b={[s*0.18,y0-0.06,0.1]} r={0.028}/>
+          <Rod k="thermal_loop" look="steel" a={[s*0.18,y0-0.06,0.1]} b={[s*(hw+0.06),y0-0.06,0.1]} r={0.028}/>
         </group>)}
-        {/* header across the root and rotary joint */}
-        <Rod k="thermal_loop" look="steel" a={[-hw - 0.06, y0 - 0.06, 0.1]} b={[hw + 0.06, y0 - 0.06, 0.1]} r={0.05} />
+        {/* Return bend between the two edge hoses at the tip. */}
+        <Rod k="thermal_loop" look="steel" a={[-hw-0.06,y0+length-0.06,0.03]} b={[hw+0.06,y0+length-0.06,0.03]} r={0.022} />
         <Cyl k="thermal_loop" look="aluminium" r={0.22} h={0.35} position={[0, 0.2, 0]} />
         <Cyl k="thermal_loop" look="darkMetal" r={0.14} h={0.5} position={[0, 0.3, 0]} />
       </Hov>
@@ -641,6 +645,10 @@ function PumpPackagePrim({ extra }: { extra: string }) {
       <Box k="thermal_loop" look="whitePaint" size={[1.1, 0.12, 0.8]} />
       <Cyl k="thermal_loop" look="aluminium" r={0.13} h={0.45} position={[-0.3, 0.12, 0]} rotation={[0, 0, Math.PI / 2]} />
       <Cyl k="thermal_loop" look="aluminium" r={0.13} h={0.45} position={[0.3, 0.12, 0.18]} rotation={[0, 0, Math.PI / 2]} />
+      <Rod k="thermal_loop" look="coldBlue" r={0.03} a={[-0.52,0.16,0]} b={[-0.75,0.16,0]}/>
+      <Rod k="thermal_loop" look="hotRed" r={0.03} a={[0.52,0.16,0.18]} b={[0.62,0.16,0.18]}/>
+      <Rod k="thermal_loop" look="hotRed" r={0.03} a={[0.62,0.16,0.18]} b={[0.62,0.16,-0.3]}/>
+      <Rod k="thermal_loop" look="hotRed" r={0.03} a={[0.62,0.16,-0.3]} b={[0.75,0.16,-0.3]}/>
       <Cyl k="thermal_loop" look="steel" r={0.16} h={0.4} position={[0.25, 0.26, -0.2]} />
     </Hov>
   );
@@ -683,7 +691,7 @@ function HallPrim({ extra }: { extra: string }) {
         return <Cyl key={i} k="propulsion" look="copper" r={0.025} h={HALL.l * 0.9} position={[Math.cos(a) * (HALL.r - 0.02), -HALL.l / 2, Math.sin(a) * (HALL.r - 0.02)]} />;
       })}
       <Cyl k="propulsion" look="steel" r={0.018} h={0.2} position={[HALL.r + 0.04, -0.02, 0]} rotation={[0, 0, 0.35]} />
-      <Box k="propulsion" look="anodised" size={[0.3, 0.05, 0.3]} position={[0, -HALL.l - 0.03, 0]} />
+      <Box k="propulsion" look="anodised" size={[0.3, 0.04, 0.3]} position={[0, -HALL.l - 0.025, 0]} />
     </Hov>
   );
 }
@@ -799,7 +807,7 @@ export function Avionics({ size, extra }: { size: V3; extra: string }) {
 /** Parabolic dish on a short mast, pointing -Y (nadir). */
 export function Dish({ d, extra }: { d: number; extra: string }) {
   const k = d / 0.9;
-  return <Model name="dish" extra={{ downlink: extra }} scale={[k, k, k]} fallback={<DishPrim d={d} extra={extra} />} />;
+  return <Model name="dish" extra={{ downlink: extra }} scale={[k,k,k]} fallback={<DishPrim d={d} extra={extra}/>} />;
 }
 
 function DishPrim({ d, extra }: { d: number; extra: string }) {
@@ -815,6 +823,7 @@ function DishPrim({ d, extra }: { d: number; extra: string }) {
   return (
     <Hov k="downlink" extra={extra}>
       <Cyl k="downlink" look="aluminium" r={0.04} h={0.5} position={[0, -0.25, 0]} />
+      <Cyl k="downlink" look="steel" r={0.061} h={d*0.18} position={[0,-0.5-d*0.09,0]}/>
       <mesh geometry={geo} position={[0, -0.5 - d * 0.18, 0]} rotation={[Math.PI, 0, 0]} material={m} />
       <Rod k="downlink" look="aluminium" a={[0, -0.5 - d * 0.18, 0]} b={[0, -0.5 - d * 0.18 - d * 0.4, 0]} r={0.015} />
       <Cyl k="downlink" look="gold" r={0.04} h={0.08} position={[0, -0.5 - d * 0.18 - d * 0.4, 0]} />

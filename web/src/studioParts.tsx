@@ -61,7 +61,8 @@ const sections: Record<SatelliteSection, string> = {
 for (const [id,label] of Object.entries(sections)) {
   add("Satellite · 100 kW", id, label, () => <SatelliteHardware s={satellite} design={design} section={id as SatelliteSection}/>);
 }
-add("Satellite · 100 kW", "satellite", "Satellite complet", () => <SatelliteHardware s={satellite} design={design}/>);
+add("Satellite · 100 kW", "satellite", "Satellite complet", cut => <SatelliteHardware s={satellite} design={design} cutaway={!!cut}/>,
+  ["Vue en coupe",0,0,1,1]);
 
 const station = "Station et modules";
 const assembly = buildStation(BASE, {...DEFAULT_RECIPE, count: 1}, catalog);

@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { Box3, Mesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { bakePart } from "./bake";
 import { LOOKS } from "./kit";
 import { ALL_PARTS, type PartName } from "./partNames";
 
@@ -18,6 +19,8 @@ async function inspect(name: PartName, lod: number) {
   const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, "");
   const keys = new Set<string>();
   let triangles = 0;
+  scene.updateMatrixWorld(true);
+  const baked = new Box3();
   scene.traverse(mesh => {
     if (!(mesh instanceof Mesh)) return;
     const [key, look, ...extra] = mesh.material.name.split("|");
@@ -26,6 +29,10 @@ async function inspect(name: PartName, lod: number) {
     if (key !== "_") expect(Object.hasOwn(LOOKS, look), look).toBe(true);
     keys.add(key);
     const geo = mesh.geometry;
+    const rendered = bakePart(geo,mesh.matrixWorld);
+    rendered.computeBoundingBox();
+    baked.union(rendered.boundingBox!);
+    rendered.dispose();
     for (const attr of ["position", "normal"]) {
       expect(geo.getAttribute(attr).array.every(Number.isFinite)).toBe(true);
     }
@@ -36,6 +43,9 @@ async function inspect(name: PartName, lod: number) {
   expect(triangles).toBeLessThanOrEqual(lod ? 5000 : 16000);
   expect(bytes.length).toBeLessThanOrEqual(160 * 1024);
   const box = new Box3().setFromObject(scene, true);
+  for (const corner of ["min","max"] as const) {
+    expect(baked[corner].distanceTo(box[corner]),name+" after instancing").toBeLessThan(0.00001);
+  }
   const size = box.getSize(new Vector3());
   expect(Math.min(...size.toArray())).toBeGreaterThan(0);
   return { box, triangles, size };

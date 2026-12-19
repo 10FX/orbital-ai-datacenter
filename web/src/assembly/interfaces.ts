@@ -30,3 +30,38 @@ export function palletLayout(length:number, width:number, volume:number) {
   const count = Math.min(24, rows*cols, Math.max(2, Math.ceil(volume/6)));
   return { cols, count, y: (i:number) => -length/2 + 0.37 + Math.floor(i/cols)*0.68 };
 }
+
+// Install from the core outwards. Keep the original module indices for
+// flow segments and picking, including when a custom design has no core.
+export function installationOrder(r: AssemblyResult) {
+  const centre = r.com.core_x ?? r.com.x;
+  return r.modules.map((_, i) => i).sort((a,b) => {
+    const m = r.modules[a], n = r.modules[b];
+    return Number(n.kind === "core") - Number(m.kind === "core")
+      || Math.abs(m.x_m-centre) - Math.abs(n.x_m-centre) || a-b;
+  });
+}
+
+// Each cross-bay butts against a bolted shoe at both ends. Never run
+// the secondary chords straight through a primary beam.
+export function crossBays(count: number, pitch: number, width: number) {
+  const shoe = 0.22;
+  const length = pitch - width - 2*shoe;
+  if (length <= 0) return [];
+  return Array.from({length: count-1}, (_,i) => ({
+    z: (i+1-count/2)*pitch, length, shoe,
+  }));
+}
+
+// Four square CMG bases fit on a 2.64 m carrier. Alternate diagonals
+// first so that a half-filled deck stays balanced.
+export function gyroLayout(radius: number, length: number, units: number) {
+  const perDeck = radius >= 1.95 ? 4 : 1;
+  const decks = Math.min(Math.floor(length/1.49), Math.ceil(units/perDeck));
+  const slots = perDeck === 4 ? [[1,1],[-1,-1],[1,-1],[-1,1]] : [[0,0]];
+  return Array.from({length: decks}, (_,d) => ({
+    y: -length/2 + 0.068 + d*1.49,
+    half: perDeck === 4 ? 1.32 : 0.66,
+    seats: slots.slice(0, units-d*perDeck).map(([x,z]) => [x*0.66,z*0.66]),
+  }));
+}
