@@ -163,14 +163,14 @@ function cloudNoise() {
   return map;
 }
 
-export function orbitalEarth(tex: THREE.Texture[], sun: THREE.Vector3, radiusKm: number) {
+export function orbitalEarth(tex: THREE.Texture[], sun: THREE.Vector3, radiusKm: number, fine = tex[0].userData.res > 2048) {
   const [day, night, terrain] = tex;
   const noise = cloudNoise();
   const material = new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
     side: THREE.BackSide,
-    defines: day.userData.res > 2048 ? { FINE_CLOUDS: 1 } : {},
+    defines: fine ? { FINE_CLOUDS: 1 } : {},
     uniforms: {
       dayMap: { value: day },
       nightMap: { value: night },

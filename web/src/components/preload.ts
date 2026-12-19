@@ -19,7 +19,10 @@ export function useIdleAssets(enabled: boolean, includeEarth = true) {
   useEffect(() => {
     if (!enabled || !canPreload()) return;
     const queue: (() => Promise<unknown>)[] = [];
-    if (includeEarth && gfx.earthRes <= (smallDevice ? 2048 : 4096)) queue.push(() => preloadEarth(gfx.earthRes));
+    if (includeEarth) {
+      queue.push(() => preloadEarth(2048));
+      if (!smallDevice && gfx.earthRes === 4096) queue.push(() => preloadEarth(4096));
+    }
     if (level !== "low") {
       for (const name of ALL_PARTS) queue.push(() => warmPart(name, 1));
       if (!smallDevice && level !== "mid") for (const name of ALL_PARTS) queue.push(() => warmPart(name, 0));

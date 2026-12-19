@@ -153,6 +153,7 @@ const LIMIT_FR: Record<string, string> = {
   station_mass: "Expérience d'assemblage (masse de l'ISS)",
   station_debris: "Modules perdus par an à cause des débris (satellite assemblé)",
   isl_bandwidth: "Débit laser par nœud",
+  isl_terminals: "Liaisons laser simultanées par nœud",
   isl_range: "Portée laser jusqu'au voisin",
   cluster_spacing: "Espacement de la formation vs. taille du nœud",
   tid_lifetime: "Dose ionisante totale sur la durée de vie (marge ×2)",
@@ -249,6 +250,8 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
       return "Débris non suivis assez gros pour détruire une cellule (plus de 40 J par gramme), comparés à environ un vol de remplacement par an. Les impacts plus petits ne coûtent qu'une inspection.";
     case "isl_bandwidth":
       return `${workloadNote(r.workload.note)} Fourni par ${sc.satellite.isl_count * (r.node.cells ?? 1)} × ${islName}.`;
+    case "isl_terminals":
+      return `Chaque liaison mobilise un terminal à chaque extrémité. Le nœud le plus sollicité a ${l.value} voisins pour ${l.limit} terminaux disponibles.`;
     case "isl_range":
       return `Le nœud le plus proche est à ${fmt(r.fleet.neighbour_km, r.fleet.neighbour_km < 10 ? 2 : 0)} km ; ${islName} porte à ~${isl?.range_km} km.`;
     case "cluster_spacing":
@@ -308,6 +311,7 @@ const PARETO_LIMIT: Record<string, [string, string]> = {
   deployed_area: ["deployed area vs. ISS arrays", "surface déployée vs. panneaux de l'ISS"],
   body_radiator_area: ["body-mounted radiator area", "surface des radiateurs sur la caisse"],
   debris_sat: ["debris hits per module", "impacts de débris par module"],
+  isl_terminals: ["laser terminals", "terminaux laser"],
   isl_bandwidth: ["laser link bandwidth", "débit des liaisons laser"],
   launch_mass: ["launcher mass", "masse au lancement"],
   launch_volume: ["fairing volume", "volume de coiffe"],

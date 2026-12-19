@@ -1,8 +1,8 @@
 // Shared pieces of the 3D scenes: sun, Earth below at its true angular size, lights,
 // a camera that frames once and then stays put, labels and an astronaut for scale.
 import { Environment, Lightformer, Line } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { memo, Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
@@ -15,14 +15,36 @@ import { Model } from "./models";
 // Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
 export const SUN_DIR = new THREE.Vector3(1, 0.45, 0.08).normalize();
 
+// Upload the high-resolution maps over separate frames, leaving the 2K
+// surface on screen until all three maps are resident. Keep the same shader.
+function FineMaps({ material, resolution }: { material: THREE.ShaderMaterial; resolution: 4096 | 8192 }) {
+  const maps = useEarthTextures(resolution, true);
+  const loaded = useRef(0);
+  useEffect(() => {
+    loaded.current = 0;
+    return () => maps.forEach(t => t.dispose());
+  }, [material, maps]);
+  useFrame(({gl}) => {
+    if (loaded.current >= maps.length) return;
+    gl.initTexture(maps[loaded.current++]);
+    if (loaded.current === maps.length) {
+      const u = material.uniforms;
+      [u.dayMap.value, u.nightMap.value, u.terrainMap.value] = maps;
+      u.resolution.value = maps[0].userData.res;
+    }
+  });
+  return null;
+}
+
 /** The Earth below, at the angular size it has from the orbit's altitude, turning at orbital rate. */
 export function EarthBelow({ altitudeKm, periodMin, orbitClock }: { altitudeKm: number; periodMin: number; orbitClock?: { current: { vis: number } } }) {
   const { gfx } = useGraphics();
-  const tex = useEarthTextures(gfx.earthRes, true);
+  const tex = useEarthTextures(2048, true);
+  useEffect(() => () => tex.forEach(t => t.dispose()), [tex]);
   const D = (catalog.physics.earth_radius_km + altitudeKm) * 1000;
   const Re = catalog.physics.earth_radius_km;
   const radius = (D * Re) / (Re + altitudeKm);
-  const earthMat = useMemo(() => orbitalEarth(tex, SUN_DIR, Re), [tex, Re]);
+  const earthMat = useMemo(() => orbitalEarth(tex, SUN_DIR, Re, gfx.earthRes > 2048), [tex, Re, gfx.earthRes]);
   earthMat.uniforms.earthRadius.value = radius;
   useEffect(() => () => earthMat.dispose(), [earthMat]);
   const shown = useCompiled(earthMat);
@@ -39,6 +61,9 @@ export function EarthBelow({ altitudeKm, periodMin, orbitClock }: { altitudeKm: 
   });
   return (
     <group ref={spin} position={[0, -D, 0]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
+      {shown && gfx.earthRes > 2048 && (
+        <Suspense fallback={null}><FineMaps key={gfx.earthRes} material={earthMat} resolution={gfx.earthRes === 8192 ? 8192 : 4096}/></Suspense>
+      )}
       <mesh material={earthMat} scale={radius * 1.035} visible={shown}>
         <sphereGeometry args={[1, 64, 40]} />
       </mesh>
@@ -149,6 +174,7 @@ function AstronautPrim() {
 export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; target?: [number, number, number] }) {
   const { gfx } = useGraphics();
   const sun = useRef<THREE.DirectionalLight>(null);
+  const gl = useThree(s => s.gl);
   const [tx, ty, tz] = target;
   const r = Math.max(2, size * 1.25);
   useEffect(() => {
@@ -167,7 +193,8 @@ export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; targe
     l.shadow.map?.dispose();
     l.shadow.map = null as unknown as THREE.WebGLRenderTarget;
     l.shadow.needsUpdate = true;
-  }, [tx, ty, tz, r, gfx.shadows]);
+    gl.shadowMap.needsUpdate = true;
+  }, [tx, ty, tz, r, gfx.shadows, gl]);
   return (
     <>
       <directionalLight

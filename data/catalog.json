@@ -6039,6 +6039,9 @@
       "isl_bandwidth": {
         "kind": "physics"
       },
+      "isl_terminals": {
+        "kind": "physics"
+      },
       "isl_range": {
         "kind": "physics"
       },

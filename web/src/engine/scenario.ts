@@ -3,6 +3,7 @@
 // Produces budgets and the list of physical limits sorted by how close they are.
 import { stationModeHz, stationTruss } from "./station";
 import type { Catalog, Gpu, Limit, Model, Scenario } from "./types";
+import { requiredTerminals, terminalCount } from "./optical";
 import { evaluateSatellite, type SatelliteResult } from "./satellite";
 import { debrisLossesPerYear, lethalDebrisCm, neighbourDistanceKm } from "./orbit";
 import { find } from "./catalog";
@@ -310,6 +311,9 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     }
   }
   if (nodes > 1) {
+    limits.push(lim("isl_terminals", "Simultaneous optical links per node", "network",
+      requiredTerminals(sc.fleet), terminalCount(sc), "", false,
+      "Each neighbour needs one terminal at both ends. In a ring, nodes link to the previous and next satellites and the two adjacent planes.", false));
     limits.push(lim("isl_range", "Laser link range to neighbour", "network", fleet.neighbour_km, isl.range_km, "km", false,
       `Nearest node is ${fleet.neighbour_km.toFixed(fleet.neighbour_km < 10 ? 2 : 0)} km away; ${isl.name} reaches ~${isl.range_km} km.`));
     const spans = cat.limits.min_cluster_spacing_spans;

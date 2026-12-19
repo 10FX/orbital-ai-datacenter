@@ -1,8 +1,9 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { AdditiveBlending, DoubleSide, Vector2, Vector3 } from "three";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DoubleSide, Vector2, Vector3, type Mesh, type ShaderMaterial } from "three";
 import type { Scenario } from "../../engine/types";
-import { useGlowTexture } from "../earth";
+import { catalog } from "../../engine/catalog";
+import { pulseInterval } from "../../engine/optical";
 import { sightlines } from "./sightlines";
 
 // A constant-pixel ribbon from the actual aperture to the neighbouring node.
@@ -46,49 +47,53 @@ const fragment = /* glsl */ `
     vec2 p = clamp(coord.xy/max(coord.z, 1.e-6), 0., 1.);
     float x = 11. * abs(p.y-.5);
     float pixels = p.x * span;
-    float run = min(span, 1700.);
-    float delta = pixels - (fract(phase)*1.25-.10) * run;
-    float pulse = exp(-abs(delta) * (delta < 0. ? .036 : .25));
-    float glint = exp(-abs(delta)*.36) + .75 * exp(-pixels*.10);
-    float core = exp(-x*x*1.95);
-    float halo = exp(-x*x*.19);
-    float a = core*(.52+.42*pulse) + halo*(.068+.26*pulse) + .45*glint*exp(-x*x*.52);
-    vec3 ruby = mix(vec3(1.,.045,.027),vec3(2.7,.48,.20),pulse);
-    vec3 light = ruby + vec3(1.7,1.3,1.) * (core*glint);
-    gl_FragColor = vec4(light, opacity * min(1.,a) * smoothstep(0.,18.,span));
+    // Just the moving packet: no background stroke or permanent marker.
+    float head = phase * (min(span, 960.) + 28.);
+    float d = pixels - head;
+    if (d < -28. || d > 5.) discard;
+    float trail = smoothstep(-28., 0., d) * (1.-smoothstep(0., 3., d));
+    float core = exp(-x*x*1.65) * trail;
+    float flash = exp(-d*d*.16-x*x*.48);
+    float glow = exp(-x*x*.17) * trail;
+    float intensity = min(1., core + flash + .26*glow);
+    vec3 ruby = vec3(2.4,.035,.012) + vec3(1.8,.74,.36)*flash;
+    gl_FragColor = vec4(ruby, opacity * intensity * smoothstep(0.,12.,span));
     #include <colorspace_fragment>
   }`;
 
 interface Link { start: Vector3; finish: Vector3 }
 
-function Beam({ link, index, size }: { link: Link; index: number; size: number }) {
+function Beam({ link, index, size, interval }: { link: Link; index: number; size: number; interval: number }) {
+  const packet = useRef<Mesh>(null);
+  const material = useRef<ShaderMaterial>(null);
   const uniforms = useMemo(() => ({
     start: { value: link.start }, finish: { value: link.finish },
-    screen: { value: new Vector2() }, phase: { value: index * 0.367 }, opacity: { value: 1 },
-  }), [link, index]);
+    screen: { value: new Vector2() }, phase: { value: 0 }, opacity: { value: 1 },
+  }), [link]);
   const reduced = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
-  const glow = useGlowTexture("#fff7ec", "#ff715b");
-  useEffect(() => () => glow.dispose(), [glow]);
   useFrame(({ clock, camera, size: viewport }) => {
-    uniforms.screen.value.set(viewport.width, viewport.height);
-    if (!reduced) uniforms.phase.value = clock.elapsedTime * 0.32 + index * 0.367;
-    uniforms.opacity.value = Math.min(1, size * 100 / Math.max(1, camera.position.length()));
+    if (!packet.current || !material.current) return;
+    const age = (clock.elapsedTime + index * interval / 4) % interval;
+    const duration = Math.min(0.42, interval * 0.62);
+    packet.current.visible = Number.isFinite(interval) && (reduced || age < duration);
+    if (!packet.current.visible) return;
+    // Fiber owns the live uniforms and may copy scalar values on mount.
+    const live = material.current.uniforms;
+    live.screen.value.set(viewport.width, viewport.height);
+    live.phase.value = reduced ? 0.14 : age / duration;
+    live.opacity.value = Math.min(reduced ? 0.5 : 1, size * 100 / Math.max(1, camera.position.length()));
   });
   return (
-    <group name="isl-signal">
-      <mesh frustumCulled={false} renderOrder={2}>
-        <planeGeometry />
-        <shaderMaterial uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment}
-          side={DoubleSide} forceSinglePass transparent depthWrite={false} toneMapped={false} />
-      </mesh>
-      <sprite position={link.finish} scale={[0.019, 0.019, 1]}>
-        <spriteMaterial sizeAttenuation={false} map={glow} blending={AdditiveBlending} depthWrite={false} toneMapped={false} />
-      </sprite>
-    </group>
+    <mesh name="isl-signal" ref={packet} frustumCulled={false} renderOrder={2}>
+      <planeGeometry />
+      <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment}
+        side={DoubleSide} forceSinglePass transparent depthWrite={false} toneMapped={false} />
+    </mesh>
   );
 }
 
 export function FleetBeams({ scenario, size }: { scenario: Scenario; size: number }) {
+  const interval = pulseInterval(catalog.isl_terminals.find(t => t.id === scenario.satellite.isl)?.gbps ?? 0);
   const scene = useThree(s => s.scene);
   const lines = useMemo(() => sightlines(scenario).filter(l => l.active), [scenario]);
   const [links, setLinks] = useState<Link[]>([]);
@@ -104,5 +109,5 @@ export function FleetBeams({ scenario, size }: { scenario: Scenario; size: numbe
     }
     setLinks(next);
   }, [scene, lines, size]);
-  return <>{links.map((link, i) => <Beam key={i} link={link} index={i} size={size} />)}</>;
+  return <>{links.map((link, i) => <Beam key={i} link={link} index={i} size={size} interval={interval} />)}</>;
 }

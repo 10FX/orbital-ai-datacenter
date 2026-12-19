@@ -100,7 +100,7 @@ export const solarRoughness = () =>
     g.fillStyle = "#b8b8b8";
     g.fillRect(0, 0, s, s);
     solarCells(s, (x, y, w, h) => {
-      g.fillStyle = "#262626";
+      g.fillStyle = "#626262";
       cellPath(g, x, y, w, h, 2.5);
       g.fill();
     });

@@ -1,6 +1,7 @@
 import { Vector3 } from "three";
 import { catalog } from "../../engine/catalog";
 import { fleetSlots, slotPosition } from "../../engine/orbit";
+import { fleetLinkPairs, terminalCount } from "../../engine/optical";
 import { visibleLink } from "../../engine/visibility";
 import type { Scenario } from "../../engine/types";
 
@@ -12,23 +13,16 @@ export function anchorIndex(sc: Scenario) {
 
 /** Optical sight lines in the local frame at the orbital epoch. */
 export function sightlines(sc: Scenario) {
-  const { planes, per_plane: per, layout } = sc.fleet;
+  const { planes, per_plane: per } = sc.fleet;
   const count = planes * per;
-  const terminals = sc.satellite.isl_count;
+  const terminals = terminalCount(sc);
   if (count < 2 || !terminals) return [];
   const slots = fleetSlots(sc, catalog);
-  const cluster = layout === "cluster";
   const origin = anchorIndex(sc);
-  const others = new Set<number>();
-  if (cluster) {
-    if (origin > 0) others.add(origin - 1);
-    if (origin + 1 < count) others.add(origin + 1);
-  } else {
-    if (per > 1) { others.add(origin + 1); others.add(origin + per - 1); }
-    if (planes > 1) {
-      others.add((origin + per) % count);
-      others.add((origin + count - per) % count);
-    }
+  const others: number[] = [];
+  for (const [a,b] of fleetLinkPairs(sc, count)) {
+    if (a === origin) others.push(b);
+    if (b === origin) others.push(a);
   }
   const pos = (i: number, t = 0) => new Vector3(...slotPosition(slots[i], t, catalog));
   const p = pos(origin);
@@ -37,7 +31,7 @@ export function sightlines(sc: Scenario) {
   const z = x.clone().cross(y);
   const range = catalog.isl_terminals.find(t => t.id === sc.satellite.isl)?.range_km ?? 0;
   const horizon = Math.acos(catalog.physics.earth_radius_km / p.length());
-  return [...others].map(i => {
+  return others.map(i => {
     const q = pos(i);
     const active = visibleLink(p.x, p.y, p.z, q.x, q.y, q.z, catalog.physics.earth_radius_km, range);
     const delta = q.sub(p);

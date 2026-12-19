@@ -166,3 +166,15 @@ def test_battery_is_sized_for_its_end_of_life_capacity():
     sc["satellite"]["lifetime_years"] = 1
     young = evaluate_satellite(sc["satellite"], cat)
     assert young["battery"]["eol_share"] > sat["battery"]["eol_share"]
+
+
+@pytest.mark.parametrize(("planes", "per_plane", "needed"), [(1, 2, 1), (2, 23, 3), (4, 23, 4), (12, 47, 4)])
+def test_simultaneous_optical_links(planes, per_plane, needed):
+    sc = ref()
+    sc["fleet"].update(layout="walker", planes=planes, per_plane=per_plane)
+    for count in (needed - 1, needed):
+        sc["satellite"]["isl_count"] = count
+        check = next(limit for limit in evaluate_scenario(sc, CAT)["limits"] if limit["id"] == "isl_terminals")
+        assert check["value"] == needed
+        assert not check["soft"]
+        assert (check["ratio"] > 1) == (count < needed)

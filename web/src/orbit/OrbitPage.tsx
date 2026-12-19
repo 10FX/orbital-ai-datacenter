@@ -5,10 +5,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { catalog, presets, projects } from "../engine/catalog";
+import { requiredTerminals, terminalCount } from "../engine/optical";
 import { evaluateSatellite } from "../engine/satellite";
 import type { ScenarioResult } from "../engine/scenario";
 import type { SatelliteDesign, Scenario } from "../engine/types";
-import { Select, Slider } from "../components/ConfigPanel";
+import { Select, Slider, TerminalBudget } from "../components/ConfigPanel";
 import { listDesigns } from "../app/designs";
 import { autoDetail, autoName, nameFor } from "../app/autoName";
 import { busd, fmt, power, usd } from "../format";
@@ -135,6 +136,7 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
   const int = (v: number) => Math.max(1, Math.round(v));
   const nodes = r?.fleet.nodes ?? total;
   const gap = r?.fleet.neighbour_km ?? 0;
+  const enough = terminalCount(sc) >= requiredTerminals(sc.fleet);
   const linked = nodes <= 1 || (rangeKm > 0 && gap <= rangeKm);
   const PICKS: { l: string; f: Partial<Scenario["fleet"]> }[] = [
     { l: tr("One", "Un seul"), f: { layout: "walker", planes: 1, per_plane: 1 } },
@@ -201,6 +203,7 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
           <span className="og-fleet-link">
             {rangeKm <= 0
               ? tr("No laser terminal: they cannot talk to each other.", "Pas de terminal laser : ils ne peuvent pas se parler.")
+              : !enough ? tr("Not enough terminals for all neighbours.", "Trop peu de terminaux pour relier tous les voisins.")
               : linked
                 ? tr(`Lasers reach ${fmt(rangeKm, 0)} km: neighbours are linked.`, `Les lasers portent à ${fmt(rangeKm, 0)} km : les voisins sont reliés.`)
                 : tr(`Lasers reach only ${fmt(rangeKm, 0)} km: neighbours are out of range. Add satellites per plane.`, `Les lasers ne portent qu'à ${fmt(rangeKm, 0)} km : les voisins sont hors de portée. Ajoutez des satellites par plan.`)}
@@ -228,6 +231,8 @@ function Settings({ g, r, onChange }: { g: Group; r?: ScenarioResult; onChange: 
       <Select label={t.config.orbit} value={s.orbit} options={[{ id: "sso_dawn_dusk", name: t.config.sso }, { id: "inclined", name: t.config.inclined }]} onChange={(v) => sat("orbit", v as SatelliteDesign["orbit"])} />
       <Slider label={t.config.altitude} unit="km" value={s.altitude_km} min={350} max={1500} step={10} onChange={(v) => sat("altitude_km", v)} />
       {s.orbit === "inclined" ? <Slider label={t.config.inclination} unit="°" value={s.inclination_deg} min={0} max={120} onChange={(v) => sat("inclination_deg", v)} /> : null}
+      <TerminalBudget sc={sc} />
+      <Slider label={t.config.terminals} value={s.isl_count} min={0} max={32} onChange={(v) => sat("isl_count", Math.round(v))} />
       <Select label={t.config.laser} value={s.isl} options={items(catalog.isl_terminals)} onChange={(v) => sat("isl", v)} />
       <div className="og-set-h">{tr("Position against the other groups", "Position face aux autres groupes")}</div>
       <Slider label={tr("Along the orbit", "Le long de l'orbite")} unit="°" value={g.phaseDeg} min={0} max={359} onChange={(v) => onChange({ ...g, phaseDeg: v })} />
@@ -627,6 +632,7 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
                   {groups.map((g, i) => {
                     const r = comb.results[i];
                     const range = r.limits.find((l) => l.id === "isl_range");
+                    const ports = r.limits.find(l => l.id === "isl_terminals");
                     const bw = r.limits.find((l) => l.id === "isl_bandwidth");
                     return (
                       <div
@@ -649,6 +655,7 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
                             <span className="muted">{tr("single node", "nœud unique")}</span>
                           ) : (
                             <>
+                              {ports && ports.ratio > 1 && <span style={{color:"var(--bad)"}}>{ports.limit}/{ports.value} {tr("terminals", "terminaux")} · </span>}
                               <span style={{ color: range && range.ratio > 1 ? "var(--bad)" : "var(--ok)" }}>{fmt(r.fleet.neighbour_km, r.fleet.neighbour_km < 10 ? 2 : 0)} / {fmt(groupIsl(g).range_km, 0)} km</span>
                               {bw ? <span style={{ color: bw.ratio > 1 ? "var(--bad)" : "var(--ok)" }}> · {fmt(bw.value, 2)} / {fmt(bw.limit, 2)} Tb/s</span> : null}
                             </>

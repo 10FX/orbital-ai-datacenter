@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { isSavedId } from "../app/designs";
 import { AnimatePresence, motion } from "motion/react";
+import { requiredTerminals, terminalCount } from "../engine/optical";
 import { catalog, presets } from "../engine/catalog";
 import type { SatelliteDesign, Scenario } from "../engine/types";
 import type { ScenarioResult } from "../engine/scenario";
@@ -18,6 +19,18 @@ interface Props {
   top?: ReactNode;
   /** When the design is assembled in orbit: solar wings on each power segment, and the fewest that stay stiff. */
   segmentWings?: { wings: number; needed: number };
+}
+
+export function TerminalBudget({ sc }: { sc: Scenario }) {
+  const need = requiredTerminals(sc.fleet), have = terminalCount(sc);
+  if (!need) return null;
+  return (
+    <p className="fleet-key" role="status" style={have < need ? {color: "var(--bad)"} : undefined}>
+      {tr(`${have} terminals available per node, ${need} needed for simultaneous links.`,
+        `${have} terminaux disponibles par nœud, ${need} nécessaires pour les liaisons simultanées.`)}
+      {have < need && tr(" Add terminals or reduce the number of neighbours.", " Ajoute des terminaux ou réduis le nombre de voisins.")}
+    </p>
+  );
 }
 
 /** A quantity sized by the engine ("Auto") or set by hand. */
@@ -322,8 +335,9 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
         </Group>
 
         <Group title={t.config.fleet} summary={t.config.nodes(nodes)} open={open === "fleet"} onToggle={() => toggle("fleet")}>
+          <TerminalBudget sc={sc} />
           {nodes > 1 && s.isl_count > 0 && <p className="fleet-key">
-            {tr("Light pulses trace optical links in range and above the horizon.", "Les impulsions lumineuses suivent les liaisons optiques à portée et au-dessus de l’horizon.")}
+            {tr("Pulses indicate link speed, only within range and above the horizon.", "Les impulsions indiquent le débit des liaisons à portée et au-dessus de l’horizon.")}
           </p>}
           <Select
             label={t.config.layout}

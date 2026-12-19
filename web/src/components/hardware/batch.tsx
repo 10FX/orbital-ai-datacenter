@@ -27,6 +27,8 @@ class Store {
   groups = new Map<string, Group>();
   /** Bumped whenever a placeholder may have moved; each mesh refreshes when it sees a new stamp. */
   stamp = 1;
+  // All geometry/material batches share one tree. Traverse it once per edit.
+  matricesAt = -1;
   structure = 0;
   onStructure: (() => void) | null = null;
   private pending = false;
@@ -142,7 +144,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     if (!g.geo.boundingSphere) g.geo.computeBoundingSphere();
     return g.geo.boundingSphere?.radius ?? 1;
   }, [g.geo]);
-  useFrame(({ camera }) => {
+  useFrame(({ camera, gl }) => {
     const L = last.current;
     L.frame++;
     // Placeholders moved: refresh now. Camera moved: re-pick levels a few times a second.
@@ -151,7 +153,10 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     const r = root.current;
     if (!r || r.parent?.visible === false) return;
     const fresh = L.stamp !== store.stamp;
-    if (fresh) r.updateWorldMatrix(true, true);
+    if (fresh && store.matricesAt !== store.stamp) {
+      r.updateWorldMatrix(true, true);
+      store.matricesAt = store.stamp;
+    }
     inv.copy(r.matrixWorld).invert();
     const es = g.entries;
     if (fresh) for (let i = 0; i < es.length; i++) {
@@ -190,6 +195,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
         ih.push(i);
       }
     }
+    if (changed) gl.shadowMap.needsUpdate = true;
     if (changed) for (const [m, list] of [[hi, ih], [lo, il]] as const) {
       if (!m) continue;
       m.count = list.length;

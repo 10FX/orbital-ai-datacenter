@@ -4,13 +4,14 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { fleetLinkPairs, pulseInterval } from "../engine/optical";
 import { visibleLink } from "../engine/visibility";
 import { anchorIndex } from "../components/hardware/sightlines";
 import { catalog } from "../engine/catalog";
 import { slotPosition, type OrbitalSlot } from "../engine/orbit";
-import { Fleet, OrbitLines, SUN, fleetLinkPairs } from "../components/GlobeView";
+import { Fleet, OrbitLines, SUN, packetMaterial } from "../components/GlobeView";
 import type { ScenarioResult } from "../engine/scenario";
-import { groupIsl, groupSlots, pairRangeKm, thin, type OrbitGroup } from "./constellation";
+import { groupIsl, groupSlots, pairRangeKm, spareTerminals, thin, type OrbitGroup } from "./constellation";
 import { SatelliteHardware } from "../components/hardware/Satellite";
 import { StationCells } from "../components/hardware/Station";
 import { SUN_DIR } from "../components/hardware/scene";
@@ -44,26 +45,45 @@ function CrossLinks({ groups, slots, timeRef }: { groups: OrbitGroup[]; slots: O
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(Math.max(1, pairs.length) * 6), 3));
+    const periods = pairs.flatMap(({a,b}) => {
+      const dt = pulseInterval(Math.min(groupIsl(groups[a]).gbps, groupIsl(groups[b]).gbps));
+      return [dt, dt];
+    });
+    g.setAttribute("interval", new THREE.Float32BufferAttribute(periods, 1));
     return g;
-  }, [pairs]);
+  }, [pairs, groups]);
   useEffect(() => { last.current = -Infinity; return () => geo.dispose(); }, [geo, few]);
-  const mat = useMemo(() => new THREE.LineBasicMaterial({ color: new THREE.Color(2.2, 2.2, 2.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), []);
+  const mat = useMemo(() => packetMaterial(new THREE.Color(1.0,0.24,0.12)), []);
   useEffect(() => () => mat.dispose(), [mat]);
-  useFrame(() => {
+  const free = useMemo(() => few.map(s => new Uint32Array(s.length)), [few]);
+  useFrame(({clock}) => {
+    mat.uniforms.time.value = clock.elapsedTime;
     const t = timeRef.current;
     if (!pairs.length || t === last.current) return;
     last.current = t;
     const pos = few.map((s) => s.map((x) => slotPosition(x, t, catalog)));
     const arr = geo.attributes.position.array as Float32Array;
+    free.forEach((ports,i) => ports.fill(spareTerminals(groups[i])));
+    arr.fill(0);
     pairs.forEach(({ a, b, range }, k) => {
-      let best = Infinity, pa = pos[a][0], pb = pos[b][0];
-      for (const p of pos[a]) for (const q of pos[b]) {
-        const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
-        if (d < best && visibleLink(...p, ...q, R, range)) { best = d; pa = p; pb = q; }
+      let best = Infinity, ia = -1, ib = -1;
+      for (let i=0; i<pos[a].length; i++) {
+        if (!free[a][i]) continue;
+        const p = pos[a][i];
+        for (let j=0; j<pos[b].length; j++) {
+          if (!free[b][j]) continue;
+          const q = pos[b][j];
+          const d = (p[0]-q[0])**2 + (p[1]-q[1])**2 + (p[2]-q[2])**2;
+          if (d < best && visibleLink(...p, ...q, R, range)) { best = d; ia = i; ib = j; }
+        }
       }
-      const on = Math.sqrt(best) <= range;
-      const v = on ? [pa[0], pa[1], pa[2], pb[0], pb[1], pb[2]] : [0, 0, 0, 0, 0, 0];
-      for (let i = 0; i < 6; i++) arr[k * 6 + i] = v[i] / R;
+      if (ia < 0) return;
+      free[a][ia]--;
+      free[b][ib]--;
+      for (let i=0; i<3; i++) {
+        arr[k*6+i] = pos[a][ia][i]/R;
+        arr[k*6+i+3] = pos[b][ib][i]/R;
+      }
     });
     geo.attributes.position.needsUpdate = true;
   });
@@ -229,7 +249,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
 }) {
   const timeRef = useRef(clock.current.vis);
   const slots = useMemo(() => groups.map((g) => groupSlots(g).slice(0, MAX_PER_GROUP)), [groups]);
-  const linkPairs = useMemo(() => groups.map((g, i) => fleetLinkPairs(g.scenario, slots[i].length, results[i]?.fleet.neighbour_km ?? 0)), [groups, slots, results]);
+  const linkPairs = useMemo(() => groups.map((g, i) => fleetLinkPairs(g.scenario, slots[i].length)), [groups, slots]);
   const posRefs = useMemo(() => groups.map(() => ({ current: null as Float32Array | null })), [groups]);
   const [frame] = useState(() => localFrame(slots[0]?.[anchorIndex(groups[0].scenario)]));
   const position = useMemo(() => new THREE.Vector3(), []);
@@ -266,7 +286,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
         const r = results[i];
         const bw = r?.limits.find((l) => l.id === "isl_bandwidth");
         const range = r?.limits.find((l) => l.id === "isl_range");
-        const ok = (!bw || bw.ratio <= 1) && (!range || range.ratio <= 1);
+        const ok = !r?.limits.some(l => l.id === "isl_terminals" && l.ratio > 1) && (!bw || bw.ratio <= 1) && (!range || range.ratio <= 1);
         const warn = looks?.[i]?.tone === "warn";
         return (
           <group key={g.key}>
@@ -274,6 +294,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
             <Fleet
               key={shown[i].length ? "on" : "off"}
               slots={shown[i]}
+              gbps={groupIsl(g).gbps}
               rangeKm={groupIsl(g).range_km}
               hideFirst={following && focus === i}
               timeRef={timeRef}

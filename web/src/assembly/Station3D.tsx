@@ -3,7 +3,8 @@
 // points at the Earth (gravity-gradient attitude), modules hang on either side of it (±X),
 // solar wings open along the track facing the sun, radiator wings open edge-on to it.
 import { Detailed } from "@react-three/drei";
-import { useMemo, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { memo, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
 import { FleetBeams } from "../components/hardware/FleetBeams";
@@ -17,7 +18,7 @@ import KeyFly from "../components/KeyFly";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
 import { KitProvider, KitScope, useKit, useMat } from "../components/hardware/kit";
 import { Batch } from "../components/hardware/batch";
-import { BatteryOru, Box, Copv, Cyl, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
+import { BatteryOru, Box, Copv, Cyl, Plane, Unit, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
 import { SatelliteHardware, satLayout } from "../components/hardware/Satellite";
 import { ADAPTER, DRIVE_OFFSET, PALLET_GAP, palletLayout, serviceLayout, wingStation } from "./interfaces";
 import { BerthingPort, PalletRails, WingMount } from "./Mounts";
@@ -82,6 +83,30 @@ export function Truss({ length, width, bay, odMm, look }: { length: number; widt
     </>
   );
 }
+
+// Keep the full lattice for approaching the truss, including the cross truss.
+// At overview scale each tube is a fraction of a pixel across.
+const AdaptiveTruss = memo(function AdaptiveTruss(props: Parameters<typeof Truss>[0]) {
+  const ref = useRef<THREE.Group>(null);
+  const local = useMemo(() => new THREE.Vector3(), []);
+  const [close, setClose] = useState(false);
+  const { width, length, look } = props;
+  useFrame(({camera}) => {
+    if (!ref.current) return;
+    for (let parent: THREE.Object3D | null = ref.current; parent; parent = parent.parent) if (!parent.visible) return;
+    ref.current.worldToLocal(local.copy(camera.position));
+    const dy = Math.max(0, Math.abs(local.y)-length/2);
+    const next = local.x**2 + dy**2 + local.z**2 < (close ? 300 : 240)**2;
+    if (close !== next) setClose(next);
+  });
+  return (
+    <group ref={ref}>
+      {close ? <Truss {...props}/> : [-1,1].flatMap(x => [-1,1].map(z => (
+        <Box key={x+"_"+z} k="truss" look={look} size={[0.16,length,0.16]} position={[x*width/2,0,z*width/2]}/>
+      )))}
+    </group>
+  );
+});
 
 /** Module body: a cylinder along the truss with a quarter cut away (towards +Z) to show what is inside. */
 export function Shell({ r, len, cutaway=true }: { r: number; len: number; cutaway?:boolean }) {
@@ -440,21 +465,107 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
 
 interface Hover { extra: string; scope: string | null; x: number; y: number }
 
+// Distant view uses the very same module centres, deployed dimensions, mast
+// offsets and face orientations. It never mounts the internals or hinge meshes.
+const DetailModule = memo(ModuleModel);
+const DetailLines = memo(Lines);
+const openHull = () => new THREE.CylinderGeometry(1,1,1,12,1,true,Math.PI/4,Math.PI*1.5);
+const OverviewModule = memo(function OverviewModule({ cutaway, m, width, yC }: { cutaway: boolean; m: ModuleResult; width: number; yC: number }) {
+  const r = m.body_radius_m, len = m.body_len_m;
+  const root = width / 2 + WING_MAST;
+  const solar = m.kind === "power";
+  const l = m.wing_len_m, w = m.wing_width_m;
+  const isPallet = m.mount === "truss";
+  const x = m.side * (width / 2 + (isPallet ? PALLET_GAP + r : ADAPTER + len / 2));
+  return (
+    <KitScope value={m.uid}>
+      <Hov k="structure" extra={kindName(m.kind)} position={[0, yC, 0]}>
+        {isPallet ? (
+          <Box k="structure" look={solar ? "whitePaint" : "aluminium"} position={[x,0,0]} size={[2*r,len,width*0.96]} />
+        ) : (
+          <>
+            <group position={[x,0,0]} rotation={[0,0,-m.side*Math.PI/2]}>
+              {cutaway ? (
+                <>
+                  <Unit k="structure" look="whitePaint" geoKey="station-open" make={openHull} scale={[r,len,r]}/>
+                  <ComputeFar r={r} len={len}/>
+                </>
+              ) : <Cyl k="structure" look="whitePaint" r={r} h={len} seg={12}/>}
+            </group>
+            <Box k="structure" look="aluminium" size={[ADAPTER,r,r]} position={[m.side*(width+ADAPTER)/2,0,0]} />
+          </>
+        )}
+        {Array.from({ length: m.wing_pairs }, (_, j) => (
+          <group key={j} position={[0,wingStation(j,m.wing_pairs,w),0]}>
+            <Box k="structure" look="aluminium" size={[0.38,0.38,2*(root+0.6)]} />
+            {[-1,1].map(side => {
+              const z = side * (root + (solar ? DRIVE_OFFSET+0.35 : 0.6) + l/2);
+              return solar ? (
+                <group key={side} position={[0,0,z]}>
+                  <Plane k="solar" look="solarOverview" size={[l,w]} rotation={[0,Math.PI/2,0]} repeat={[l,w]} />
+                  <Plane k="solar" look="solarBack" size={[l,w]} rotation={[0,-Math.PI/2,0]} repeat={[l,w]} />
+                </group>
+              ) : (
+                <Box key={side} k="radiators" look="whitePaint" size={[w,0.035,l]} position={[0,0,z]} />
+              );
+            })}
+          </group>
+        ))}
+      </Hov>
+    </KitScope>
+  );
+});
+
+// Camera distances in truss space include both wing tips. Hysteresis avoids
+// repeatedly mounting equipment at the boundary. Admit one module per tick.
+function useTrussDetail(r: AssemblyResult, enabled: boolean) {
+  const root = useRef<THREE.Group>(null);
+  const local = useMemo(() => new THREE.Vector3(), []);
+  const elapsed = useRef(0);
+  const [detail, setDetail] = useState<number[]>([]);
+  useFrame(({camera}, dt) => {
+    const group = root.current;
+    if (!enabled || !group || (elapsed.current += dt) < 0.15) return;
+    elapsed.current = 0;
+    for (let parent: THREE.Object3D | null = group; parent; parent = parent.parent) if (!parent.visible) return;
+    group.worldToLocal(local.copy(camera.position));
+    const near: {i: number; d: number}[] = [];
+    r.modules.forEach((m, i) => {
+      const dx = Math.max(0, Math.abs(local.x) - Math.max(m.body_len_m, m.wing_width_m));
+      const dy = Math.max(0, Math.abs(local.y - (r.com.x - m.x_m)) - Math.max(m.body_len_m/2, m.wing_pairs*(m.wing_width_m+1)/2));
+      const dz = Math.max(0, Math.abs(local.z) - m.wing_len_m - WING_MAST - 2);
+      const d = dx*dx + dy*dy + dz*dz;
+      if (d < (detail.includes(i) ? 135 : 105) ** 2) near.push({i,d});
+    });
+    const wanted = near.sort((a,b) => a.d-b.d).slice(0,6).map(x=>x.i);
+    const next = detail.filter(i => wanted.includes(i));
+    const add = wanted.find(i => !detail.includes(i));
+    if (add !== undefined) next.push(add);
+    if (add !== undefined || next.length !== detail.length) setDetail(next);
+  });
+  return {root, detail};
+}
+
 /** One truss with its lines and modules, in the truss frame (core at the origin). */
-export function TrussBody({ a, r, cutaway=false, installed=r.modules.length }: { a: Assembly; r: AssemblyResult; cutaway?:boolean; installed?:number }) {
+export function TrussBody({ a, r, cutaway=false, installed=r.modules.length, adaptive=false }: { adaptive?:boolean; a: Assembly; r: AssemblyResult; cutaway?:boolean; installed?:number }) {
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
   const comX = r.com.x;
+  const { root, detail } = useTrussDetail(r, adaptive);
+  const Spine = adaptive ? AdaptiveTruss : Truss;
   return (
-    <>
+    <group ref={root}>
       {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
       <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`} position={[0, comX - r.length_m / 2, 0]}>
-        <Truss length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
+        <Spine length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
       </Hov>
-      <Lines r={r} comX={comX} width={truss.width_m} installed={installed}/>
-      {r.modules.slice(0,installed).map((m, i) => (
-        <ModuleModel cutaway={cutaway} key={m.uid} def={a.modules[i]} m={m} a={a} yC={comX - m.x_m} width={truss.width_m} />
+      {(!adaptive || detail.length > 0) && <DetailLines r={r} comX={comX} width={truss.width_m} installed={installed}/>}
+      {r.modules.slice(0,installed).map((m, i) =>
+        adaptive && !detail.includes(i) && m.kind !== "comms" && m.kind !== "cell" ? (
+          <OverviewModule cutaway={cutaway} key={m.uid} m={m} width={truss.width_m} yC={comX - m.x_m} />
+        ) : (
+          <DetailModule cutaway={cutaway} key={m.uid} def={a.modules[i]} m={m} a={a} yC={comX - m.x_m} width={truss.width_m} />
       ))}
-    </>
+    </group>
   );
 }
 
@@ -502,13 +613,13 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
             <group rotation={inertial ? [Math.PI / 2, 0, 0] : [0, 0, 0]}>
             {items.map((it, i) => (
               <group key={i} position={[0, -coreYOf(it.r), zOf(i)]}>
-                <TrussBody cutaway={cutaway} a={it.a} r={it.r} />
+                <TrussBody adaptive cutaway={cutaway} a={it.a} r={it.r} />
               </group>
             ))}
             {n > 1 ? (
               <Hov k="truss" extra={tr(`Cross truss joining ${n} parallel trusses at their cores · ${fmt((n - 1) * pitch, 0)} m`, `Poutre transversale reliant ${n} poutres parallèles à leurs cœurs · ${fmt((n - 1) * pitch, 0)} m`)} position={[0, 0, 0]}>
                 <group rotation={[Math.PI / 2, 0, 0]}>
-                  <Truss length={(n - 1) * pitch} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
+                  <AdaptiveTruss length={(n - 1) * pitch} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
                 </group>
               </Hov>
             ) : null}

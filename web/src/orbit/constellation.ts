@@ -2,6 +2,7 @@
 // scenario evaluated by the engine; this module only adds what happens between
 // groups: where they are, whether their lasers reach each other, and how much a
 // training run gains by linking them. UI layer on top of the twin engines.
+import { requiredTerminals, terminalCount } from "../engine/optical";
 import { visibleLink } from "../engine/visibility";
 import { catalog, find } from "../engine/catalog";
 import { fleetSlots, slotPosition, type OrbitalSlot } from "../engine/orbit";
@@ -28,8 +29,12 @@ export function groupSlots(g: OrbitGroup): OrbitalSlot[] {
 export const groupIsl = (g: OrbitGroup) => find(catalog.isl_terminals, g.scenario.satellite.isl);
 
 /** Laser range between two groups: the shorter of the two terminals, none if either has no terminal. */
+export function spareTerminals(g: OrbitGroup) {
+  return Math.max(0, terminalCount(g.scenario) - requiredTerminals(g.scenario.fleet));
+}
+
 export function pairRangeKm(a: OrbitGroup, b: OrbitGroup): number {
-  if (a.scenario.satellite.isl_count === 0 || b.scenario.satellite.isl_count === 0) return 0;
+  if (!spareTerminals(a) || !spareTerminals(b)) return 0;
   return Math.min(groupIsl(a).range_km, groupIsl(b).range_km);
 }
 
@@ -112,7 +117,7 @@ export function combine(groups: OrbitGroup[], cs: Contact[]): Combined {
   // A group trains on its own only if it has a training time and its nodes can reach each
   // other by laser (an out-of-range group cannot run its internal sync or DiLoCo).
   const canTrain = (i: number) =>
-    !!results[i].workload.train_days && !results[i].limits.some((l) => l.id === "isl_range" && l.ratio > 1);
+    !!results[i].workload.train_days && !results[i].limits.some((l) => (l.id === "isl_range" || l.id === "isl_terminals") && l.ratio > 1);
   const days = clusters.map((cl) => {
     // Each group keeps its own internal training; linked groups add their rates as DiLoCo
     // replicas, paying the extra replica penalty for the larger total.

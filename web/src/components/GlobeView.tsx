@@ -6,6 +6,7 @@ import { OrbitControls, Stars } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
+import { fleetLinkPairs, pulseInterval } from "../engine/optical";
 import { visibleLink } from "../engine/visibility";
 import { fleetSlots, slotPosition, type OrbitalSlot } from "../engine/orbit";
 import type { ScenarioResult } from "../engine/scenario";
@@ -126,31 +127,41 @@ const nodeFragment = /* glsl */ `
     gl_FragColor = vec4(vColor * (core * 2.4 + halo * 0.7), 1.0);
   }`;
 
-// Laser links: a dim beam with bright pulses running from node to node.
-const linkVertex = /* glsl */ `
-  #include <common>
-  #include <logdepthbuf_pars_vertex>
-  attribute float along;
-  varying float vAlong;
-  void main() {
-    vAlong = along;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    #include <logdepthbuf_vertex>
-  }`;
-const linkFragment = /* glsl */ `
-  #include <logdepthbuf_pars_fragment>
-  uniform vec3 color;
-  uniform float time;
-  varying float vAlong;
-  void main() {
-    float p = fract(vAlong * 3.0 - time * 0.9);
-    float pulse = smoothstep(0.78, 0.97, p) * smoothstep(1.0, 0.97, p);
-    #include <logdepthbuf_fragment>
-    gl_FragColor = vec4(color * (0.55 + pulse * 3.0), 1.0);
-  }`;
+// Two vertices per segment. The per-link offset keeps large fleets from
+// flashing in unison, and no part of the link is lit between transmissions.
+export function packetMaterial(color: THREE.Color) {
+  return new THREE.ShaderMaterial({
+    uniforms: { color: { value: color }, time: { value: 0 }, reduced: { value: matchMedia("(prefers-reduced-motion: reduce)").matches } },
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute float interval;
+      uniform float time;
+      uniform bool reduced;
+      varying float delta;
+      void main() {
+        float age = mod(time + interval * fract(float(gl_VertexID / 2) * 0.618034), interval);
+        float head = reduced ? 0.42 : age / min(0.42, interval * 0.62);
+        delta = head - float(gl_VertexID % 2);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      uniform vec3 color;
+      varying float delta;
+      void main() {
+        if (delta < -0.02 || delta > 0.14) discard;
+        float pulse = smoothstep(-0.02,0.,delta)*(1.-smoothstep(0.,0.14,delta));
+        #include <logdepthbuf_fragment>
+        gl_FragColor = vec4(color * 2.8 * pulse, 1.);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
 
-export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true, posOut, rangeKm = Infinity, hideFirst = false }: {
-  rangeKm?: number; hideFirst?: boolean;
+export function Fleet({ gbps, slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true, posOut, rangeKm = Infinity, hideFirst = false }: {
+  rangeKm?: number; hideFirst?: boolean; gbps: number;
   slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][]; linkColor?: string;
   /** Sunlit node colour (RGB, may exceed 1 for glow). */
   tint?: number[];
@@ -180,11 +191,10 @@ export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkC
   const links = useMemo(() => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linkPairs.length * 6), 3));
-    const along = new Float32Array(linkPairs.length * 2);
-    for (let k = 0; k < linkPairs.length; k++) along[k * 2 + 1] = 1;
-    g.setAttribute("along", new THREE.BufferAttribute(along, 1));
+    const intervals = new Float32Array(linkPairs.length * 2).fill(pulseInterval(gbps));
+    g.setAttribute("interval", new THREE.BufferAttribute(intervals, 1));
     return g;
-  }, [linkPairs]);
+  }, [linkPairs, gbps]);
   useEffect(() => () => {
     nodes.dispose();
     links.dispose();
@@ -203,18 +213,7 @@ export function Fleet({ slots, timeRef, speed, linkOk, station, linkPairs, linkC
       }),
     [size, dpr],
   );
-  const linkMat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { color: { value: new THREE.Color(linkColor ?? (linkOk ? "#2cff9a" : "#ff3b55")) }, time: { value: 0 } },
-        vertexShader: linkVertex,
-        fragmentShader: linkFragment,
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    [linkOk, linkColor],
-  );
+  const linkMat = useMemo(() => packetMaterial(new THREE.Color(linkColor ?? (linkOk ? "#2cff9a" : "#ff3b55"))), [linkOk, linkColor]);
   const lit = tint ?? (station ? [1.6, 1.25, 0.6] : [1.1, 1.15, 1.3]);
   const dark = [0.5, 0.12, 0.1];
   // A paused or transitioning fleet only animates the shader pulses.
@@ -286,28 +285,6 @@ export function Intro({ from, to }: { from: THREE.Vector3; to: THREE.Vector3 }) 
   return null;
 }
 
-/** In-plane ring links + links to the same index in the next plane (if within range). */
-export function fleetLinkPairs(scenario: Scenario, count: number, _neighbourKm: number): [number, number][] {
-  const pairs: [number, number][] = [];
-  if (scenario.satellite.isl_count === 0 || count < 2) return pairs;
-  const { planes, per_plane, layout } = scenario.fleet;
-  const idx = (p: number, j: number) => p * per_plane + j;
-  if (layout === "cluster") {
-    for (let i = 0; i + 1 < count; i++) pairs.push([i, i + 1]);
-    return pairs;
-  }
-  for (let p = 0; p < planes; p++) {
-    for (let j = 0; j < per_plane; j++) {
-      if (per_plane > 1 && (per_plane > 2 || j === 0)) pairs.push([idx(p, j), idx(p, (j + 1) % per_plane)]);
-      if (planes > 1 && scenario.satellite.isl_count >= (per_plane > 1 ? 4 : 1)) {
-        const q = (p + 1) % planes;
-        if (q !== 0 || planes > 2) pairs.push([idx(p, j), idx(q, j)]);
-      }
-    }
-  }
-  return pairs.filter(([a, b]) => a < count && b < count);
-}
-
 const CAM_FROM = new THREE.Vector3(5.5, 3.2, 8);
 const CAM_TO = new THREE.Vector3(0.4, 1.25, 3.9);
 const CAM_HERO = new THREE.Vector3(1.6, 1.25, 3.9);
@@ -333,10 +310,11 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
   const slots = useMemo(() => allSlots.slice(0, MAX_DRAWN), [allSlots]);
   const bw = result.limits.find((l) => l.id === "isl_bandwidth");
   const range = result.limits.find((l) => l.id === "isl_range");
-  const linkOk = (!bw || bw.ratio <= 1) && (!range || range.ratio <= 1);
+  const laser = catalog.isl_terminals.find(t => t.id === scenario.satellite.isl);
+  const linkOk = !result.limits.some(l => l.id === "isl_terminals" && l.ratio > 1) && (!bw || bw.ratio <= 1) && (!range || range.ratio <= 1);
   const station = scenario.node.type === "station";
 
-  const linkPairs = useMemo(() => fleetLinkPairs(scenario, slots.length, result.fleet.neighbour_km), [scenario, slots.length, result.fleet.neighbour_km]);
+  const linkPairs = useMemo(() => fleetLinkPairs(scenario, slots.length), [scenario, slots.length]);
 
   const o = result.sat.orbit;
   return (
@@ -353,7 +331,7 @@ export default function GlobeView({ scenario, result, variant = "full", speed: s
         </Suspense>
         <Atmosphere />
         <OrbitLines slots={slots} />
-        <Fleet slots={slots} timeRef={timeRef} speed={speed} linkOk={linkOk} station={station} rangeKm={catalog.isl_terminals.find(t => t.id === scenario.satellite.isl)?.range_km ?? 0} linkPairs={linkPairs} linkColor={hero ? "#9cc3ff" : undefined} />
+        <Fleet gbps={laser?.gbps ?? 0} slots={slots} timeRef={timeRef} speed={speed} linkOk={linkOk} station={station} rangeKm={laser?.range_km ?? 0} linkPairs={linkPairs} linkColor={hero ? "#9cc3ff" : undefined} />
         <Intro from={CAM_FROM} to={hero ? CAM_HERO : CAM_TO} />
         <OrbitControls makeDefault enablePan={false} enableZoom={!hero} enableDamping minDistance={1.25} maxDistance={12} autoRotate={spin} autoRotateSpeed={hero ? 0.25 : 0.35} onStart={() => setSpin(false)} />
         <Effects bloom={1.1} threshold={0.75} />

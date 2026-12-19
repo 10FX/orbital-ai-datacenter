@@ -23,7 +23,7 @@ export function flatten(sc: Scenario): Scenario {
     // Every module brings its own laser terminals and thrusters: the merged satellite keeps them all.
     satellite: {
       ...s, gpu_count: s.gpu_count * cells, solar_kw: times(s.solar_kw), radiator_m2: times(s.radiator_m2), battery_kwh: times(s.battery_kwh),
-      isl_count: s.isl_count * cells, thruster_count: s.thruster_count * cells,
+      isl_count: Math.round(s.isl_count * cells), thruster_count: s.thruster_count * cells,
     },
   };
 }
@@ -51,7 +51,9 @@ export function asAssembled(sc: Scenario): Scenario {
     node: { type: "station", cells },
     satellite: {
       ...s, gpu_count: Math.max(1, Math.round(s.gpu_count / cells)), solar_kw: per(s.solar_kw), radiator_m2: per(s.radiator_m2), battery_kwh: per(s.battery_kwh),
-      isl_count: s.isl_count > 0 ? each(s.isl_count) : 0, thruster_count: s.thruster_count > 0 ? each(s.thruster_count) : 0,
+      // Exact per-cell average for mass, power and bandwidth. Rounding up
+      // here used to give a 200-cell station at least 200 laser terminals.
+      isl_count: s.isl_count / cells, thruster_count: s.thruster_count > 0 ? each(s.thruster_count) : 0,
       // A ~100 kW module flies a few wings; the builder's count is per power segment of the whole station.
       solar_wings: Math.min(s.solar_wings, MAX_WINGS),
     },

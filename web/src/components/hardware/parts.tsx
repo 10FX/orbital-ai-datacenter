@@ -89,7 +89,7 @@ function blanketGeometry(sign: number) {
     const x = p.getX(i), y = p.getY(i);
     const bow = 0.03 * (1 - 4 * y * y);
     const u = -sign*x; // back fabric is rotated 180 degrees relative to the cells
-    const ripple = 0.006 * Math.sin(y * Math.PI * 7 + 1.3) * Math.sin(u * Math.PI * 9) + 0.004 * Math.sin(u * Math.PI * 23 + y * 4);
+    const ripple = 0.0025 * Math.sin(y * Math.PI * 7 + 1.3) * Math.sin(u * Math.PI * 9) + 0.0015 * Math.sin(u * Math.PI * 13 + y * 4);
     p.setZ(i, sign * (bow + ripple));
   }
   g.computeVertexNormals();
@@ -467,7 +467,7 @@ export function SolarWing({ length, width, extra }: { length: number; width: num
       </group>)}
       {/* flat copper harness along both edges, carrying each string's current to the root */}
       {[-1, 1].map((s) => (
-        <Box key={`h${s}`} k="solar" look="copper" size={[0.012, 0.07, length]} position={[0.01, s * (hw - 0.035), z]} />
+        <Box key={`h${s}`} k="solar" look="solarBusbar" size={[0.012, 0.07, length]} position={[0.01, s * (hw - 0.035), z]} />
       ))}
       {/* slit-tube composite booms, each with its deployment canister at the root */}
       {[-1, 1].map((s) => (

@@ -19,6 +19,7 @@ export interface MatDef {
   bumpScale?: number;
   /** Cover glass: a clear coat over the base (solar cells). */
   clearcoat?: number;
+  envMapIntensity?: number;
   clearcoatRoughness?: number;
   /** Closed thin boxes (blankets, panels): draw front faces only, so the far face never shows through. */
   front?: boolean;
@@ -79,7 +80,7 @@ export class Kit {
         metalness: d.metalness ?? 0.3,
         roughness: d.roughness ?? 0.6,
         side: d.front ? THREE.FrontSide : THREE.DoubleSide,
-        envMapIntensity: 0.9,
+        envMapIntensity: d.envMapIntensity ?? 0.9,
         transparent: d.opacity !== undefined,
         opacity: d.opacity ?? 1,
       };
@@ -171,7 +172,11 @@ export const LOOKS = {
   glass: { color: "#1a2333", metalness: 0.9, roughness: 0.08 },
   batteryCase: { color: "#5a616d", metalness: 0.55, roughness: 0.5 },
   // Cover glass over the cells: a clear coat that catches the sun, satin metal under it.
-  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.6, clearcoat: 1, clearcoatRoughness: 0.04, metalness: 0.45, roughness: 1, color: "#e1e9ff", front: true },
+  solarCells: { map: solarTexture, roughnessMap: solarRoughness, bumpMap: solarHeight, bumpScale: 0.035, clearcoat: 0.22, clearcoatRoughness: 0.33, envMapIntensity: 0.46, metalness: 0.2, roughness: 1, color: "#e1e9ff", front: true },
+  // At overview distances a pixel covers many cells. Use the filtered colour
+  // with a single broad specular lobe instead of sampling relief and glass.
+  solarOverview: { map: solarTexture, color: "#e1e9ff", metalness: 0.2, roughness: 0.43, envMapIntensity: 0.46, front: true },
+  solarBusbar: { color: "#b57950", metalness: 0.58, roughness: 0.54, envMapIntensity: 0.45 },
   blanketTape: { color:"#b3915b", metalness:0.36, roughness:0.54 },
   solarBack: { map: solarBackTexture, metalness: 0.15, roughness: 0.6, color: "#ffffff", front: true },
   // Z-93 white paint is a matte, almost perfectly diffuse coating.

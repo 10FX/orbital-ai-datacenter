@@ -32,7 +32,7 @@ function FpsProbe() {
 function ShadowFlags({ on }: { on: boolean }) {
   const scene = useThree((s) => s.scene);
   const tick = useRef(0);
-  useFrame(() => {
+  useFrame(({gl}) => {
     if (tick.current++ % 30 !== 0) return;
     scene.traverseVisible((o) => {
       const m = o as THREE.Mesh;
@@ -41,7 +41,7 @@ function ShadowFlags({ on }: { on: boolean }) {
       const first = Array.isArray(mat) ? mat[0] : mat;
       const lit = !!first && (first as THREE.MeshStandardMaterial).isMeshStandardMaterial && !first.transparent;
       const want = on && lit;
-      if (m.castShadow !== want) m.castShadow = want;
+      if (m.castShadow !== want) { m.castShadow = want; gl.shadowMap.needsUpdate = true; }
       if (m.receiveShadow !== want) m.receiveShadow = want;
     });
   });

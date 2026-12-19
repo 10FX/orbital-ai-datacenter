@@ -488,6 +488,22 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             _lim("isl_bandwidth", "Laser link bandwidth per node", "network", required / 1000, provided / 1000, "Tbit/s", True, note)
         )
     if nodes > 1:
+        # One terminal per distinct neighbour, including adjacent orbital planes.
+        f = sc["fleet"]
+        ports = min(2, nodes - 1) if f["layout"] == "cluster" else min(2, f["per_plane"] - 1) + min(2, f["planes"] - 1)
+        limits.append(
+            _lim(
+                "isl_terminals",
+                "Simultaneous optical links per node",
+                "network",
+                ports,
+                round(s["isl_count"] * cells),
+                "",
+                False,
+                "Each neighbour needs one terminal at both ends.",
+                False,
+            )
+        )
         limits.append(
             _lim(
                 "isl_range",

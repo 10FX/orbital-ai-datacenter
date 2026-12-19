@@ -23,3 +23,13 @@ test("single-launch satellites are left alone", () => {
     if (asAssembled(f).node.type === "satellite") expect(b.workload.train_days ?? -1).toBeCloseTo(r.workload.train_days ?? -1, 3);
   }
 });
+
+test("splitting a large design never invents optical terminals", () => {
+  const sc = flatten(structuredClone(presets.find(p => p.id === "hybrid_diloco")!));
+  sc.satellite.isl_count = 3;
+  const assembled = asAssembled(sc);
+  expect(assembled.node.cells).toBeGreaterThan(3);
+  expect(flatten(assembled).satellite.isl_count).toBe(3);
+  const terminal = catalog.isl_terminals.find(t => t.id === sc.satellite.isl)!;
+  expect(evaluateScenario(assembled, catalog).node.isl_gbps).toBeCloseTo(3 * terminal.gbps);
+});

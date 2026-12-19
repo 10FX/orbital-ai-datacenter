@@ -205,7 +205,9 @@ function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StagePr
     const show = !!ship && (mode === "ship" || moving) && camera.position.length() < ship.size * 240 + 200;
     // The local shadow frustum only covers the builder. Keep the existing
     // shadow map allocated during travel, without rendering it at globe scale.
-    gl.shadowMap.autoUpdate = show;
+    // Camera motion alone does not move the hardware relative to the sun.
+    gl.shadowMap.autoUpdate = false;
+    if (show && (entering || !hardware.current?.visible)) gl.shadowMap.needsUpdate = true;
     if (hardware.current) {
       hardware.current.visible = show;
       hardware.current.matrixWorldAutoUpdate = show;
