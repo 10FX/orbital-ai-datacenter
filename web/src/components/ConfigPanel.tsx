@@ -200,7 +200,6 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
       </div>
       )}
 
-      <div className="eyebrow pad">{t.config.design}</div>
       <div className="groups">
         <Group title={t.config.compute} summary={`${s.gpu_count} × ${short(gpu.name).split(" ").slice(-1)[0]}`} open={open === "compute"} onToggle={() => toggle("compute")}>
           <Select label={t.config.gpu} value={s.gpu} options={items(catalog.gpus)} onChange={(v) => sat("gpu", v)} />

@@ -78,7 +78,6 @@ export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyRes
 
       {tab === "limits" ? (
         <div className="tab">
-          <div className="tab-intro">{tr("Every check, tightest first. Hover one to read what it means.", "Toutes les vérifications, la plus serrée d'abord. Survolez-en une pour lire ce qu'elle veut dire.")}</div>
           {sorted.map((c) => {
             const digits = Math.abs(c.limit) < 0.1 ? 4 : Math.abs(c.limit) < 10 ? 2 : 0;
             const u = c.unit === "hits/yr" ? tr("hits/yr", "impacts/an") : c.unit === "wings" ? tr("wings", "ailes") : c.unit;
@@ -106,7 +105,6 @@ export function AssemblyResults({ r, a, hover, onHover, note }: { r: AssemblyRes
         </div>
       ) : (
         <div className="tab">
-          <div className="tab-intro">{tr(`Where the ${mass(r.mass.total)} go. Hover a module kind to find it in 3D.`, `Où vont les ${mass(r.mass.total)}. Survolez un type de module pour le trouver en 3D.`)}</div>
           <div className="stack">
             {rows.map((x) => <div key={x.id} style={{ width: `${(x.kg / total) * 100}%`, background: x.color, opacity: hoverKind && x.kind !== hoverKind ? 0.25 : 1 }} />)}
           </div>
