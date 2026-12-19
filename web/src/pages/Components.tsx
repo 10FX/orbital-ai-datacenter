@@ -9,8 +9,7 @@ import { noteOf } from "../i18n/notes";
 import { tr } from "../i18n/tr";
 import { CATEGORIES, GROUPS, SYSTEMS, type Category, type Group, type Item } from "./componentSpecs";
 import { heritageOf, MaturityBlock, MaturityTag, SourceList, STATUS_ORDER, statusLabel } from "./Maturity";
-import { ProvLegend, ProvSource, ProvTag, provLabel, valueProvenance } from "./ProvenanceTag";
-import { provenanceCounts } from "../engine/provenance";
+import { ProvLegend, ProvSource, ProvTag, valueProvenance } from "./ProvenanceTag";
 import type { Evidence } from "../engine/types";
 import "../app/app.css";
 import "./components.css";
@@ -21,7 +20,7 @@ type Open = { cat: Category; item: Item } | null;
 /** "≈" on a card value that is estimated or speculative; the sheet names the status of every value. */
 function Approx({ cat, item, k }: { cat: Category; item: Item; k: string }) {
   const p = valueProvenance(`${cat.list}.${item.id}`, item, k);
-  return p && (p.status === "estimated" || p.status === "speculative") ? <span className="approx">≈</span> : null;
+  return p && (p.status === "estimated" || p.status === "speculative") ? <span className="approx" title={tr("Estimated or speculative value: open the part for its source", "Valeur estimée ou spéculative : ouvrez la pièce pour sa source")}>≈</span> : null;
 }
 
 function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => void }) {
@@ -174,7 +173,6 @@ export default function Components() {
     const parts = [...CATEGORIES.flatMap((c) => c.items()), ...SYSTEMS().map((x) => x.data)].map((it) => it.evidence).filter((e): e is Evidence => !!e);
     return STATUS_ORDER.map((st) => ({ st, n: parts.filter((e) => e.status === st).length })).filter((x) => x.n > 0);
   }, [version]);
-  const valueCounts = useMemo(() => provenanceCounts(catalog).filter((x) => x.n > 0), [version]);
   const cats = CATEGORIES.filter((c) => group === "all" || c.group === group);
   const systems = SYSTEMS().filter((s) => group === "all" || s.group === group);
 
@@ -202,19 +200,6 @@ export default function Components() {
               {tr("How the engine compares with real spacecraft", "Le moteur face aux vrais engins")} →
             </a>
           </div>
-          <div className="readiness prov-row" aria-label={tr("Where the catalogue values come from", "D'où viennent les valeurs du catalogue")}>
-            <span className="prov-row-l">{tr("Every value in the catalogue", "Chaque valeur du catalogue")}</span>
-            {valueCounts.map(({ status, n }) => (
-              <span key={status} className={`mtag p-${status}`}>
-                <i aria-hidden />
-                {provLabel(status)}
-                <b className="num">{n}</b>
-              </span>
-            ))}
-          </div>
-          <p className="prov-hint">
-            <span className="approx">≈</span> {tr("on a card: an estimated or speculative value. Open a part for the status and source of each value.", "sur une carte : une valeur estimée ou spéculative. Ouvrez une pièce pour le statut et la source de chaque valeur.")}
-          </p>
         </div>
         <div ref={chipsAt} aria-hidden />
         <div className="chips" role="tablist">
@@ -232,19 +217,17 @@ export default function Components() {
 
         {cats.map((cat) => (
           <section key={cat.id} className="comp-sec">
-            <h2 className="comp-sec-title">
-              {cat.label()} <span className="n">{cat.items().length}</span>
+            <h2 className="comp-sec-title comp-sec-row">
+              <span>{cat.label()} <span className="n">{cat.items().length}</span></span>
+              <button className="comp-add" onClick={() => setEditing({ cat, item: null })} title={tr(`Starts from ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`, `Part de ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`)}>
+                + {tr("Custom part", "Pièce sur mesure")}
+              </button>
             </h2>
             <div className="ccards">
               <AnimatePresence>
                 {cat.items().map((it) => (
                   <Card key={it.id} cat={cat} item={it} onOpen={() => setOpen({ cat, item: it })} />
                 ))}
-                <motion.button layout key="__add" className="ccard ccard-add" onClick={() => setEditing({ cat, item: null })} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-                  <span className="ccard-add-plus" aria-hidden>+</span>
-                  <span className="ccard-add-t">{tr("Custom part", "Pièce sur mesure")}</span>
-                  <span className="ccard-add-s">{tr(`Starts from ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`, `Part de ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`)}</span>
-                </motion.button>
               </AnimatePresence>
             </div>
           </section>

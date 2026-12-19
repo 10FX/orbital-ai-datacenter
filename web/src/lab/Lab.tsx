@@ -132,6 +132,12 @@ export default function Lab() {
   }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importErr, setImportErr] = useState(false);
+  // The export menu closes on a click anywhere else.
+  useEffect(() => {
+    const close = (e: PointerEvent) => document.querySelectorAll("details.bld-more[open]").forEach((d) => { if (!d.contains(e.target as Node)) d.removeAttribute("open"); });
+    window.addEventListener("pointerdown", close);
+    return () => window.removeEventListener("pointerdown", close);
+  }, []);
   // Fingerprint of the catalogue a shared link or an imported file was computed with (one line if it differs).
   const [drift, setDrift] = useState<string | null>(() => readShareHash(window.location.hash)?.fingerprint ?? null);
 
@@ -259,10 +265,13 @@ export default function Lab() {
 
   const builderTop = (
     <div className="bld-top">
-      <button className="bld-back" onClick={() => { setBuilding(false); window.scrollTo({ top: 0 }); }}>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
-        {tr("All designs", "Tous les designs")}
-      </button>
+      <div className="bld-row">
+        <button className="bld-back" onClick={() => { setBuilding(false); window.scrollTo({ top: 0 }); }}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
+          {tr("All designs", "Tous les designs")}
+        </button>
+        <LaunchBadge k={assembling ? { assembled: true, launches: built.merged.launch.launches } : { assembled: false, launches: 1 }} />
+      </div>
       <input
           className="bld-name"
           value={scenario.name ?? ""}
@@ -270,8 +279,24 @@ export default function Lab() {
           onChange={(e) => { setScenario({ ...scenario, name: e.target.value }); setSaved(false); }}
           aria-label={tr("Design name", "Nom du design")}
         />
-      <div className="bld-row">
-        <LaunchBadge k={assembling ? { assembled: true, launches: built.merged.launch.launches } : { assembled: false, launches: 1 }} />
+      <div className="bld-tools">
+        <button className="icon-btn sm" onClick={undo} disabled={!past.current.length} title={tr("Undo (Ctrl+Z)", "Annuler (Ctrl+Z)")} aria-label={tr("Undo", "Annuler")}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
+        </button>
+        <button className="icon-btn sm" onClick={redo} disabled={!future.current.length} title={tr("Redo (Ctrl+Shift+Z)", "Rétablir (Ctrl+Maj+Z)")} aria-label={tr("Redo", "Rétablir")}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 000 12h3" /></svg>
+        </button>
+        <span className="bld-tools-sep" />
+        <details className="bld-more">
+          <summary className="icon-btn sm" title={tr("Export or import", "Exporter ou importer")} aria-label={tr("Export or import", "Exporter ou importer")}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+          </summary>
+          <div className="bld-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
+            <button onClick={() => exportJson(scenario)}>{tr("Download as JSON", "Télécharger en JSON")}</button>
+            <button onClick={() => exportCsv(scenario, result)}>{tr("Download figures as CSV", "Télécharger les chiffres en CSV")}</button>
+            <button onClick={() => fileRef.current?.click()}>{tr("Import a JSON design", "Importer un design JSON")}</button>
+          </div>
+        </details>
         <button
           className="btn btn-ghost btn-sm bld-save"
           onClick={() => {
@@ -282,18 +307,6 @@ export default function Lab() {
         >
           {saved ? tr("Saved", "Enregistré") : tr("Save", "Enregistrer")}
         </button>
-      </div>
-      <div className="bld-tools">
-        <button className="icon-btn sm" onClick={undo} disabled={!past.current.length} title={tr("Undo (Ctrl+Z)", "Annuler (Ctrl+Z)")} aria-label={tr("Undo", "Annuler")}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
-        </button>
-        <button className="icon-btn sm" onClick={redo} disabled={!future.current.length} title={tr("Redo (Ctrl+Shift+Z)", "Rétablir (Ctrl+Maj+Z)")} aria-label={tr("Redo", "Rétablir")}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 000 12h3" /></svg>
-        </button>
-        <span className="bld-tools-sep" />
-        <button className="bld-tool" onClick={() => exportJson(scenario)} title={tr("Download this design as JSON", "Télécharger ce design en JSON")}>JSON ↓</button>
-        <button className="bld-tool" onClick={() => exportCsv(scenario, result)} title={tr("Download its figures as CSV", "Télécharger ses chiffres en CSV")}>CSV ↓</button>
-        <button className="bld-tool" onClick={() => fileRef.current?.click()} title={tr("Open a design from a JSON file", "Ouvrir un design depuis un fichier JSON")}>{tr("Import", "Importer")}</button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={async (e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
@@ -481,7 +494,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={<><b>{why}</b> {how}</>} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} onOpenDesign={(sc) => edit(() => flatten(sc))} />}
+                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={why} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} onOpenDesign={(sc) => edit(() => flatten(sc))} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>

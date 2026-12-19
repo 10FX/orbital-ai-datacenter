@@ -107,7 +107,6 @@ function Nav() {
           <a href="#findings">{t.nav.findings}</a>
           <a href="#models">{tr("Models", "Modèles")}</a>
           <a href="#tools">{tr("Tools", "Outils")}</a>
-          <a href="#method">{t.nav.method}</a>
           <a href="/validation">Validation</a>
           <a href={GITHUB} target="_blank" rel="noreferrer">{t.common.github}</a>
         </nav>
@@ -697,31 +696,7 @@ function Tools() {
           );
         })}
       </div>
-    </section>
-  );
-}
-
-function Method({ f }: { f: Figures }) {
-  const items = t.method.items(f.parts);
-  return (
-    <section className="section" id="method">
       <div className="wrap">
-        <Reveal>
-          <div className="kicker">{t.method.kicker}</div>
-          <h2 className="h2">
-            <Words text={t.method.title1} />
-            <br />
-            <Words className="dim" text={t.method.title2} delay={0.15} />
-          </h2>
-        </Reveal>
-        <div className="grid4">
-          {items.map(([title, d], i) => (
-            <Reveal key={title} delay={0.06 * i} className="mcell">
-              <h3>{title}</h3>
-              <p>{d}</p>
-            </Reveal>
-          ))}
-        </div>
         <Reveal className="method-link">
           <a href="/validation">
             {tr("See how the engine compares with spacecraft that fly and training runs that happened", "Voir comment le moteur se compare aux engins qui volent et aux entraînements réels")} <span className="arrow">→</span>
@@ -775,7 +750,6 @@ export default function Landing() {
         <AnswerSection a={a} />
         <Models a={a} />
         <Tools />
-        <Method f={f} />
         <Closing />
         <footer className="foot">
           <div className="wrap foot-in">

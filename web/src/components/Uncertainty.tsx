@@ -3,7 +3,7 @@
 // of the scenario (~50-80 ms), and the first scaling wall of a single satellite on the first 100 draws,
 // a few at a time (it grows the design, ~6 ms a draw). "Under these assumptions" only: the ranges
 // and the success share say how the model moves, not how likely a real satellite is to work.
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { applyAssumptions, KNOBS } from "../engine/assumptions";
 import { catalog } from "../engine/catalog";
 import { drawKnobs, MC_PROBS, monteCarlo, spearman, summariseWalls, wallDraw, type McDraw, type McSummary, type WallDraw, type WallSummary } from "../engine/montecarlo";
@@ -99,7 +99,7 @@ function Row({ name, today, q, fmtv, drivers }: { name: string; today: string; q
   );
 }
 
-export default function Uncertainty({ scenario, result: r, walls, mc, seed, onSeed }: { scenario: Scenario; result: ScenarioResult; walls: ScalingWall[]; mc: Mc | null; seed: number; onSeed: (s: number) => void }) {
+export default function Uncertainty({ scenario, result: r, walls, mc, seed, onSeed, lead }: { scenario: Scenario; result: ScenarioResult; walls: ScalingWall[]; mc: Mc | null; seed: number; onSeed: (s: number) => void; lead?: ReactNode }) {
   const single = r.node.type !== "station";
   const wall = useWallMonteCarlo(scenario, seed, single);
   const firstWall = walls.find((w) => !w.soft) ?? null;
@@ -109,9 +109,13 @@ export default function Uncertainty({ scenario, result: r, walls, mc, seed, onSe
   const kw = (x: number | null) => (x === null ? tr("no wall", "pas de mur") : power(x));
   const pct = (x: number | null) => (x === null ? "—" : `${fmt(x * 100, 0)} %`);
   return (
-    <section className="unc" aria-label={tr("Range under the documented uncertainties", "Plage sous les incertitudes documentées")}>
+    <details className="unc" aria-label={tr("Range under the documented uncertainties", "Plage sous les incertitudes documentées")}>
+      <summary className="unc-sum">
+        <span className="unc-sum-h">{tr("Uncertainties", "Incertitudes")}</span>
+        <span className="unc-sum-t">{lead ?? (s ? tr(`Feasible in ${fmt(s.success * 100, 0)} % of draws`, `Faisable dans ${fmt(s.success * 100, 0)} % des tirages`) : tr("Drawing…", "Tirage en cours…"))}</span>
+      </summary>
       <div className="unc-head">
-        <h4>{tr("Range under the documented uncertainties", "Plage sous les incertitudes documentées")}</h4>
+        <span />
         <button className="bld-tool" onClick={() => onSeed(1 + Math.floor(Math.random() * 99999))}>{tr("New draw", "Nouveau tirage")}</button>
       </div>
       <p className="unc-sub dim">
@@ -147,6 +151,6 @@ export default function Uncertainty({ scenario, result: r, walls, mc, seed, onSe
         </p>
       ) : null}
       {s ? null : <p className="unc-sub dim">{tr("Drawing…", "Tirage en cours…")}</p>}
-    </section>
+    </details>
   );
 }
