@@ -128,14 +128,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         </div>
         {figure ? <div className="verdict-fig num">{figure}</div> : null}
         <p className="verdict-d">{top ? limitDetail(top, r, scenario) : null}</p>
-        {fragile && top ? (
-          <p className="verdict-fragile">
-            {hardFail
-              ? tr(`Under the documented uncertainties it still fails in ${fmt(fragile.fails * 100, 0)} % of draws. `, `Sous les incertitudes documentées, elle échoue encore dans ${fmt(fragile.fails * 100, 0)} % des tirages. `)
-              : tr(`Under the documented uncertainties this limit is exceeded in ${fmt(fragile.fails * 100, 0)} % of draws. `, `Sous les incertitudes documentées, cette limite est dépassée dans ${fmt(fragile.fails * 100, 0)} % des tirages. `)}
-            <span className="dim">{tr("What moves it: ", "Ce qui la fait bouger : ")}{driverText(fragile.drivers, 2)}</span>
-          </p>
-        ) : null}
         {!hardFail ? (
           <p className="verdict-mission">
             {fit
@@ -148,13 +140,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
             {!fit && days && outlasts ? t.results.missionOutlasts(fmt(outlasts.limit, 0)) : null}
           </p>
         ) : null}
-        {!hardFail && firstWall?.max_power_kw ? (
-          <p className="verdict-d">
-            {t.results.firstWall1}
-            <b>{limitLabel(firstWall, scenario)}</b>
-            {t.results.firstWall2(power(firstWall.max_power_kw))}
-          </p>
-        ) : null}
       </div>
 
       <div className="stats">
@@ -164,7 +149,16 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         <Stat v={`${fmt(r.cost_usd.vs_ground, 1)}×`} l={t.results.vsGround} />
       </div>
 
-      <Uncertainty scenario={scenario} result={r} walls={walls} mc={mc} seed={seed} onSeed={setSeed} />
+      <Uncertainty scenario={scenario} result={r} walls={walls} mc={mc} seed={seed} onSeed={setSeed}
+        lead={fragile && top ? (
+          <>
+            {hardFail
+              ? tr(`Still fails in ${fmt(fragile.fails * 100, 0)} % of draws. `, `Échoue encore dans ${fmt(fragile.fails * 100, 0)} % des tirages. `)
+              : tr(`Limit exceeded in ${fmt(fragile.fails * 100, 0)} % of draws. `, `Limite dépassée dans ${fmt(fragile.fails * 100, 0)} % des tirages. `)}
+            <span className="dim">{tr("What moves it: ", "Ce qui la fait bouger : ")}{driverText(fragile.drivers, 2)}</span>
+          </>
+        ) : null}
+      />
 
       <div className="tabs-wrap">
         <Seg<Tab>

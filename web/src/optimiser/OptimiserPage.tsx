@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useModel } from "../app/model";
 import { asAssembled } from "../app/launch";
 import { nameFor } from "../app/autoName";
@@ -115,6 +115,21 @@ function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; on
   );
 }
 
+/** A section title that opens and closes its content (closed content is not rendered). */
+function Fold({ title, open, onToggle, children }: { title: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <>
+      <h2 className="comp-sec-title">
+        <button className={`op-fold ${open ? "on" : ""}`} onClick={onToggle} aria-expanded={open}>
+          {title}
+          <span className="op-fold-i" aria-hidden />
+        </button>
+      </h2>
+      {open ? children : null}
+    </>
+  );
+}
+
 export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenario) => void; design?: Scenario }) {
   const [model, setModel] = useModel();
   const [q, setQ] = useState<GridQuery>({ model, fleetMw: 100, heritage: false, merchantOnly: true });
@@ -124,6 +139,10 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
   const [res, setRes] = useState<CaseResult[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [byModel, setByModel] = useState<Record<string, { days: number | null; case: CaseId | null }>>({});
+  // Secondary sections stay folded until asked for: the page opens on the answer.
+  const [fold, setFold] = useState({ models: false, search: false, study: false });
+  const [moreOpts, setMoreOpts] = useState(false);
+  const extras = [q.heritage, q.merchantOnly, !!q.futureLaunch].filter(Boolean).length;
 
   useEffect(() => {
     setBusy(true);
@@ -136,6 +155,7 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
 
   // The model axis: best training time per model, computed one model at a time in the background.
   useEffect(() => {
+    if (!fold.models) return;
     setByModel({});
     let k = 0;
     let id = 0;
@@ -153,7 +173,7 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
     };
     id = window.setTimeout(step, 400);
     return () => clearTimeout(id);
-  }, [q.fleetMw, q.heritage, q.merchantOnly, q.futureLaunch, q.readiness]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [q.fleetMw, q.heritage, q.merchantOnly, q.futureLaunch, q.readiness, fold.models]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const winner = useMemo(() => {
     let w: CaseId | null = null;
@@ -186,8 +206,8 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
           <h1 className="page-title">{tr("Optimiser", "Optimiseur")}</h1>
           <p className="page-sub">
             {tr(
-              `Every combination of catalogue parts, for each way to fly a training cluster, all sized to the same compute power. ${fmt(total, 0)} designs checked against every limit. Training only.`,
-              `Toutes les combinaisons de pièces du catalogue, pour chaque façon de faire voler un cluster d'entraînement, toutes à la même puissance de calcul. ${fmt(total, 0)} designs vérifiés contre chaque limite. Entraînement uniquement.`,
+              `The best way to fly a training cluster of a given power. ${fmt(total, 0)} designs checked against every limit.`,
+              `La meilleure façon de faire voler un cluster d'entraînement d'une puissance donnée. ${fmt(total, 0)} designs vérifiés contre chaque limite.`,
             )}
           </p>
         </div>
@@ -209,7 +229,10 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               onChange={(m) => setQ({ ...q, readiness: m, provenOnly: undefined })}
             />
           </div>
-          <div className="op-toggles">
+          <button className={`chip op-more ${moreOpts ? "on" : ""}`} onClick={() => setMoreOpts((o) => !o)} aria-expanded={moreOpts}>
+            {tr("Options", "Options")}{extras ? <span className="n">{extras}</span> : null}
+          </button>
+          {moreOpts ? <div className="op-toggles">
             <button className={`chip ${q.heritage ? "on" : ""}`} onClick={() => setQ({ ...q, heritage: !q.heritage })} aria-pressed={q.heritage}>
               {tr("Within flight heritage", "Dans l'expérience de vol")}
             </button>
@@ -219,7 +242,7 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
             <button className={`chip ${q.futureLaunch ? "on" : ""}`} onClick={() => setQ({ ...q, futureLaunch: !q.futureLaunch })} aria-pressed={!!q.futureLaunch}>
               {tr("2030s launch prices", "Prix de lancement 2030")}
             </button>
-          </div>
+          </div> : null}
         </div>
 
         {design && mine ? (
@@ -291,7 +314,7 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
         </section>
 
         <section className="comp-sec">
-          <h2 className="comp-sec-title">{tr("Fastest run per model", "Run le plus rapide par modèle")}</h2>
+          <Fold title={tr("Fastest run per model", "Run le plus rapide par modèle")} open={fold.models} onToggle={() => setFold((f) => ({ ...f, models: !f.models }))}>
           <p className="st-note op-note">
             {tr(`Best training time over all cases at ${q.fleetMw} MW, for each of the latest models.`, `Meilleure durée d'entraînement tous cas confondus à ${q.fleetMw} MW, pour chacun des derniers modèles.`)}
           </p>
@@ -310,10 +333,11 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               );
             })}
           </div>
+          </Fold>
         </section>
 
         <section className="comp-sec">
-          <h2 className="comp-sec-title">{tr("Search it yourself", "Lancer la recherche vous-même")}</h2>
+          <Fold title={tr("Search it yourself", "Lancer la recherche vous-même")} open={fold.search} onToggle={() => setFold((f) => ({ ...f, search: !f.search }))}>
           <p className="st-note op-note">
             {tr(
               "The same NSGA-II search as the published study, running in your browser with your model, assumptions and parts. It starts from one design per architecture and evolves 100 designs at a time.",
@@ -321,10 +345,13 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
             )}
           </p>
           <LiveSearch model={q.model} strict={q.heritage} readiness={readinessOf(q)} onLoad={onLoad} />
+          </Fold>
         </section>
 
         <section className="comp-sec op-pareto">
-          <ParetoView onLoad={onLoad} />
+          <Fold title={tr("Published study (NSGA-II)", "Étude publiée (NSGA-II)")} open={fold.study} onToggle={() => setFold((f) => ({ ...f, study: !f.study }))}>
+            <ParetoView onLoad={onLoad} />
+          </Fold>
         </section>
       </main>
     </div>

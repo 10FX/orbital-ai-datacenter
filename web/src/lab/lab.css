@@ -167,6 +167,9 @@
 }
 .lab .overlay b { color: var(--text); font-weight: 550; }
 .lab .overlay .muted { color: var(--text-3); margin-top: 2px; }
+/* Captions: one line by default, the details when the pointer is on them. */
+.lab .overlay:not(.tr) .muted { display: none; }
+.lab .overlay:not(.tr):hover .muted { display: block; }
 .lab .overlay.tr { top: 76px; bottom: auto; padding: 8px 14px; display: flex; align-items: center; gap: 14px; }
 .lab.is-focus .overlay { max-width: min(640px, calc(100vw - 48px)); }
 .lab .overlay .row { display: flex !important; align-items: center; gap: 12px; margin: 0; }
@@ -331,8 +334,8 @@
 
   /* 3D controls: only what a finger needs. */
   .lab .overlay.tr { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 8px; padding: 6px; border-radius: 999px; }
-  .lab .overlay.tr .kbd-hint, .lab .overlay.tr .gfx-fps, .lab .overlay.tr .check { display: none; }
-  .lab .overlay.tr .gfx-levels button { padding: 5px 9px; }
+  .gfx-pop { right: -6px; width: min(260px, calc(100vw - 32px)); }
+  .gfx-pop-extra, .gfx-pop-help { display: none; }
   .lab .overlay:not(.tr) { left: 10px; right: 10px; bottom: 10px; padding: 9px 12px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
   .m-sum {
@@ -359,6 +362,13 @@
 /* Range under the documented uncertainties (components/Uncertainty.tsx) */
 .verdict-fragile { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; }
 .unc { margin: 18px 20px 6px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,0.08)); }
+.unc-sum { list-style: none; cursor: pointer; display: grid; gap: 3px; padding-right: 18px; position: relative; }
+.unc-sum::-webkit-details-marker { display: none; }
+.unc-sum::after { content: ""; position: absolute; right: 2px; top: 4px; width: 6px; height: 6px; border-right: 1.5px solid var(--text-3); border-bottom: 1.5px solid var(--text-3); transform: rotate(45deg); transition: transform 0.2s; }
+.unc[open] > .unc-sum::after { transform: rotate(225deg); top: 7px; }
+.unc-sum-h { font-size: 13px; font-weight: 600; color: var(--text); }
+.unc-sum-t { font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.unc[open] > .unc-head { margin-top: 8px; }
 .unc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .unc-head h4 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
 .unc-sub { margin: 6px 0 10px; font-size: 11.5px; line-height: 1.45; }

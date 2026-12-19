@@ -92,10 +92,11 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
         <>
       <div className="overlay tr">
         <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{t.views.recenter}</button>
-        <GraphicsHud fly />
-        <label className="check">
-          <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
-        </label>
+        <GraphicsHud fly>
+          <label className="check">
+            <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
+          </label>
+        </GraphicsHud>
       </div>
       <div className="overlay">
         {station ? (

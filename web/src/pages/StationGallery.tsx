@@ -261,25 +261,6 @@ export default function StationGallery({ onOpen }: Props) {
               <span className="n">{mine.length}</span>
             </h2>
             <div className="ccards">
-              <motion.button
-                className="ccard st-new"
-                onClick={() => onOpen({ scenario: structuredClone(presets[0]), name: tr("My satellite", "Mon satellite") })}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-              >
-                <span className="st-plus" aria-hidden>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-                </span>
-                <span className="ccard-name">{tr("New design", "Nouveau design")}</span>
-                <span className="st-summary">{tr("Starts from the 100 kW reference satellite.", "Part du satellite de référence de 100 kW.")}</span>
-              </motion.button>
-              <motion.button className="ccard st-new" onClick={() => onOpen({ scenario: stations[0].sc, name: stations[0].name })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                <span className="st-plus" aria-hidden>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3 12h18M7 7v10M12 7v10M17 7v10" /></svg>
-                </span>
-                <span className="ccard-name">{tr("Bigger than one launch", "Plus gros qu'un lancement")}</span>
-                <span className="st-summary">{tr("Same builder: past one Starship V3, the satellite is split into modules assembled in orbit on one or more trusses.", "Même constructeur : au-delà d'un Starship V3, le satellite est découpé en modules assemblés en orbite sur une ou plusieurs poutres.")}</span>
-              </motion.button>
               {mine.map((d, i) => (
                 <div key={d.id} className="st-mine">
                   <motion.button layout className="ccard st-card" onClick={() => onOpen({ scenario: structuredClone(d.scenario), name: d.name, savedId: d.id })} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
@@ -307,10 +288,18 @@ export default function StationGallery({ onOpen }: Props) {
           <h1 className="page-title">{tr("Satellites", "Satellites")}</h1>
           <p className="page-sub">
             {tr(
-              "The AI satellites announced so far, rebuilt from catalogue parts, and your own designs. Each one either fits one launch or is assembled in orbit over several. Open any of them to change every part and its quantity.",
-              "Les satellites d'IA annoncés à ce jour, reconstruits avec les pièces du catalogue, et vos propres designs. Chacun tient dans un seul lancement ou est assemblé en orbite en plusieurs. Ouvrez-en un pour changer chaque pièce et sa quantité.",
+              "The AI satellites announced so far, rebuilt from catalogue parts, and your own. Open one to change any part.",
+              "Les satellites d'IA annoncés à ce jour, reconstruits avec les pièces du catalogue, et les vôtres. Ouvrez-en un pour changer n'importe quelle pièce.",
             )}
           </p>
+          <div className="st-actions">
+            <button className="btn btn-primary btn-sm" onClick={() => onOpen({ scenario: structuredClone(presets[0]), name: tr("My satellite", "Mon satellite") })}>
+              + {tr("New design", "Nouveau design")}
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => onOpen({ scenario: stations[0].sc, name: stations[0].name })} title={tr("Past one Starship V3, the satellite is split into modules assembled in orbit on one or more trusses.", "Au-delà d'un Starship V3, le satellite est découpé en modules assemblés en orbite sur une ou plusieurs poutres.")}>
+              {tr("Bigger than one launch", "Plus gros qu'un lancement")}
+            </button>
+          </div>
         </div>
 
         {mine.length ? mineSection : null}
@@ -330,15 +319,9 @@ export default function StationGallery({ onOpen }: Props) {
                     <div className="ccard-name">{name}</div>
                   </div>
                   <LaunchBadge k={{ assembled: true, launches: r.launch.launches }} />
-                  <p className="st-summary clamp">
-                    {tr(
-                      `${b.computeModules} compute modules of ${b.gpusPerModule} GPUs on ${b.trusses.length === 1 ? "one truss" : `${b.trusses.length} parallel trusses`}.`,
-                      `${b.computeModules} modules de calcul de ${b.gpusPerModule} GPU sur ${b.trusses.length === 1 ? "une poutre" : `${b.trusses.length} poutres parallèles`}.`,
-                    )}
-                  </p>
                   <div className="ccard-head num">
                     {power(r.power.compute_kw)}
-                    <span className="ccard-head-l">{tr(`of compute · ${r.launch.launches} launches`, `de calcul · ${r.launch.launches} lancements`)}</span>
+                    <span className="ccard-head-l">{tr("of compute", "de calcul")}</span>
                   </div>
                   <div className="ccard-specs">
                     <div><span className="num">{mass(r.mass.total)}</span><span className="l">{tr("in orbit", "en orbite")}</span></div>
@@ -364,10 +347,21 @@ export default function StationGallery({ onOpen }: Props) {
             {tr(`As published on ${asOf}. Figures below are our rebuild with catalogue parts, not the maker's.`, `Tel que publié au ${asOf}. Les chiffres sont notre reconstruction avec les pièces du catalogue, pas ceux du fabricant.`)}
           </p>
           <div className="ccards">
-            {projects.map((p) => (
+            {projects.filter((p) => p.design && projResults.get(p.id)).map((p) => (
               <ProjectCard key={p.id} p={p} r={projResults.get(p.id) ?? null} onOpen={() => setSheet(p)} />
             ))}
           </div>
+          {projects.some((p) => !(p.design && projResults.get(p.id))) ? (
+            <div className="st-unmodelled">
+              <span className="st-unmodelled-l">{tr("Not modelled, too little published", "Non modélisés, trop peu publié")}</span>
+              {projects.filter((p) => !(p.design && projResults.get(p.id))).map((p) => (
+                <button key={p.id} className="chip" onClick={() => setSheet(p)} title={projectText(p, "summary")}>
+                  {p.name}
+                  <span className="n">{p.company}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
         </section>
 
         <section className="comp-sec">
@@ -381,13 +375,12 @@ export default function StationGallery({ onOpen }: Props) {
                 <div className="ccard-top">
                   <div className="ccard-name">{presetName(p)}</div>
                 </div>
-                <p className="st-summary clamp">{presetDescription(p)}</p>
+                <p className="st-summary clamp" title={presetDescription(p)}>{presetDescription(p)}</p>
                 <Figures sc={p} r={presetResults[i]} />
               </motion.button>
             ))}
           </div>
         </section>
-        {mine.length ? null : mineSection}
       </main>
       <AnimatePresence>
         {sheet && <ProjectSheet key={sheet.id} p={sheet} r={projResults.get(sheet.id) ?? null} onClose={() => setSheet(null)} onOpen={openProject} />}

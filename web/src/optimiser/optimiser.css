@@ -95,3 +95,11 @@
   .nsg { padding: 14px; }
   .nsg-best { margin-left: 0; }
 }
+
+/* Folded sections and the extra options. */
+.op-fold { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; }
+.op-fold:hover { color: var(--text); }
+.op-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.op-fold-i { width: 7px; height: 7px; border-right: 1.6px solid var(--text-3); border-bottom: 1.6px solid var(--text-3); transform: translateY(-3px) rotate(45deg); transition: transform 0.2s; }
+.op-fold.on .op-fold-i { transform: translateY(1px) rotate(225deg); }
+.op-more { align-self: end; }
