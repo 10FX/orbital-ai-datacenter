@@ -5,6 +5,7 @@ import { busd, fmt } from "../format";
 import Seg from "../ui/Seg";
 import { designScenario, loadPareto, noteFacts, paretoMode, paretoReadiness, type ParetoData } from "./pareto";
 import { noteFigures } from "../site/figures";
+import CatalogDrift from "../app/CatalogDrift";
 import { getLang, rich, t } from "../i18n";
 import { archetype, highlightLabel, itemName, paretoLimit } from "../i18n/domain";
 
@@ -78,6 +79,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
           <h2>{t.pareto.title}</h2>
           <p className="muted">{t.pareto.intro(data.algorithm.name, fmt(m.evaluations, 0), busd(data.budget_busd, 0), data.deploy_years, readyLabel(ready).toLowerCase())}</p>
           <p className="muted">{fr ? catalog.rules.readiness.modes[ready].about_fr : catalog.rules.readiness.modes[ready].about}</p>
+          <CatalogDrift fingerprint={data.catalog_fingerprint} version={data.catalog_version} />
         </div>
         <div className="pareto-segs">
           <Seg<ReadinessMode>

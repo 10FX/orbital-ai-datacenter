@@ -17,7 +17,7 @@ import { simulateLife } from "../mission/simulate";
 import { projectCandidates } from "../optimiser/grid";
 import { designSpace } from "../optimiser/nsga";
 import { runBench } from "../validation/benchmarks";
-import { frontPick, keyFigures, LOW_KM, wallsAt } from "./figures";
+import { frontPick, keyFigures, LOW_KM, rangeOf, wallsAt } from "./figures";
 
 const preset = (id: string): Scenario => structuredClone(presets.find((p) => p.id === id)!);
 const round = (x: number, step: number) => Math.round(x / step) * step;
@@ -205,6 +205,16 @@ export function docFigures(d: ParetoData): DocFigures {
     put(`${k}_days`, p.days);
     put(`${k}_cost_b`, p.costB);
     if (p.closest) text(`${k}_bind`, phrase(BINDING, p.closest, `the binding limit of ${k}`));
+  }
+  // Plausible ranges of two picks under the documented uncertainties (500 draws, seed 1; MODEL.md §24).
+  for (const [k, days] of [["d60", 60], ["d180", 180]] as const) {
+    const g = rangeOf(picks[k].sc, days);
+    const [d5, d50, d95] = g.days, [c5, , c95] = g.costB;
+    if (d5 === null || d50 === null || d95 === null || c5 === null || c95 === null) throw new Error(`docFigures: ${k} never finishes in some draws`);
+    range(`${k}_days_range`, d5, d95);
+    put(`${k}_days_p50`, d50);
+    range(`${k}_cost_range`, c5, c95);
+    put(`${k}_success_pct`, 100 * g.success);
   }
   const pickMw = [picks.d60, picks.d100, picks.d180].map((p) => p.nodeMw);
   range("pick_mw", round(Math.min(...pickMw), 10), round(Math.max(...pickMw), 10));

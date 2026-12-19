@@ -5502,6 +5502,283 @@
       "kind": "training"
     }
   ],
+  "uncertainty": {
+    "$comment": "The most uncertain figures of the catalogue, as multipliers on its values (1 = the catalogue). Each knob scales its targets: `path` walks the catalogue (`list[]` = every item of a list, `*_suffix` = every key ending so, a number = an index), `op` multiplies by the knob (`mul`) or by its inverse (`div`). `low`-`high` is the plausible range today (sensitivity chart, Monte-Carlo), `slider` the Assumptions sheet's range. Monte-Carlo (MODEL.md §24): each knob is drawn log-triangular on [low, high] with its mode at 1 (the catalogue value is the most likely, the range bounds it); a modelling choice, not a fitted distribution. Knobs in a group share a latent normal factor: z = λ·g + √(1 − λ²)·e, so two knobs of a group correlate by λ₁λ₂. Ranges and loadings are this project's estimates (provenance: estimated).",
+    "distribution": "log_triangular",
+    "knobs": [
+      {
+        "id": "launch_price",
+        "en": "Launch price",
+        "fr": "Prix du lancement",
+        "low": 0.5,
+        "high": 1.5,
+        "slider": [
+          0.2,
+          2
+        ],
+        "note": "$ per kg to low orbit, every launcher.",
+        "note_fr": "$ par kg en orbite basse, tous lanceurs.",
+        "targets": [
+          {
+            "path": "launchers[].usd_per_kg",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "solar_w_per_kg",
+        "en": "Solar wing W/kg",
+        "fr": "W/kg des ailes solaires",
+        "low": 0.8,
+        "high": 1.3,
+        "slider": [
+          0.5,
+          2
+        ],
+        "note": "Power per kg of every solar wing.",
+        "note_fr": "Puissance par kg de chaque aile solaire.",
+        "targets": [
+          {
+            "path": "solar[].w_per_kg",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "wing_stiffness",
+        "en": "Wing stiffness",
+        "fr": "Rigidité des ailes",
+        "low": 0.7,
+        "high": 1.4,
+        "slider": [
+          0.4,
+          2.5
+        ],
+        "note": "First bending mode of a reference wing (the wall of a single satellite).",
+        "note_fr": "Premier mode de flexion d'une aile de référence (le mur d'un satellite seul).",
+        "targets": [
+          {
+            "path": "solar[].ref_first_mode_hz",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "stiffness_floor",
+        "en": "Wing stiffness floor",
+        "fr": "Plancher de rigidité des ailes",
+        "low": 0.5,
+        "high": 1.67,
+        "slider": [
+          0.15,
+          2
+        ],
+        "note": "Lowest first mode the attitude control accepts: 0.06 Hz is the ISS wings in flight; 0.03 Hz needs a control slower than anything flown, 0.1 Hz is the upper end NASA studies ask for.",
+        "note_fr": "Premier mode le plus bas que le contrôle d'attitude accepte : 0,06 Hz pour les ailes de l'ISS en vol ; 0,03 Hz demande un contrôle plus lent que tout ce qui a volé, 0,1 Hz est le haut de ce que demandent les études de la NASA.",
+        "targets": [
+          {
+            "path": "limits.min_first_mode_hz",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "radiator_mass",
+        "en": "Radiator kg/m²",
+        "fr": "kg/m² des radiateurs",
+        "low": 0.7,
+        "high": 1.5,
+        "slider": [
+          0.4,
+          2
+        ],
+        "note": "Areal mass of every radiator.",
+        "note_fr": "Masse surfacique de chaque radiateur.",
+        "targets": [
+          {
+            "path": "radiators[].kg_per_m2",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "gpu_price",
+        "en": "Accelerator price",
+        "fr": "Prix des accélérateurs",
+        "low": 0.7,
+        "high": 1.5,
+        "slider": [
+          0.3,
+          2
+        ],
+        "note": "Price of every GPU or TPU.",
+        "note_fr": "Prix de chaque GPU ou TPU.",
+        "targets": [
+          {
+            "path": "gpus[].price_usd",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "radiation_errors",
+        "en": "Radiation error rate",
+        "fr": "Taux d'erreurs dues aux radiations",
+        "low": 0.33,
+        "high": 3,
+        "slider": [
+          0.1,
+          5
+        ],
+        "note": "Crashes and memory errors per unit of dose (beam tests vary ~3× either way).",
+        "note_fr": "Plantages et erreurs mémoire par unité de dose (les tests en faisceau varient de ~3× dans les deux sens).",
+        "targets": [
+          {
+            "path": "gpus[].see.*_rad_per_event",
+            "op": "div"
+          }
+        ]
+      },
+      {
+        "id": "laser_rate",
+        "en": "Laser link rate",
+        "fr": "Débit des liens laser",
+        "low": 0.5,
+        "high": 2,
+        "slider": [
+          0.25,
+          4
+        ],
+        "note": "Gbit/s of every laser terminal (200 Gbit/s has been shown in orbit).",
+        "note_fr": "Gbit/s de chaque terminal laser (200 Gbit/s ont été montrés en orbite).",
+        "targets": [
+          {
+            "path": "isl_terminals[].gbps",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "mfu",
+        "en": "Training efficiency (MFU)",
+        "fr": "Efficacité d'entraînement (MFU)",
+        "low": 0.6,
+        "high": 1.2,
+        "slider": [
+          0.4,
+          1.4
+        ],
+        "note": "Share of peak FLOPS a training run uses (best 2026 runs 30–40 %).",
+        "note_fr": "Part des FLOPS de pointe qu'un entraînement utilise (meilleurs runs 2026 : 30–40 %).",
+        "targets": [
+          {
+            "path": "models[].mfu",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "absorbed_flux",
+        "en": "Sun and Earth glow on radiators",
+        "fr": "Soleil et Terre sur les radiateurs",
+        "low": 0.4,
+        "high": 1.1,
+        "slider": [
+          0.2,
+          1.5
+        ],
+        "note": "250 W/m² per face is a face looking at the Earth; a panel flown edge-on sees ~60-120 W/m².",
+        "note_fr": "250 W/m² par face, c'est une face tournée vers la Terre ; un panneau vu de profil en reçoit ~60-120 W/m².",
+        "targets": [
+          {
+            "path": "radiators[].absorbed_w_m2_per_face",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "gpu_failures",
+        "en": "GPU failure rate",
+        "fr": "Taux de panne des GPU",
+        "low": 0.75,
+        "high": 3,
+        "slider": [
+          0.25,
+          4
+        ],
+        "note": "Base failures per GPU-year: 3-12 %/yr scenario, nothing measured in orbit yet.",
+        "note_fr": "Pannes de base par GPU et par an : scénario 3-12 %/an, rien de mesuré en orbite.",
+        "targets": [
+          {
+            "path": "reliability.gpu.failures_per_year",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "atmosphere",
+        "en": "Air density",
+        "fr": "Densité de l'air",
+        "low": 0.1,
+        "high": 1.7,
+        "slider": [
+          0.05,
+          3
+        ],
+        "note": "Drag atmosphere: solar minimum (×0.1) to an extreme maximum (NRLMSIS 2.1).",
+        "note_fr": "Atmosphère de traînée : minimum solaire (×0,1) à un maximum extrême (NRLMSIS 2.1).",
+        "targets": [
+          {
+            "path": "physics.atmosphere.points[].1",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "debris_flux",
+        "en": "Debris flux",
+        "fr": "Flux de débris",
+        "low": 0.33,
+        "high": 3,
+        "slider": [
+          0.2,
+          5
+        ],
+        "note": "Untracked debris per km² per year (models agree to ~3×).",
+        "note_fr": "Débris non suivis par km² et par an (les modèles concordent à ~3×).",
+        "targets": [
+          {
+            "path": "physics.debris_flux_1_10cm_per_km2_yr.points[].1",
+            "op": "mul"
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "orbit_hardware",
+        "en": "How electronics fare in orbit",
+        "fr": "Comment l'électronique tient en orbite",
+        "about": "Radiation error rates and base GPU failures are both unmeasured for data-centre GPUs in orbit; the same unknowns (parts quality, shielding, thermal stress) push both the same way.",
+        "about_fr": "Les taux d'erreurs dues aux radiations et les pannes de base des GPU ne sont mesurés ni l'un ni l'autre pour des GPU de data center en orbite ; les mêmes inconnues (qualité des pièces, blindage, contraintes thermiques) les poussent dans le même sens.",
+        "loadings": {
+          "radiation_errors": 0.7,
+          "gpu_failures": 0.7
+        }
+      },
+      {
+        "id": "solar_activity",
+        "en": "Solar activity",
+        "fr": "Activité solaire",
+        "about": "A strong solar cycle heats and inflates the upper atmosphere (more drag) and, by that drag, clears small debris faster (less flux).",
+        "about_fr": "Un cycle solaire fort chauffe et gonfle la haute atmosphère (plus de traînée) et, par cette traînée, nettoie plus vite les petits débris (moins de flux).",
+        "loadings": {
+          "atmosphere": 0.8,
+          "debris_flux": -0.4
+        }
+      }
+    ]
+  },
   "rules": {
     "$comment": "Rules shared by both engines and all three searches (grid, NSGA-II in TypeScript and in Python): which parts a readiness mode allows, and which limits block a design in each verdict mode. A limit marked `cap` is a count allowed up to its value (8 wings): reaching it is allowed and is not 'near a limit', so it sorts below the others until it is exceeded.",
     "readiness": {
@@ -5789,7 +6066,8 @@
       "fallback": "estimated",
       "skip": [
         "year",
-        "trl"
+        "trl",
+        "slider"
       ]
     }
   }

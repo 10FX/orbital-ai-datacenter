@@ -3,7 +3,8 @@
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
 import { designScenario, paretoMode, type ParetoData } from "../components/pareto";
-import type { ReadinessMode, VerdictMode } from "../engine/types";
+import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
+import { MC_PROBS, monteCarlo } from "../engine/montecarlo";
 
 export const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
 export const LOW_KM = 420;
@@ -102,4 +103,39 @@ export function noteFigures(highKm = 800) {
     highKm,
     lowKm: LOW_KM,
   };
+}
+
+// ---- Ranges under the documented uncertainties (Monte-Carlo, MODEL.md §24) -----------------------
+/** Draws and seed of every range quoted on the landing page and in the docs. */
+export const RANGE_N = 500;
+export const RANGE_SEED = 1;
+
+/** P5/P50/P95 of training days and cost, and the share of draws that pass and finish within `deadline`. */
+export function rangeOf(sc: Scenario, deadline: number | null = null, mode: VerdictMode = "beyond_heritage") {
+  const { summary: s } = monteCarlo(sc, catalog, { n: RANGE_N, seed: RANGE_SEED, deadline, mode });
+  const q = (k: "train_days" | "cost_usd", p: number) => s.quantiles[k][MC_PROBS.indexOf(p)];
+  return {
+    days: [q("train_days", 0.05), q("train_days", 0.5), q("train_days", 0.95)] as (number | null)[],
+    costB: [q("cost_usd", 0.05), q("cost_usd", 0.5), q("cost_usd", 0.95)].map((x) => (x === null ? null : x / 1e9)),
+    success: s.success,
+    daysDrivers: s.drivers.train_days,
+    costDrivers: s.drivers.cost_usd,
+    summary: s,
+  };
+}
+
+/** A robust pick for a deadline, if the published study has one (written by the robust search, point 56):
+ *  read loosely, since only {days, index, success} is relied on. Null when the file has none. */
+export function robustPick(d: ParetoData, days: number, readiness: ReadinessMode = d.default_readiness, mode: VerdictMode = "beyond_heritage") {
+  const m = paretoMode(d, mode, readiness) as unknown as { robust?: unknown; designs: ReturnType<typeof paretoMode>["designs"] };
+  const raw = m.robust;
+  const list: unknown[] = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.values(raw as Record<string, unknown>) : [];
+  const hit = list.find((x): x is { days: number; index: number; success: number } => {
+    const o = x as { days?: unknown; index?: unknown; success?: unknown };
+    return typeof o?.days === "number" && o.days === days && typeof o.index === "number" && typeof o.success === "number";
+  });
+  if (!hit || !m.designs[hit.index]) return null;
+  const sc = designScenario(d, m.designs[hit.index]);
+  const r = evaluateScenario(sc, catalog);
+  return { sc, success: hit.success, nodes: r.fleet.nodes, nodeMw: r.node.power_kw / 1000, days: r.workload.train_days ?? NaN, costB: r.cost_usd.total / 1e9 };
 }

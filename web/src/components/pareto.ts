@@ -41,6 +41,10 @@ export interface Mode {
   history: { generation: number; hypervolume: number }[];
 }
 export interface ParetoData {
+  /** What the study was computed with (orbitalsim/version.py); older files carry the version only. */
+  catalog_version?: string;
+  catalog_fingerprint?: string;
+  engine_version?: string;
   base_preset: string;
   workload: { id: string; name: string };
   budget_busd: number;

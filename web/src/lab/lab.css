@@ -351,3 +351,18 @@
   .og-back-name { display: none; }
   .og-ico { width: 36px; height: 36px; }
 }
+
+/* Range under the documented uncertainties (components/Uncertainty.tsx) */
+.verdict-fragile { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; }
+.unc { margin: 18px 20px 6px; padding-top: 14px; border-top: 1px solid var(--line, rgba(255,255,255,0.08)); }
+.unc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.unc-head h4 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
+.unc-sub { margin: 6px 0 10px; font-size: 11.5px; line-height: 1.45; }
+.unc-rows { display: grid; gap: 8px; }
+.unc-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name today" "range mid" "drv drv"; column-gap: 10px; row-gap: 1px; font-size: 12.5px; }
+.unc-name { grid-area: name; }
+.unc-today { grid-area: today; text-align: right; font-weight: 600; }
+.unc-range { grid-area: range; }
+.unc-mid { grid-area: mid; text-align: right; font-size: 11.5px; }
+.unc-drv { grid-area: drv; font-size: 11.5px; }
+.unc-success { margin: 10px 0 0; font-size: 12.5px; }

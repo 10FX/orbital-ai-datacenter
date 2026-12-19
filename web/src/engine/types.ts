@@ -196,6 +196,7 @@ export interface Catalog {
     training: { checkpoint_s: number; restart_s: number; step_s: number; uecc_restart_fraction: number };
   } & Sourced;
   /** Rules shared by both engines and the three searches (readiness modes, constraint kinds). */
+  uncertainty: Uncertainty;
   rules: Rules;
   limits: {
     min_first_mode_hz: number; max_solar_wings?: number; max_deployed_area_heritage_m2: number; min_cluster_spacing_spans?: number;
@@ -344,4 +345,27 @@ export interface Project {
   reconstruction: string | null;
   sources: string[];
   design: Scenario | null;
+}
+
+/** One uncertain figure as a multiplier on the catalogue (catalog.uncertainty). */
+export interface UncertainKnob {
+  id: string;
+  en: string;
+  fr: string;
+  note: string;
+  note_fr: string;
+  /** Plausible range today (sensitivity chart, Monte-Carlo). */
+  low: number;
+  high: number;
+  /** The Assumptions sheet's slider range. */
+  slider: [number, number];
+  /** Catalogue values it scales: `list[]` every item, `*_suffix` every key ending so, digits an index. */
+  targets: { path: string; op: "mul" | "div" }[];
+}
+
+export interface Uncertainty {
+  distribution: "log_triangular";
+  knobs: UncertainKnob[];
+  /** Knobs sharing a latent normal factor: z = λ·g + √(1 − λ²)·e. */
+  groups: { id: string; en: string; fr: string; about: string; about_fr: string; loadings: Record<string, number> }[];
 }

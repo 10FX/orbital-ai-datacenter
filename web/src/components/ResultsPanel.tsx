@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { firstHardWall, type ScenarioResult, type ScalingWall } from "../engine/scenario";
 import type { Limit, Scenario } from "../engine/types";
@@ -13,6 +13,7 @@ import { explainLimit } from "../explain/explain";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import Sensitivity from "./Sensitivity";
 import CompareTab from "./CompareTab";
+import Uncertainty, { driverText, fragility, useMonteCarlo } from "./Uncertainty";
 
 const compLabel = (k: string) => (getLang() === "fr" ? COMPONENT_LABELS_FR[k] : COMPONENT_LABELS[k]);
 
@@ -107,6 +108,11 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
   const maxWall = Math.max(1, ...walls.map((w) => w.max_power_kw ?? 0));
   const currentKw = station ? r.node.power_kw : s.power.compute_kw;
   const top = hardFail ?? first;
+  // Monte-Carlo over the uncertain assumptions (after render), tracking the binding limit's ratio.
+  const [seed, setSeed] = useState(1);
+  const track = useMemo(() => (top ? [top.id] : []), [top?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mc = useMonteCarlo(scenario, seed, track);
+  const fragile = mc && top ? fragility(mc.draws, top.id) : null;
   const figure = hardFail ? t.results.timesLimit(fmt(hardFail.ratio, 1)) : first ? (first.ratio > 1 ? t.results.pastHeritage(fmt(first.ratio, 1)) : t.results.pctLimit(Math.round(first.ratio * 100))) : "";
 
   return (
@@ -122,6 +128,14 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         </div>
         {figure ? <div className="verdict-fig num">{figure}</div> : null}
         <p className="verdict-d">{top ? limitDetail(top, r, scenario) : null}</p>
+        {fragile && top ? (
+          <p className="verdict-fragile">
+            {hardFail
+              ? tr(`Under the documented uncertainties it still fails in ${fmt(fragile.fails * 100, 0)} % of draws. `, `Sous les incertitudes documentées, elle échoue encore dans ${fmt(fragile.fails * 100, 0)} % des tirages. `)
+              : tr(`Under the documented uncertainties this limit is exceeded in ${fmt(fragile.fails * 100, 0)} % of draws. `, `Sous les incertitudes documentées, cette limite est dépassée dans ${fmt(fragile.fails * 100, 0)} % des tirages. `)}
+            <span className="dim">{tr("What moves it: ", "Ce qui la fait bouger : ")}{driverText(fragile.drivers, 2)}</span>
+          </p>
+        ) : null}
         {!hardFail ? (
           <p className="verdict-mission">
             {fit
@@ -149,6 +163,8 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         <Stat v={`${fmt(s.kpi.kg_per_kw, 1)}`} l={t.results.kgPerKw} />
         <Stat v={`${fmt(r.cost_usd.vs_ground, 1)}×`} l={t.results.vsGround} />
       </div>
+
+      <Uncertainty scenario={scenario} result={r} walls={walls} mc={mc} seed={seed} onSeed={setSeed} />
 
       <div className="tabs-wrap">
         <Seg<Tab>
