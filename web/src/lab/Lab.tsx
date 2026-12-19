@@ -221,7 +221,7 @@ export default function Lab() {
   useEffect(() => () => writeUrl.current(), []);
 
   useEffect(() => {
-    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Optimiser", "Optimiseur") : "Satellites";
+    const name = view === "globe" ? tr("Orbit", "Orbite") : view === "pareto" ? tr("Rankings", "Classements") : "Satellites";
     document.title = `${name} · Orbital`;
   }, [view]);
 

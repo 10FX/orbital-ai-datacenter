@@ -21,7 +21,7 @@ const fr: Dict = {
     sourceOnGithub: "Code source sur GitHub",
     switchLang: "Read in English",
   },
-  nav: { findings: "Résultats", method: "Méthode", optimiser: "Optimiseur", home: "Orbital, accueil" },
+  nav: { findings: "Résultats", method: "Méthode", optimiser: "Classements", home: "Orbital, accueil" },
   hero: {
     pill: "Simulateur open source · matériel d'aujourd'hui",
     title1: "Le data center d'IA,",
@@ -106,7 +106,7 @@ const fr: Dict = {
     tabSatellite: "Satellite",
     tabStation: "Station",
     tabOrbit: "Orbite",
-    tabOptimiser: "Optimiseur",
+    tabOptimiser: "Classements",
     showPanels: "Afficher les panneaux",
     hidePanels: "Masquer les panneaux",
     noglTitle: "Vue 3D indisponible",

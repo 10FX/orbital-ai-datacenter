@@ -21,7 +21,7 @@ const en = {
     sourceOnGithub: "Source on GitHub",
     switchLang: "Lire en français",
   },
-  nav: { findings: "Findings", method: "Method", optimiser: "Optimiser", home: "Orbital, home" },
+  nav: { findings: "Findings", method: "Method", optimiser: "Rankings", home: "Orbital, home" },
   hero: {
     pill: "Open-source simulator · today's hardware",
     title1: "The AI data center,",
@@ -108,7 +108,7 @@ const en = {
     tabSatellite: "Satellite",
     tabStation: "Station",
     tabOrbit: "Orbit",
-    tabOptimiser: "Optimiser",
+    tabOptimiser: "Rankings",
     showPanels: "Show panels",
     hidePanels: "Hide panels",
     noglTitle: "3D view unavailable",

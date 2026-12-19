@@ -99,9 +99,9 @@ For a satellite the engine grows the GPU count; for a station, the number of cel
 - **Search**: population 200, 300 generations, 3 seeds, initial population seeded with one design per architecture family (small-satellite constellation, ~1 MW satellites, one huge satellite, hybrid stations, one huge station, synchronous stations, and the previous front's 2-month design cooled to 355 K) plus random designs; seeds run their radiators at 350 K. Then, for each target training time (30, 60, 100, 180 and 365 days), a single-objective GA minimises cost under *days ≤ target* (ε-constraint), started from the front. The best costs agree within ~5 % across seeds (most within 1 %).
 - **Readiness**: `--tech flown`, `announced` or `prospective` runs one readiness mode (section 18); by default `optimise` runs flown and announced, each in both verdicts, and writes the four studies to `data/pareto_frontier.json`. The older names remain as aliases (`current` = announced, `near_term` = prospective).
 
-### Grid optimiser (Optimiser tab)
+### Grid optimiser (older search)
 
-`web/src/optimiser/grid.ts` runs in the browser in ~0.3 s. For each case it tries every accelerator (optionally only chips on sale), solar array, radiator type, launcher (projected 2030s prices optional) and laser terminal (long range for constellations and stations, short-range DWDM for formations), and a size: 10 to 2,400 kW per satellite, or 50 to 250 kW per station cell. Every design is sized to the same fleet compute power (3 to 300 MW), so the cases compare like for like.
+The Rankings tab now uses the range search of section 30. `web/src/optimiser/grid.ts` is kept for the figures of the docs and runs in ~0.3 s. For each case it tries every accelerator (optionally only chips on sale), solar array, radiator type, launcher (projected 2030s prices optional) and laser terminal (long range for constellations and stations, short-range DWDM for formations), and a size: 10 to 2,400 kW per satellite, or 50 to 250 kW per station cell. Every design is sized to the same fleet compute power (3 to 300 MW), so the cases compare like for like.
 
 - **Cases**: Walker constellation with DiLoCo, Walker constellation synchronous, tight formation (spacing set to just over 3 spans), one assembled station, 2 to 16 stations with DiLoCo.
 - **Pass**: the shared verdict (section 21), budget aside: every limit that blocks in the chosen verdict (the heritage switch) ≤ 1, and a training run that can happen inside the fleet's window. The parts tried come from the readiness selector (flown, flown or announced, prospective), auxiliaries included.
@@ -461,3 +461,17 @@ Llama 3 405B ran at 43 % MFU on 8,192 H100 and 41 % on 16,384 (arXiv 2407.21783)
 **Effect on the front.** It slightly penalises the biggest single satellites. Together with §26 and §27 the published picks changed (ASSUMPTIONS-CHANGELOG.md), but the front is flat: the catalogue-2.1 picks now cost 0-3 % more and take 0-6 % longer than the new ones.
 
 **Limits.** One slope for all hardware and models; memory per GPU and the mix of tensor, pipeline and expert parallelism are not modelled separately.
+
+## 30. Limits as ranges, and the Rankings tab
+
+The Rankings tab (route `/optimiser`, `web/src/optimiser/ranges.ts` and `results.ts`, run in a web worker) no longer tries a fixed grid of sizes. It works in two stages.
+
+**1. Each limit becomes a range.** For one combination of parts (accelerator, solar array, radiator, launcher) every limit of a single satellite is read as a function of its size (number of GPUs). The size is scanned on 31 log-spaced points from 1 to 40,000 GPUs, then each edge is found by bisection to one GPU. A limit gives a floor (it fails below a size, e.g. the total dose of a small, thinly shielded satellite), a cap (it fails above, e.g. wing stiffness, launch mass) or never passes. The intersection of the ranges is the band of sizes that pass the shared verdict (section 21). An empty band names the limit that never passes, or the floor that crosses a cap. The Rankings tab draws these ranges on a log kW axis for the selected satellite.
+
+**2. Each range is tested.** Inside the band, the settings that make the kWh cheapest are found by coordinate descent: radiator temperature (300-360 K), altitude (450-1,000 km), spare GPUs (0-20 %) and shielding (0-4 mm); the satellite carries the most wings allowed (8). Then the size inside the band with the cheapest kWh is kept. The cost per kWh is the total cost per useful MW over 20 years divided by the energy it delivers; the ground reference is the catalogue's ground data center cost (`economics.ground_usd_per_mw_20y`, 1.51 USD/kWh).
+
+**3. Fleets.** The best satellites are flown as a constellation (DiLoCo or synchronous), a formation, one assembled satellite or 2-32 assembled satellites with DiLoCo, with 4 or 16 long-range laser terminals. Each fleet is sized to the largest that fits the budget (hardware, launches and five years of operations) and passes the verdict. The tab shows the fastest run, the cheapest run that ends within 180 days (cost of a run = total cost × run length / fleet life) and the largest model of the chosen family (parameters and tokens both scaled by √s, Chinchilla-style) that trains within 90 days. Results within 5 % go to the cheaper.
+
+**Money.** The engines count in USD. The French page shows euros at the ECB reference rate of 18 Dec. 2026, 1 EUR = 1.0704 USD (`web/src/app/currency.ts`).
+
+**Limits.** The ranges are found for one satellite at a time; fleet-level limits (launch cadence, laser bandwidth, model fit) are checked after sizing, not turned into ranges. Settings are tuned by coordinate descent, which can miss a joint optimum; the published NSGA-II front (section 10) remains the reference for whole architectures.

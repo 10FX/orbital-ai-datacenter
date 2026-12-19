@@ -21,7 +21,7 @@ export function tabLabel(tab: Tab): string {
     case "components": return tr("Components", "Composants");
     case "station": return tr("Satellites", "Satellites");
     case "orbit": return tr("Orbit", "Orbite");
-    case "optimiser": return tr("Optimiser", "Optimiseur");
+    case "optimiser": return tr("Rankings", "Classements");
   }
 }
 

@@ -14,11 +14,11 @@ const PAGES = [
   ["/station?preset=ref_100kw", ".panel-left input[type=range]", "/station"],
   ["/station?mode=assembly", ".panel-right", "/station"],
   ["/orbit", ".panel-right", "/orbit"],
-  ["/optimiser", ".op-cases .ccard", "/optimiser"],
+  ["/optimiser", ".rs-table tbody tr", "/optimiser"],
   ["/validation", "table, .val-row, section", "/validation"],
   // Legacy addresses
   ["/lab?view=globe", ".panel-right", "/orbit"],
-  ["/lab?view=pareto", ".op-cases", "/optimiser"],
+  ["/lab?view=pareto", ".op-controls", "/optimiser"],
   ["/assembly", ".panel-right", "/station"],
   ["/mission?preset=ref_100kw", ".panel-right", "/orbit"],
   ["/?preset=ref_100kw", ".panel-left", "/station"],
