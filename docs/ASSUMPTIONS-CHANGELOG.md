@@ -8,7 +8,16 @@ Rules for this file:
 - When the catalogue's `version` string changes, this file must name it ("catalogue X.Y"): a test fails otherwise (`engine/tests/test_version.py`).
 - Figures come from the pull request descriptions and the regenerated files of the time. "Not recorded" means nobody wrote the before and after down.
 
-Current: **catalogue 2.1** (since PR 53). The fingerprint changes with any edit of the file, comments and sources included.
+Current: **catalogue 2.2** (since PR 54). The fingerprint changes with any edit of the file, comments and sources included.
+
+## 19 Dec 2026, PR 54: catalogue 2.2, station modes, radiator environment, radiation spread per chip, MFU at scale
+
+- **Station span from its truss mode** (point 13, MODEL.md §26): the fixed 800 m cap (`limits.station.max_rigid_span_m`, estimate) is replaced by the span where the first bending mode of the station's CFRP trusses meets the 10 mHz floor, with a joint factor of 0.8 (estimate): ~750 m (792 m with rigid joints). `station_span` becomes a physical limit. Span wall of `station_100mw`: 72 → 63 MW.
+- **Radiator absorbed flux computed** (point 11, MODEL.md §27): 250 W/m² per face (150 single-sided), fixed, → Earth infrared (CERES, 239 W/m²), albedo (0.29) and Sun on a panel flown edge-on, plus 30 W/m² from the satellite's own structure (60 single-sided): ~100-120 W/m² per face new, ~110-170 at end of life. New panel efficiency 0.76 (fins, fluid-to-surface drop), fitted on the ISS radiators, which become a calibrated case. Reference satellite: radiators 105 → 116 m², 42 kg/kW unchanged. AI1 radiator bench +33 % → +48 % (still pessimistic). Knob `absorbed_flux` range 0.4-1.1 → 0.7-1.6 of the new value.
+- **Radiation errors per accelerator** (point 25, MODEL.md §28): central values unchanged; the Monte-Carlo knob is weighted per chip (`see.spread`: 0.35 for the tested TPU v6e, 0.8 for TPU v7, 1 for the chips extrapolated from it).
+- **MFU at scale** (point 33, MODEL.md §29): MFU × (1 − 0.03 log₂(synchronous GPUs / 6,144)), within 0.6-1.1 (Llama 3, MegaScale).
+- **Published front** (announced parts, beyond heritage): the front is flat, so the cheapest picks changed although the old ones moved little. 60 d 5 × 21.2 MW $25.5 B → 24 × 4.7 MW $26.0 B (the old pick now costs $26.1 B and takes 60.5 days); 100 d 1 × 59.1 MW $14.7 B → 11 × 5.8 MW $14.7 B (old: 106 days); 180 d 1 × 32.5 MW $7.8 B → 5 × 6.6 MW $7.8 B (old: 185 days); 365 d 1 × 15.6 MW $3.7 B → 11 × 1.4 MW $3.6 B. Within heritage: 60 d 25 × 4.7 MW $27.0 B → 24 × 4.7 MW $26.1 B; 180 d 9 × 3.9 MW $8.1 B → 9 × 3.7 MW $7.7 B. Flown parts, one year: 12 × 7.2 MW $41.0 B → 24 × 3.6 MW $41.8 B.
+- **Robust picks**: central picks succeed in 3-5 % of draws (was 6-9 %). 180 d robust 1 × 59.1 MW $16.8 B (84 %) → 8 × 6.7 MW $14.0 B (86 %); one year 2 × 15.7 MW $8.1 B (88 %) → 16 × 1.5 MW $6.2 B (82 %). Still none at 80 % for 60 or 100 days (best 18 % and 68 %).
 
 ## 19 Dec 2026, PR 53: catalogue 2.1, provenance of each value, versions, uncertainty ranges, robust picks, assembled builder
 

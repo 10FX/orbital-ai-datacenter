@@ -4,6 +4,8 @@
 // Method and sources: docs/MODEL.md (section "Wear over the lifetime") and docs/LIMITES-ET-SOLUTIONS.md.
 import type { Catalog, Gpu, SatelliteDesign } from "./types";
 import { airDensity, type OrbitInfo } from "./orbit";
+import { find } from "./catalog";
+import { absorbedBolEol } from "./thermal";
 
 const K_B_EV = 8.617333262e-5; // Boltzmann constant, eV/K
 const AMU_KG = 1.6605390666e-27;
@@ -63,11 +65,6 @@ export function latchupInclinationFactor(inclinationDeg: number, cat: Catalog): 
 }
 
 /** Extra sunlight absorbed per radiator face once the coating has aged (end of life), W/m². */
-export function coatingDelta(orbit: SatelliteDesign["orbit"], cat: Catalog): number {
-  const c = cat.reliability.radiator_coating;
-  const f = c.sun_view_fraction[orbit] ?? c.sun_view_fraction.inclined;
-  return cat.physics.solar_constant_w_m2 * f * (c.alpha_eol - c.alpha_bol);
-}
 
 export function gpuRates(d: SatelliteDesign, gpu: Gpu, junctionK: number, doseRadYr: number, inclinationDeg: number, cat: Catalog): GpuRates {
   const R = cat.reliability;
@@ -201,6 +198,6 @@ export function evaluateReliability(
     ao_fluence_cm2_yr: fluence,
     ao_erosion_um: erosionUm,
     ao_allowed_um: AO.film_um * AO.max_eroded_fraction,
-    coating_delta_w_m2: coatingDelta(d.orbit, cat),
+    coating_delta_w_m2: absorbedBolEol(find(cat.radiators, d.radiator), d, cat).delta,
   };
 }

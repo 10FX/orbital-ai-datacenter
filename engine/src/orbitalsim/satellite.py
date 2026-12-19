@@ -12,7 +12,8 @@ from typing import Any
 from .catalog import Catalog, find
 from .orbit import air_density, debris_flux, orbit_info, wing_mode_hz
 from .radiation import radiation_effects, solar_degradation
-from .reliability import coating_delta, evaluate_reliability
+from .reliability import evaluate_reliability
+from .thermal import absorbed_bol_eol
 
 BREAKDOWN_KEYS = (
     "compute",
@@ -75,7 +76,10 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     # Powered-off spares fly with the working GPUs: they weigh and cost, but draw no power.
     n_inst = d["gpu_count"] * (1 + max(0.0, d.get("spare_gpu_fraction") or 0.0))
     # Radiators are sized for end of life, when UV and atomic oxygen have darkened the coating.
-    absorbed = rad["absorbed_w_m2_per_face"] + coating_delta(d["orbit"], cat)
+    flux = absorbed_bol_eol(rad, d, cat)
+    absorbed = flux["eol"]
+    # Panel efficiency: fins and the fluid-to-surface drop make a panel radiate less than a plate at the loop temperature.
+    eps_emit = rad["emissivity"] * cat["thermal_loop"]["radiator_panel_efficiency"]
 
     orbit = orbit_info(d["altitude_km"], d["orbit"], d["inclination_deg"], d["beta_worst_deg"], cat)
     radiation = radiation_effects(d, gpu, orbit["inclination_deg"], cat)
@@ -124,7 +128,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
 
         # ---- Heat ----------------------------------------------------------
         heat_kw = load_kw + pmad_loss_kw
-        emitted = rad["emissivity"] * ph["stefan_boltzmann"] * d["radiator_temp_k"] ** 4
+        emitted = eps_emit * ph["stefan_boltzmann"] * d["radiator_temp_k"] ** 4
         flux_w_m2 = rad["faces"] * max(1.0, emitted - absorbed)
         radiator_required = heat_kw * 1000 / flux_w_m2
         if radiator_set:
@@ -133,7 +137,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             # A zero area is a hand-set (undersized) radiator, not "auto": floor it to keep
             # the temperature finite so the junction-temperature limit reports it.
             per_face = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + absorbed
-            radiator_temp = (per_face / (rad["emissivity"] * ph["stefan_boltzmann"])) ** 0.25
+            radiator_temp = (per_face / (eps_emit * ph["stefan_boltzmann"])) ** 0.25
             flux_w_m2 = heat_kw * 1000 / max(radiator_area, MIN_AREA_M2)
         else:
             radiator_area = radiator_required
@@ -174,8 +178,8 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         if not adcs_set:
             adcs_units = adcs_required
     junction_k = radiator_temp + tl["chip_to_radiator_dt_k"]
-    per_face_bol = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + rad["absorbed_w_m2_per_face"]
-    junction_bol_k = min(junction_k, (per_face_bol / (rad["emissivity"] * ph["stefan_boltzmann"])) ** 0.25 + tl["chip_to_radiator_dt_k"])
+    per_face_bol = heat_kw * 1000 / (max(radiator_area, MIN_AREA_M2) * rad["faces"]) + flux["bol"]
+    junction_bol_k = min(junction_k, (per_face_bol / (eps_emit * ph["stefan_boltzmann"])) ** 0.25 + tl["chip_to_radiator_dt_k"])
 
     # ---- Geometry & stiffness (first mode ~ 1/L^2) ------------------------
     wings = max(1, d["solar_wings"])
@@ -253,7 +257,7 @@ def evaluate_satellite(d: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             heat_capacity_j_k=heat_capacity,
         ),
         rad["faces"],
-        rad["emissivity"],
+        eps_emit,
         cat,
     )
 

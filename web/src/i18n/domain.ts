@@ -3,6 +3,7 @@
 // the site translates their output here, by id. Anything without a French entry falls
 // back to the English text.
 import { catalog } from "../engine/catalog";
+import { stationModeHz, stationTruss } from "../engine/station";
 import type { ScenarioResult } from "../engine/scenario";
 import type { Limit, Scenario } from "../engine/types";
 import { fmt } from "../format";
@@ -133,7 +134,7 @@ export const COMPONENT_LABELS_FR: Record<string, string> = {
 };
 
 const LIMIT_EN: Record<string, string> = {
-  station_span: "Assembled span (rigidity, attitude)",
+  station_span: "Assembled span (truss bending mode)",
   station_debris: "Modules lost to debris per year (assembled)",
 };
 const LIMIT_FR: Record<string, string> = {
@@ -148,7 +149,7 @@ const LIMIT_FR: Record<string, string> = {
   junction_temp: "Température de jonction des GPU",
   propellant: "Fraction d'ergol",
   debris_sat: "Impacts de débris (≥1 cm) sur la durée de vie",
-  station_span: "Taille du satellite assemblé (rigidité, attitude)",
+  station_span: "Taille du satellite assemblé (mode de flexion des poutres)",
   station_mass: "Expérience d'assemblage (masse de l'ISS)",
   station_debris: "Modules perdus par an à cause des débris (satellite assemblé)",
   isl_bandwidth: "Débit laser par nœud",
@@ -241,7 +242,7 @@ export function limitDetail(l: Limit, r: ScenarioResult, sc: Scenario): string {
     case "debris_sat":
       return "Impacts attendus d'objets trop petits pour être suivis et évités, sur toute la surface déployée.";
     case "station_span":
-      return "Une plaque de modules amarrés. Les modes baissent en 1/L² : sous ~0,001 Hz vers 800 m, les chocs d'amarrage et les claquements thermiques font vibrer toute la structure.";
+      return `Modules amarrés sur des poutres ${stationTruss(catalog).id} parallèles, tenues au milieu. À cette envergure, le premier mode de flexion est de ${fmt(stationModeHz(catalog, r.node.span_m) * 1000, 1)} mHz ; sous ${fmt(stationTruss(catalog).floor_hz * 1000, 0)} mHz, le contrôle d'attitude et les chocs d'amarrage font vibrer toute la structure.`;
     case "station_mass":
       return "Masse assemblée en orbite comparée à l'ISS (~420 t en 42 vols sur 13 ans). Au-delà de 1×, c'est un territoire nouveau.";
     case "station_debris":

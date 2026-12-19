@@ -15,6 +15,7 @@ from .radiation import restart_waste
 from .reliability import mean_capacity
 from .rules import classify, closeness
 from .satellite import evaluate_satellite
+from .station import station_mode_hz, station_truss
 
 INF = float("inf")
 
@@ -393,7 +394,10 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
     rw = restart_waste(domain, sat["radiation"], cat, "training")
     # An array that cannot carry the load throttles the GPUs.
     power_factor = min(1.0, sat["power"]["supply_ratio"])
-    efficiency = wl["mfu"] * eff_factor * bw_factor * rw["goodput"] * power_factor if feasible else 0.0
+    # MFU falls a few % per doubling of the synchronous group (more parallelism, longer collectives); the models' MFU is read at ref_gpus.
+    ms = net["mfu_scale"]
+    scale_factor = min(ms["max"], max(ms["min"], 1 - ms["per_doubling"] * math.log2(max(1, domain) / ms["ref_gpus"])))
+    efficiency = wl["mfu"] * scale_factor * eff_factor * bw_factor * rw["goodput"] * power_factor if feasible else 0.0
     flops = training_flops(wl)
     pf_per_gpu = train_pflops_per_gpu(gpu, wl)
     rate = fleet["gpus"] * pf_per_gpu * 1e15 * efficiency * cat["economics"]["availability"]
@@ -437,13 +441,13 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         limits += [
             _lim(
                 "station_span",
-                "Station span (rigidity, attitude)",
+                "Station span (truss bending mode)",
                 "assembly",
                 span,
-                SL["max_rigid_span_m"],
+                station_truss(cat)["max_span_m"],
                 "m",
                 True,
-                "Modes below ~0.001 Hz around 800 m.",
+                f"First bending mode {station_mode_hz(cat, span) * 1000:.1f} mHz at this span.",
             ),
             _lim(
                 "station_mass",
@@ -567,6 +571,7 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             required_gbps_per_node=required,
             provided_gbps_per_node=provided,
             efficiency=efficiency,
+            mfu_scale=scale_factor,
             flops=flops,
             step_s=step_s,
             sync_gbit=sync_gbit,

@@ -48,7 +48,7 @@ All electrical power ends up as heat: *Q = P_load + PMAD losses*.
 
 Each wing is a rectangle of aspect ratio 3. Its first bending mode follows *f = f_ref (L_ref / L)ⁿ*, fitted on two wings measured in flight: the ROSA experiment on the ISS (0.40 Hz on orbit for a 4.67 m × 1.67 m blanket, *L_ref* = 4.83 m in the engine's length) and the ISS 2A wing (0.060 Hz in a 2009 on-orbit modal test; the law gives 0.063 Hz for its ~310 m², not fitted). The two give *n* ≈ 1: real wings grow their booms with their size, at about constant W/kg (a boom of diameter ∝ L has EI ∝ L³ for a mass per length ∝ L, so *f ∝ 1/L*). The attitude control needs *f ≥ 0.06 Hz*: the ISS wings, the softest large wings ever flown (NASA studies ask 0.05-0.1 Hz). A lower floor such as 0.01 Hz would need an attitude control 5-10× slower than anything flown. A growing satellite may carry up to 8 wings (the ISS flies eight): the scaling walls add wings up to that count (`limits.max_solar_wings`).
 
-Until 16 Dec. 2026 the law was *n* = 2 from 0.1 Hz at 12.5 m (a design requirement, not a flight): it made an ISS-size wing ~5× too soft and put the wall of one satellite at ~140 kW. With the measured law and the 0.06 Hz floor, two wings hold to ~<!--f:sat_wall_2w_kw-->90<!--/f--> kW and eight to ~<!--f:sat_wall_kw-->360<!--/f--> kW (with *w* wings, *f ∝ wⁿ ᐟ ²*): that is the first physical wall of one satellite, then the Falcon 9's mass (~<!--f:f9_mass_kw-->450<!--/f--> kW). Flying more wing than the ISS's ~3,000 m² (~<!--f:heritage_kw-->340<!--/f--> kW) is **flagged, not blocking**: since 16 Dec. 2026 "never done bigger" limits (deployed area, ISS mass, span flown) are markers in the results and the walls list, and only physical limits stop a design. The optimiser's strict "heritage" mode still treats them as limits, to show what parts and sizes that have flown allow.
+Until 16 Dec. 2026 the law was *n* = 2 from 0.1 Hz at 12.5 m (a design requirement, not a flight): it made an ISS-size wing ~5× too soft and put the wall of one satellite at ~140 kW. With the measured law and the 0.06 Hz floor, two wings hold to ~<!--f:sat_wall_2w_kw-->90<!--/f--> kW and eight to ~<!--f:sat_wall_kw-->360<!--/f--> kW (with *w* wings, *f ∝ wⁿ ᐟ ²*): that is the first physical wall of one satellite, then the Falcon 9's mass (~<!--f:f9_mass_kw-->440<!--/f--> kW). Flying more wing than the ISS's ~3,000 m² (~<!--f:heritage_kw-->340<!--/f--> kW) is **flagged, not blocking**: since 16 Dec. 2026 "never done bigger" limits (deployed area, ISS mass, span flown) are markers in the results and the walls list, and only physical limits stop a design. The optimiser's strict "heritage" mode still treats them as limits, to show what parts and sizes that have flown allow.
 
 ADCS, frame, harness, hinges = 25 % of the mass of everything else (Turyshev).
 
@@ -58,7 +58,7 @@ ADCS, frame, harness, hinges = 25 % of the mass of everything else (Turyshev).
 
 ## 6. Launch
 
-Satellites per launch = *min(⌊payload / mass⌋, ⌊usable volume / packed volume⌋)*, packed volume = raw stowed volume / 0.5 fill factor. At ~<!--f:kg_per_kw-->42<!--/f--> kg/kW and ~<!--f:l_per_kw-->169<!--/f--> L/kW (packed) the reference satellite's density is ~<!--f:sat_density-->250<!--/f--> kg/m³, above the ~120–230 kg/m³ "switch-over" density of Falcon 9 and Starship: launchers are **mass-limited**.
+Satellites per launch = *min(⌊payload / mass⌋, ⌊usable volume / packed volume⌋)*, packed volume = raw stowed volume / 0.5 fill factor. At ~<!--f:kg_per_kw-->42<!--/f--> kg/kW and ~<!--f:l_per_kw-->173<!--/f--> L/kW (packed) the reference satellite's density is ~<!--f:sat_density-->240<!--/f--> kg/m³, above the ~120–230 kg/m³ "switch-over" density of Falcon 9 and Starship: launchers are **mass-limited**.
 
 ## 7. Stations (in-orbit assembly)
 
@@ -66,9 +66,9 @@ A station is *N* autonomous cells (each one the satellite above, with its own po
 
 | Limit | Model | Where it binds (100 kW cells) |
 | --- | --- | --- |
-| Assembly experience | station mass vs. ISS (420 t) | ~<!--f:iss_mw-->9.1<!--/f--> MW |
+| Assembly experience | station mass vs. ISS (420 t) | ~<!--f:iss_mw-->9.0<!--/f--> MW |
 | Untracked debris | cells destroyed per year (hit > 40 J per gram of the cell: ~13 cm for a 4 t cell; flux ≥1 cm × d^-1.5 × area), vs. ~1 replacement flight a year | ~<!--f:debris_mw-->530<!--/f--> MW |
-| Rigidity / attitude | span √(area) vs. ~800 m | ~<!--f:span_mw-->72<!--/f--> MW |
+| Truss bending mode | span √(area) vs. ~<!--f:max_span_m-->750<!--/f--> m (§26) | ~<!--f:span_mw-->63<!--/f--> MW |
 | Cost and cadence (programme limits, not scaling walls) | launches vs. cadence over the deployment time; lifetime cost vs. budget | ~<!--f:cadence_mw-->160<!--/f--> MW by launch cadence (~<!--f:cadence_cost_20y_b-->150<!--/f--> B USD over 20 years) |
 
 ## 8. Fleet and workload
@@ -83,7 +83,7 @@ A station is *N* autonomous cells (each one the satellite above, with its own po
   - Latency is not a limit yet: light takes 0.3 ms per 100 km, against steps of seconds; a 200-node synchronous ring at ~1,000 km spacing would add ~1.3 s per step (shown in the limit sheet, not counted).
 - Effective MFU = *MFU × strategy factor × min(1, provided / needed)*. For DiLoCo the strategy factor is *0.95 / (1 + 0.011 × log2(M)²)* with *M* replicas (one per node): ~0.87 at 8 replicas, ~0.68 at 64. Calibrated on Charles et al. 2025 (*Scaling laws for DiLoCo*), where the loss gap to data-parallel grows with *M* (+0.3 % at *M* = 4 for 10B parameters, +1.1 % at *M* = 8 for 2.4B) and shrinks with model size.
 - Nodes flying in a formation cluster must stay at least 3 spans apart (limit `cluster_spacing`).
-- Training time = *6 × active params × tokens / (GPUs × FLOPS × MFU_eff × availability)*. Hybrid <!--f:hyb_nodes-->6<!--/f--> × <!--f:hyb_node_mw-->5.9<!--/f--> MW + DiLoCo trains the GPT-6 class in ~<!--f:hyb_months-->7<!--/f--> months (~<!--f:hyb_gpu_days-->2.1 × 10⁶<!--/f--> useful GPU-days, after radiation restarts).
+- Training time = *6 × active params × tokens / (GPUs × FLOPS × MFU_eff × availability)*. Hybrid <!--f:hyb_nodes-->6<!--/f--> × <!--f:hyb_node_mw-->5.9<!--/f--> MW + DiLoCo trains the GPT-6 class in ~<!--f:hyb_months-->7<!--/f--> months (~<!--f:hyb_gpu_days-->2.0 × 10⁶<!--/f--> useful GPU-days, after radiation restarts).
 
 ## 9. Growth walls
 
@@ -149,14 +149,14 @@ Check: Google's Suncatcher paper quotes ~150 rad/year at 650 km dawn-dusk behind
 | Case | Quantity | Basis | Reality | Engine | Reading (gap) |
 | --- | --- | --- | --- | --- | --- |
 | ISS | Orbital period | measured | 92.92 min | 92.91 min | match (0 %) |
-| ISS | Heat rejected per m² of radiator | measured | 147 W/m² | 95 W/m² | engine prudent (−36 %) |
+| ISS | Heat rejected per m² of radiator | measured | 147 W/m² | 145 W/m² | calibrated on this case (−2 %) |
 | ISS | Radiator mass per m² | measured | 14.2 kg/m² | 5.0 kg/m² | engine optimistic (−65 %) |
 | iROSA (ISS) | Solar power per m² of wing | measured | 246 W/m² | 245 W/m² | calibrated on this case (0 %) |
 | ROSA (ISS, 2017) | First bending mode of a roll-out wing | measured | 0.40 Hz | 0.40 Hz | calibrated on this case (0 %) |
 | ISS 2A solar wing | First bending mode of an ISS-size wing | measured | 0.060 Hz | 0.063 Hz | match (+5 %) |
-| Starcloud-1 | Satellite mass with one H100 | measured | 60 kg | 101 kg | engine prudent (+68 %) |
+| Starcloud-1 | Satellite mass with one H100 | measured | 60 kg | 102 kg | engine prudent (+70 %) |
 | Suncatcher M1 | TPUs that can run at once on ~1 kW | measured | 1.0 TPU | 1.4 TPU | match (+41 %) |
-| SpaceX AI1 | Radiator area for ~140 kW | announced | 110 m² | 152 m² | engine prudent (+39 %) |
+| SpaceX AI1 | Radiator area for ~140 kW | announced | 110 m² | 163 m² | engine prudent (+48 %) |
 | Solar Open 102B (2026) | Training tokens per second per GPU | training | 7,200 tok/s | 18,750 tok/s | engine optimistic (+160 %) |
 | NVIDIA fleet (2026) | MFU of well-tuned large training runs | training | 35 % | 30 % | match (−14 %) |
 | Decoupled DiLoCo | Bandwidth for data-parallel sync across 8 sites | training | 198 Gbit/s | 200 Gbit/s | calibrated on this case (+1 %) |
@@ -194,7 +194,7 @@ The Station builder (TS only; `web/src/assembly/fromScenario.ts` decides when; t
 - **Attitude:** quarter-orbit momentum (x2) from drag and light pressure off the centre of mass, plus the gravity gradient at 1° when flown inertially; a truss pointing at Earth (dawn-dusk orbits) is held by the gradient instead. Core CMGs are auto-sized unless set.
 - **Docking / berthing:** the core first, then modules outward. Each arrives at 0.1 m/s (IDSS docking) or 1 cm/s (robotic berthing); the attenuators stop it over 15 cm. The force times its distance to the built centre of mass bends the truss; the angular momentum goes to the gyroscopes already there.
 - **Launch:** each module in one piece (mass, stowed length vs fairing), quasi-static 6 g axial (Falcon 9 guide).
-- Finding (presets at <!--f:asm_mw-->3.4<!--/f--> MW since the 0.06 Hz wing floor, Dec. 2026): berthing each compute module across from a radiator segment, next to its power segments, keeps lines to ~<!--f:lines_pct-->0.7<!--/f--> % of the mass (~<!--f:truss_dist_m-->475<!--/f--> m of truss, first mode <!--f:distributed_mhz-->12.9<!--/f--> mHz); grouping modules by kind makes cables ~<!--f:cable_x-->3<!--/f-->× and cooling lines ~<!--f:pipe_x-->9<!--/f-->× heavier, and the first mode falls to <!--f:grouped_mhz-->6<!--/f--> mHz, under the truss floor. At equal compute, specialised modules come out about as heavy as self-contained cells (the frames and ports offset the shared parts). Wings held at 0.06 Hz need many short pairs, which lengthen the truss: at 4.5 MW the interleaved station fell to 7.8 mHz, so the presets were scaled down. The truss keeps a 0.01 Hz floor (`limits.station.min_truss_mode_hz`); the wings use the 0.06 Hz one.
+- Finding (presets at <!--f:asm_mw-->3.4<!--/f--> MW since the 0.06 Hz wing floor, Dec. 2026): berthing each compute module across from a radiator segment, next to its power segments, keeps lines to ~<!--f:lines_pct-->0.7<!--/f--> % of the mass (~<!--f:truss_dist_m-->475<!--/f--> m of truss, first mode <!--f:distributed_mhz-->12.7<!--/f--> mHz); grouping modules by kind makes cables ~<!--f:cable_x-->3<!--/f-->× and cooling lines ~<!--f:pipe_x-->9<!--/f-->× heavier, and the first mode falls to <!--f:grouped_mhz-->6<!--/f--> mHz, under the truss floor. At equal compute, specialised modules come out about as heavy as self-contained cells (the frames and ports offset the shared parts). Wings held at 0.06 Hz need many short pairs, which lengthen the truss: at 4.5 MW the interleaved station fell to 7.8 mHz, so the presets were scaled down. The truss keeps a 0.01 Hz floor (`limits.station.min_truss_mode_hz`); the wings use the 0.06 Hz one.
 - **3D view.** The page draws the station at real size from the same numbers: lattice truss (longerons, battens, diagonals per bay), pallets with battery ORUs and pumps, wings on masts with their rotary joints, module shells berthed end-on with a quarter cut away, NVL72 racks lying radially inside compute modules, cables and ammonia lines sized per segment. A truss pointing at the Earth hangs vertically; flown inertially it lies along the track.
 
 ## 15. Wear over the lifetime
@@ -208,7 +208,7 @@ Before 16 Dec. 2026 the engine judged every design new, except the arrays (%/yr)
 - **New limits.** `eol_capacity` (≥ 75 % of the slots still computing at end of life), `latchup` (≤ 1 % of the GPUs a year), `ao_erosion` (atomic oxygen: the O share of the drag atmosphere, 80 %, × 7.7 km/s × Kapton yield 3×10⁻²⁴ cm³/atom × 1 % through protective coatings; at most half of a 25 µm film over the life), `thermal_cycling` (solder fatigue, Coffin-Manson: 2,000 cycles at 165 K, exponent 2, Miner's sum ≤ 1; one cycle per eclipse, during the eclipse season of a dawn-dusk orbit; the swing is the radiator's cool-down over the eclipse with time constant *C / (4 ε σ T³ A)* plus the cold-plate drop) and `obsolescence` (soft: physical life longer than the economic life).
 <!--results-->
 
-- **Findings.** The reference satellite keeps ~<!--f:wear_eol-->79<!--/f--> % of its GPUs after 5 years (<!--f:wear_mean-->89<!--/f--> % on average), so the honest cost per working MW is ~<!--f:wear_useful-->12<!--/f--> % higher than per installed MW. The previous optimum pushed radiators to 363 K (junction 105 °C): its GPUs died ~2× faster and only ~64 % were left after 5 years. Now the optimiser's picks trade a cooler junction (<!--f:pick_junction_c-->97–100<!--/f--> °C) and <!--f:pick_spares-->0.4–5<!--/f--> % spares against radiator area. Cold spares are the cheapest fix: 25 % more GPUs keep ~<!--f:spare25_eol-->100<!--/f--> % of the slots filled at end of life for ~<!--f:spare25_cost-->5<!--/f--> % more cost, and lower the cost per working MW by ~<!--f:spare25_useful-->6<!--/f--> %. With Turyshev's figures (3.5 robots per MW), robotic servicing costs ~+<!--f:robot_node_pct-->40<!--/f--> % on a <!--f:robot_node_mw-->5<!--/f--> MW node (+<!--f:robot_ref_pct-->150<!--/f--> % on the 100 kW reference satellite, which still needs 2 robots), so it never beats spares over a 5-year life; it only makes sense to stretch the life or swap in newer GPUs.
+- **Findings.** The reference satellite keeps ~<!--f:wear_eol-->79<!--/f--> % of its GPUs after 5 years (<!--f:wear_mean-->89<!--/f--> % on average), so the honest cost per working MW is ~<!--f:wear_useful-->12<!--/f--> % higher than per installed MW. The previous optimum pushed radiators to 363 K (junction 105 °C): its GPUs died ~2× faster and only ~64 % were left after 5 years. Now the optimiser's picks trade a cooler junction (<!--f:pick_junction_c-->97–100<!--/f--> °C) and <!--f:pick_spares-->0.3–6<!--/f--> % spares against radiator area. Cold spares are the cheapest fix: 25 % more GPUs keep ~<!--f:spare25_eol-->100<!--/f--> % of the slots filled at end of life for ~<!--f:spare25_cost-->5<!--/f--> % more cost, and lower the cost per working MW by ~<!--f:spare25_useful-->6<!--/f--> %. With Turyshev's figures (3.5 robots per MW), robotic servicing costs ~+<!--f:robot_node_pct-->40<!--/f--> % on a <!--f:robot_node_mw-->5<!--/f--> MW node (+<!--f:robot_ref_pct-->150<!--/f--> % on the 100 kW reference satellite, which still needs 2 robots), so it never beats spares over a 5-year life; it only makes sense to stretch the life or swap in newer GPUs.
 
 <!--/results-->
 
@@ -388,14 +388,76 @@ The other knobs are drawn independently.
 
 ## 25. Robust picks
 
-The optimiser's picks are the cheapest designs that meet a deadline on central values. Every one of them sits on a limit or on its deadline, which is what makes it cheapest, so under the uncertain assumptions (§24) most draws miss: the published picks finish in time in only <!--f:central_success_range-->6–9<!--/f--> % of the draws (announced parts, beyond heritage). A robust pick answers the question a planner asks instead: what is the cheapest design that still makes the deadline in most plausible worlds?
+The optimiser's picks are the cheapest designs that meet a deadline on central values. Every one of them sits on a limit or on its deadline, which is what makes it cheapest, so under the uncertain assumptions (§24) most draws miss: the published picks finish in time in only <!--f:central_success_range-->3–5<!--/f--> % of the draws (announced parts, beyond heritage). A robust pick answers the question a planner asks instead: what is the cheapest design that still makes the deadline in most plausible worlds?
 
 **Method** (`engine/src/orbitalsim/robust.py`, run by `orbitalsim optimise` and on its own by `orbitalsim robust`). Every design of a study, plus margin variants of its central picks, is evaluated under the same <!--f:robust_n-->200<!--/f--> draws (seed 1; common random numbers: a draw is one catalogue shared by all designs, so designs are compared on the same luck). A design succeeds in a draw when the study's verdict holds and training ends within the deadline. Per deadline the file records the central pick's success, the cheapest design (central cost) reaching <!--f:robust_threshold_pct-->80<!--/f--> % (the robust pick), the cheapest reaching 50 % (the middle of the trade-off), and, when nothing reaches 80 %, the best success and the limits that block the failing draws.
 
 **Margin variants.** The front alone rarely holds a robust design, since NSGA-II only keeps designs that are best on central values. Around each central pick, 71 variants combine four levers: cold spare GPUs (+0, 10, 25 or 45 %), smaller satellites or cells (×1, 0.8 or 0.65 of the GPUs, so shorter wings and more nodes for the same compute), more nodes (×1, 1.25 or 1.5) and four more laser terminals with radiators 8 K cooler. Variants that fail the central verdict are dropped; the ones that become a pick are written after the designs (`robust.variants`, index ≥ number of designs).
 
-**Results** (announced parts, beyond heritage). No design reaches 80 % within <!--f:d60_days-->60<!--/f--> days (best <!--f:d60_robust_best_pct-->35<!--/f--> %) or <!--f:d100_days-->100<!--/f--> days (best <!--f:d100_robust_best_pct-->54<!--/f--> %): the failing draws are blocked by wing stiffness, launch cadence and launch mass, or finish late because MFU or radiation errors come out worse than the mode. For <!--f:d180_days-->180<!--/f--> days the robust pick is <!--f:d180_robust_nodes-->1<!--/f--> × <!--f:d180_robust_mw-->59.1<!--/f--> MW for ~$<!--f:d180_robust_cost_b-->17<!--/f--> B (<!--f:d180_robust_success_pct-->84<!--/f--> %), about twice the central pick's cost; for a year, <!--f:d365_robust_nodes-->2<!--/f--> × <!--f:d365_robust_mw-->15.7<!--/f--> MW for ~$<!--f:d365_robust_cost_b-->8<!--/f--> B (<!--f:d365_robust_success_pct-->89<!--/f--> %). Within heritage, robust picks exist for 180 days and a year only. With flown parts alone, none exists within a year.
+**Results** (announced parts, beyond heritage). No design reaches 80 % within <!--f:d60_days-->60<!--/f--> days (best <!--f:d60_robust_best_pct-->19<!--/f--> %) or <!--f:d100_days-->100<!--/f--> days (best <!--f:d100_robust_best_pct-->68<!--/f--> %): the failing draws are blocked by a limit or finish late because MFU or radiation errors come out worse than the mode (`why_none` in the file lists the limits). For <!--f:d180_days-->180<!--/f--> days the robust pick is <!--f:d180_robust_nodes-->8<!--/f--> × <!--f:d180_robust_mw-->6.7<!--/f--> MW for ~$<!--f:d180_robust_cost_b-->14<!--/f--> B (<!--f:d180_robust_success_pct-->87<!--/f--> %), about twice the central pick's cost; for a year, <!--f:d365_robust_nodes-->16<!--/f--> × <!--f:d365_robust_mw-->1.5<!--/f--> MW for ~$<!--f:d365_robust_cost_b-->6<!--/f--> B (<!--f:d365_robust_success_pct-->83<!--/f--> %). Within heritage, robust picks exist for 180 days and a year only. With flown parts alone, none exists within a year.
 
 **Agreement.** `web/src/components/robust.test.ts` re-runs the TypeScript Monte-Carlo with the same seed on every central, robust and middle entry of the file and matches the Python success frequencies to 10⁻⁶.
 
 **Limits.** The threshold (80 %) and the levers are choices; the success is a frequency under the documented ranges, not a probability that the project succeeds (§24). The search is local: variants of the central picks only, not a new NSGA-II on a robust objective, so a cheaper robust design may exist elsewhere.
+
+## 26. First bending mode of an assembled satellite
+
+Until December 2026 the scenario engine capped an assembled satellite at an 800 m span, an order-of-magnitude estimate. The cap is now derived from the station truss (`web/src/engine/station.ts`, `engine/src/orbitalsim/station.py`, same numbers to 10⁻⁶).
+
+**Model.** The docked cells hang on parallel trusses of the catalogue's station truss (`limits.station.truss`, the 3 m CFRP truss: EI 543 MN·m², 8.0 kg/m), each cantilevered from the middle of the span (the core holds attitude there). The structure share of the node mass (`structure_overhead`, 12 %) pays for the trusses, so each metre of truss carries 1/0.12 times its own mass in cells, whatever the size: the line mass is μ = m_truss (1 + 1/overhead) ≈ 75 kg/m. Rayleigh's quotient with the shape 1 − cos(πx/2a), the one the assembly builder uses, gives
+
+f₁ = (1/2π) √(EI·j (π/span)⁴ / (2 μ (3/2 − 4/π)))
+
+with j the joint factor. The largest span is where f₁ meets the truss floor `min_truss_mode_hz` (10 mHz, the floor the builder already applies). The limit `station_span` keeps its id, compares the span (√area of the docked sheet) with that value, and is now a physical limit (kind `physics`, was `design`).
+
+| Quantity | Value | Status |
+| --- | --- | --- |
+| Truss EI, mass per metre | 543 MN·m², 8.0 kg/m | estimated (longeron size and modulus) |
+| Joint factor j | 0.8 | estimated: latched or bolted joints of an erectable truss are softer than a continuous tube |
+| Structure share | 12 % | estimated |
+| Floor | 10 mHz | estimated (design threshold of the attitude loop) |
+| Largest span | ~<!--f:max_span_m-->750<!--/f--> m (792 m with rigid joints) | derived |
+
+**Effect.** The span wall of the 100 MW station moves from 72 MW (800 m) to ~<!--f:span_mw-->63<!--/f--> MW. Since μ does not depend on the size, f₁ falls as 1/span²: halving the span quadruples the mode. Doubling the joint stiffness loss (j = 0.6) would bring the largest span to ~700 m.
+
+**Domain and limits.** Uniform loading (cells evenly spread, as the engine's sheet assumes); the builder computes the real layout with point masses and is the reference for a given design. The structure share is not raised to stiffen a big station (more trusses for the same cells): that lever exists in the builder only. Torsion and the coupling with wing modes are not modelled.
+
+## 27. Radiator environment and panel efficiency
+
+Until catalogue 2.2 each radiator face absorbed a fixed 250 W/m² (150 for a single-sided panel), the flux of a face looking straight at the Earth. The radiators fly edge-on to the Sun with their plane containing the nadir, so each face sees the Earth at a grazing angle. The absorbed flux is now computed (`web/src/engine/thermal.ts`, `engine/src/orbitalsim/thermal.py`, same numbers to 10⁻⁶), orbit-averaged:
+
+q_abs = ε F q_IR + α F a S k + α S f_sun + q_structure
+
+| Term | Value | Status |
+| --- | --- | --- |
+| F, view factor of a vertical plate to the Earth | (1/π)[atan(1/√(H²−1)) − √(H²−1)/H²], H = (R + h)/R: 0.28 at 420 km, 0.23 at 700 km | geometry |
+| q_IR, Earth infrared | 239 W/m² | measured (CERES EBAF global mean) |
+| a, albedo | 0.29 | measured (CERES EBAF) |
+| k, orbit average of the Sun's zenith cosine below the satellite | 0.32 inclined (≈ 1/π), 0.1 dawn-dusk | estimated |
+| f_sun, share of sunlight the attitude lets reach the faces | 0.25 inclined, 0.1 dawn-dusk | estimated (unchanged) |
+| α, solar absorptivity of the coating | 0.08 new, 0.20 aged | estimated (unchanged) |
+| q_structure, infrared from the satellite's own wings and structure | 30 W/m² (60 single-sided) | estimated |
+
+At 500 km on an inclined orbit a face absorbs ~117 W/m² new and ~162 W/m² aged (was 250 and 291).
+
+**Panel efficiency.** A real panel radiates less than a plate at the loop temperature: fins, the drop from the fluid to the surface, the gradient along the panel. The emitted flux is ε η σ T⁴ with η = 0.76 (`thermal_loop.radiator_panel_efficiency`), fitted so the engine rejects what the ISS radiators are rated for (70 kW on six two-sided 79 m² panels, loop near 280 K, 424 km, aged coating). The usual range is 0.75-0.9. The ISS case of the validation bench is now calibrated, not a test. The SpaceX AI1 announcement (110 m² for ~140 kW) stays an independent check: the engine needs about half again as much.
+
+**Effect.** The two changes nearly cancel at 350 K: the reference satellite needs 116 m² of radiator (was 105 m²), and its mass per kW is unchanged (42 kg/kW).
+
+**Limits.** Orbit averages: the panel is sized on the mean, not on the hot part of the orbit (the loop's heat capacity is not used to justify it). No shadowing between wings and radiators, no attitude error; the knob `absorbed_flux` (0.7-1.6) covers both.
+
+## 28. Radiation errors per accelerator
+
+Every accelerator uses the error rates measured on Google's TPU v6e under protons (dose per silent error, uncorrectable HBM error, chip crash, host error). They stay the central values: per-device upset rates of memory have stayed roughly flat over generations as cells shrink, so scaling them with capacity alone would overstate the newer chips; no public data says by how much. What changes is the spread. The Monte-Carlo knob `radiation_errors` (0.33-3) is raised, for each chip, to its own weight `see.spread`: 0.35 for the tested TPU v6e (~0.7-1.5, the scatter of beam tests), 0.8 for TPU v7 (same family), 1 for the chips extrapolated from the TPU (Rubin, B300, MI455X, Trainium3, H100). The weight is a general mechanism of the knobs (`weight` in a target, both engines).
+
+## 29. MFU at scale
+
+The models' MFU is read at the size of the NVIDIA fleet study's 6,144-GPU MoE run. It now falls a few % per doubling of the synchronous group (the GPUs that must step together: the whole fleet in data-parallel training, one node with DiLoCo):
+
+MFU × (1 − 0.03 log₂(N / 6,144)), within 0.6-1.1
+
+Llama 3 405B ran at 43 % MFU on 8,192 H100 and 41 % on 16,384 (arXiv 2407.21783); MegaScale reached 55.2 % on 12,288 GPUs, a few % under its smaller runs (arXiv 2402.15627). A 21 MW assembled satellite (~7,600 GPUs) training with DiLoCo keeps 0.99 of the MFU, a 59 MW one (~21,000 GPUs) 0.95, a data-parallel fleet of 38,000 GPUs 0.92. The factor is shown in the training explanation of the Orbit tab.
+
+**Effect on the front.** It slightly penalises the biggest single satellites. Together with §26 and §27 the published picks changed (ASSUMPTIONS-CHANGELOG.md), but the front is flat: the catalogue-2.1 picks now cost 0-3 % more and take 0-6 % longer than the new ones.
+
+**Limits.** One slope for all hardware and models; memory per GPU and the mix of tensor, pipeline and expert parallelism are not modelled separately.

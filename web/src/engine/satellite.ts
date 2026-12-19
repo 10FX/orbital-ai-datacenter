@@ -4,7 +4,8 @@ import type { Catalog, SatelliteDesign } from "./types";
 import { airDensity, debrisFlux, orbitInfo, wingModeHz, type OrbitInfo } from "./orbit";
 import { find } from "./catalog";
 import { radiationEffects, solarDegradation, type RadiationEffects } from "./radiation";
-import { coatingDelta, evaluateReliability, type Reliability } from "./reliability";
+import { evaluateReliability, type Reliability } from "./reliability";
+import { absorbedBolEol } from "./thermal";
 
 export interface Breakdown {
   compute: number; host: number; shielding: number; solar: number; radiators: number; thermal_loop: number;
@@ -96,7 +97,10 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   // Powered-off spares fly with the working GPUs: they weigh and cost, but draw no power.
   const nInst = d.gpu_count * (1 + Math.max(0, d.spare_gpu_fraction ?? 0));
   // Radiators are sized for end of life, when UV and atomic oxygen have darkened the coating.
-  const absorbed = rad.absorbed_w_m2_per_face + coatingDelta(d.orbit, cat);
+  const flux = absorbedBolEol(rad, d, cat);
+  const absorbed = flux.eol;
+  // Panel efficiency: fins and the fluid-to-surface drop make a panel radiate less than a plate at the loop temperature.
+  const epsEmit = rad.emissivity * TL.radiator_panel_efficiency;
 
   const orbit = orbitInfo(d.altitude_km, d.orbit, d.inclination_deg, d.beta_worst_deg, cat);
   const radiation = radiationEffects(d, gpu, orbit.inclination_deg, cat);
@@ -148,7 +152,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
 
     // ---- Heat --------------------------------------------------------------
     heat_kw = load_kw + pmad_loss_kw;
-    const emitted = rad.emissivity * ph.stefan_boltzmann * d.radiator_temp_k ** 4;
+    const emitted = epsEmit * ph.stefan_boltzmann * d.radiator_temp_k ** 4;
     flux_w_m2 = rad.faces * Math.max(1, emitted - absorbed);
     radiator_required = (heat_kw * 1000) / flux_w_m2;
     if (given(d.radiator_m2)) {
@@ -156,7 +160,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
       // hand-set (undersized), not "auto": floor it so the junction limit reports it.
       radiator_area = Math.max(0, d.radiator_m2);
       const perFace = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + absorbed;
-      radiator_temp = (perFace / (rad.emissivity * ph.stefan_boltzmann)) ** 0.25;
+      radiator_temp = (perFace / (epsEmit * ph.stefan_boltzmann)) ** 0.25;
       flux_w_m2 = (heat_kw * 1000) / Math.max(radiator_area, MIN_AREA_M2);
     } else {
       radiator_area = radiator_required;
@@ -188,8 +192,8 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
     if (!given(d.adcs_count)) adcsUnits = adcsRequired;
   }
   const junction_k = radiator_temp + TL.chip_to_radiator_dt_k;
-  const perFaceBol = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + rad.absorbed_w_m2_per_face;
-  const junction_bol_k = Math.min(junction_k, (perFaceBol / (rad.emissivity * ph.stefan_boltzmann)) ** 0.25 + TL.chip_to_radiator_dt_k);
+  const perFaceBol = (heat_kw * 1000) / (Math.max(radiator_area, MIN_AREA_M2) * rad.faces) + flux.bol;
+  const junction_bol_k = Math.min(junction_k, (perFaceBol / (epsEmit * ph.stefan_boltzmann)) ** 0.25 + TL.chip_to_radiator_dt_k);
 
   // ---- Geometry & stiffness ---------------------------------------------
   const wings = Math.max(1, d.solar_wings);
@@ -243,7 +247,7 @@ export function evaluateSatellite(d: SatelliteDesign, cat: Catalog): SatelliteRe
   // ---- Wear over the life (GPU deaths, solder fatigue, atomic oxygen) -----
   const heatCapacity = cat.mission.heat_capacity_j_kg_k * (m.radiators + m.thermal_loop + cat.mission.compute_thermal_share * (m.compute + m.host));
   const reliability = evaluateReliability(d, gpu, orbit, radiation.dose_rad_per_yr,
-    { heat_kw, compute_kw, radiator_area_m2: radiator_area, absorbed_w_m2: absorbed, junction_k, heat_capacity_j_k: heatCapacity }, rad.faces, rad.emissivity, cat);
+    { heat_kw, compute_kw, radiator_area_m2: radiator_area, absorbed_w_m2: absorbed, junction_k, heat_capacity_j_k: heatCapacity }, rad.faces, epsEmit, cat);
 
   // ---- Stowed volumes (litres) -------------------------------------------
   const v: Breakdown = {

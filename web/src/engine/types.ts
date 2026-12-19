@@ -58,7 +58,7 @@ export interface Solar extends Sourced {
 }
 export interface Radiator extends Sourced {
   id: string; name: string;
-  faces: number; emissivity: number; absorbed_w_m2_per_face: number;
+  faces: number; emissivity: number; structure_w_m2_per_face: number;
   kg_per_m2: number; thickness_m: number; aspect_ratio: number;
   /** Body-mounted panels only: area cap = factor x (bus hardware volume, m3)^(2/3). */
   body_area_factor?: number;
@@ -128,6 +128,7 @@ export interface Catalog {
     solar_constant_w_m2: number; stefan_boltzmann: number;
     earth_radius_km: number; mu_km3_s2: number; j2: number; g0: number;
     seconds_per_year: number;
+    thermal_environment: { earth_ir_w_m2: number; albedo: number; albedo_orbit_factor: Record<string, number>; absorbed_scale: number } & Sourced;
     atmosphere: { points: [number, number][] } & Sourced;
     drag: { cd: number; frontal_area_fraction: number } & Sourced;
     debris_flux_1_10cm_per_km2_yr: { points: [number, number][] } & Sourced;
@@ -138,7 +139,7 @@ export interface Catalog {
   hosts: Host[]; pmad: Pmad[]; adcs: Adcs[]; avionics: Avionics[]; downlinks: Downlink[];
   models: Model[];
   thermal_loop: {
-    kg_per_kw_heat: number; l_per_kw_heat: number; chip_to_radiator_dt_k: number;
+    kg_per_kw_heat: number; l_per_kw_heat: number; chip_to_radiator_dt_k: number; radiator_panel_efficiency: number;
     pump_w_per_kw_heat: number; usd_per_kw_heat: number;
   } & Sourced;
   power: { safe_mode_reserve_h: number } & Sourced;
@@ -165,6 +166,8 @@ export interface Catalog {
   networking: {
     sync_gbps_per_gpu: number; batch_tokens_m: number; diloco_sync_steps: number; diloco_bits: number; grad_bits: number; dp_comm_window: number;
     inference_gbps_per_gpu: number; diloco_efficiency: number; diloco_replica_penalty?: number;
+    /** MFU vs. size of the synchronous group (MODEL.md §29). */
+    mfu_scale: { ref_gpus: number; per_doubling: number; min: number; max: number };
   } & Sourced;
   economics: {
     bus_usd_per_kg: number; opex_fraction_per_year: number; availability: number;
@@ -207,7 +210,7 @@ export interface Catalog {
     /** Solder fatigue damage (Miner's sum) allowed over the life. */
     max_cycling_damage: number;
     station: {
-      iss_mass_t: number; max_rigid_span_m: number; min_truss_mode_hz?: number;
+      iss_mass_t: number; truss: string; joint_ei_factor: number; min_truss_mode_hz: number;
       max_modules_lost_per_year: number; structure_overhead: number;
     };
   } & Sourced;
@@ -360,7 +363,8 @@ export interface UncertainKnob {
   /** The Assumptions sheet's slider range. */
   slider: [number, number];
   /** Catalogue values it scales: `list[]` every item, `*_suffix` every key ending so, digits an index. */
-  targets: { path: string; op: "mul" | "div" }[];
+  /** `weight`: key of a number on the target's own object; the multiplier is raised to it (per-part spread). */
+  targets: { path: string; op: "mul" | "div"; weight?: string }[];
 }
 
 export interface Uncertainty {

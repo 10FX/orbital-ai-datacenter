@@ -48,7 +48,6 @@ const ALLOW: [phrase: string, reason: string][] = [
   ["0,06 Hz", "catalogue: wing stiffness floor (limits.min_first_mode_hz), French notation"],
   ["10 mHz", "catalogue: truss stiffness floor (limits.station.min_truss_mode_hz)"],
   ["100 t", "catalogue: Starship V3 payload"],
-  ["~800 m span", "catalogue: largest rigid station span (limits.station.max_rigid_span_m)"],
   ["40 J/g", "catalogue: energy per gram that destroys a module (debris model)"],
   ["(75 % of the GPUs alive after 5 years)", "catalogue: end-of-life capacity rule (limits.min_eol_capacity) over the design life"],
   ["~4 × V^(2/3)", "model rule: body radiators capped by the four side walls of the packed bus"],

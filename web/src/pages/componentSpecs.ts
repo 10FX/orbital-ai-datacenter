@@ -2,7 +2,8 @@
 // fields are listed, and which ratios are derived. Values come straight from data/catalog.json.
 import { catalog } from "../engine/catalog";
 import { trainingFlops } from "../engine/scenario";
-import type { Catalog, Evidence, Model } from "../engine/types";
+import type { Catalog, Evidence, Model, Radiator } from "../engine/types";
+import { absorbedPerFace } from "../engine/thermal";
 import { fmt, sci, usd as money } from "../format";
 import { tr } from "../i18n/tr";
 import { itemName } from "../i18n/domain";
@@ -51,6 +52,8 @@ export const GROUPS: { id: Group; label: () => string }[] = [
 ];
 
 const n = (k: string) => (it: Item) => it[k] as number;
+/** Flux a radiator face absorbs at 500 km on an inclined orbit, new coating (MODEL.md §27). */
+const absorbedRef = (it: Item) => absorbedPerFace(it as unknown as Radiator, { orbit: "inclined", altitude_km: 500 }, catalog, catalog.reliability.radiator_coating.alpha_bol);
 const f = (key: string, label: () => string, show: (it: Item) => string): Field => ({ key, label, show });
 const num = (key: string, label: () => string, unit: string, digits = 1): Field => ({ ...f(key, label, (it) => `${fmt(n(key)(it), digits)}${unit ? ` ${unit}` : ""}`), unit });
 const pct = (key: string, label: () => string, digits = 0): Field => ({ ...f(key, label, (it) => `${fmt(n(key)(it) * 100, digits)} %`), unit: "%", scale: 100 });
@@ -135,16 +138,16 @@ export const CATEGORIES: Category[] = [
     fields: [pct("efficiency", () => tr("Efficiency", "Rendement")), num("kg_per_kw", L.mass, "kg/kW", 1), num("l_per_kw", L.volume, "L/kW", 1), num("usd_per_kw", L.price, "$/kW", 0)],
   },
   {
-    id: "radiators", group: "thermal", list: "radiators", best: top((it) => n("kg_per_m2")(it) / (n("faces")(it) * Math.max(1, n("emissivity")(it) * 5.670374e-8 * 350 ** 4 - n("absorbed_w_m2_per_face")(it))), true), label: () => tr("Radiators", "Radiateurs"), items: list("radiators"),
+    id: "radiators", group: "thermal", list: "radiators", best: top((it) => n("kg_per_m2")(it) / (n("faces")(it) * Math.max(1, n("emissivity")(it) * catalog.thermal_loop.radiator_panel_efficiency * 5.670374e-8 * 350 ** 4 - absorbedRef(it))), true), label: () => tr("Radiators", "Radiateurs"), items: list("radiators"),
     headline: num("kg_per_m2", () => tr("Areal mass", "Masse surfacique"), "kg/m²", 1),
     card: [num("faces", () => tr("Faces", "Faces"), "", 0), num("emissivity", () => tr("Emissivity", "Émissivité"), "", 2)],
     fields: [
       num("faces", () => tr("Radiating faces", "Faces rayonnantes"), "", 0), num("emissivity", () => tr("Emissivity", "Émissivité"), "", 2),
-      num("absorbed_w_m2_per_face", () => tr("Absorbed (Earth IR + albedo)", "Absorbé (IR terrestre + albédo)"), "W/m²", 0),
+      num("structure_w_m2_per_face", () => tr("Absorbed from own wings and structure", "Absorbé de ses ailes et de la structure"), "W/m²", 0),
       num("kg_per_m2", () => tr("Areal mass", "Masse surfacique"), "kg/m²", 1), num("thickness_m", () => tr("Thickness", "Épaisseur"), "m", 3),
     ],
-    derived: [f("kw_m2", () => tr("Heat rejected at 350 K", "Chaleur évacuée à 350 K"), (it) => {
-      const q = n("faces")(it) * Math.max(1, n("emissivity")(it) * 5.670374e-8 * 350 ** 4 - n("absorbed_w_m2_per_face")(it));
+    derived: [f("kw_m2", () => tr("Heat rejected at 350 K (500 km)", "Chaleur évacuée à 350 K (500 km)"), (it) => {
+      const q = n("faces")(it) * Math.max(1, n("emissivity")(it) * catalog.thermal_loop.radiator_panel_efficiency * 5.670374e-8 * 350 ** 4 - absorbedRef(it));
       return `${fmt(q / 1000, 2)} kW/m² · ${fmt(n("kg_per_m2")(it) / (q / 1000), 1)} kg/kW`;
     })],
   },

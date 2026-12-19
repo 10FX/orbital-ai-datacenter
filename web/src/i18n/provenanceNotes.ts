@@ -3,6 +3,15 @@
 import { getLang } from "./index";
 
 export const PROVENANCE_NOTES_FR: Record<string, string> = {
+  "Model FLOP utilisation falls a few % per doubling of the synchronous group: Llama 3 405B 43 % on 8,192 H100 and 41 % on 16,384; MegaScale 55.2 % on 12,288 GPUs. The models' MFU is read at the 6,144-GPU MoE run of the NVIDIA fleet study.": "Le MFU baisse de quelques % à chaque doublement du groupe synchrone : Llama 3 405B 43 % sur 8 192 H100 et 41 % sur 16 384 ; MegaScale 55,2 % sur 12 288 GPU. Le MFU des modèles est lu au niveau de l'entraînement MoE sur 6 144 GPU de l'étude du parc NVIDIA.",
+  "Measured chip: the radiation-error knob is narrowed to the beam-test scatter.": "Puce mesurée : le bouton des erreurs dues aux radiations est réduit à la dispersion des tests en faisceau.",
+  "Same family as the tested TPU v6e: the knob is narrowed a little.": "Même famille que le TPU v6e testé : le bouton est un peu réduit.",
+  "Extrapolated from the TPU v6e tests: the radiation-error knob applies in full.": "Extrapolé des tests du TPU v6e : le bouton des erreurs dues aux radiations s'applique en entier.",
+  "CERES EBAF global annual mean outgoing longwave radiation.": "Moyenne mondiale annuelle du rayonnement infrarouge sortant, CERES EBAF.",
+  "CERES EBAF global annual mean planetary albedo.": "Moyenne mondiale annuelle de l'albédo planétaire, CERES EBAF.",
+  "Orbit average of the solar zenith cosine below the satellite.": "Moyenne sur l'orbite du cosinus de l'angle zénithal du Soleil sous le satellite.",
+  "Multiplier of the uncertainty sheet, 1 = model as written.": "Multiplicateur de la fiche des incertitudes, 1 = le modèle tel qu'écrit.",
+  "Fitted on the ISS radiators: 70 kW rejected by 6 two-sided 79 m2 panels with the loop near 280 K, end-of-life coating, 424 km (MODEL.md §27). Covers fin efficiency and the temperature drop from the fluid to the surface and along the panel; 0.75-0.9 is the usual range.": "Calé sur les radiateurs de l'ISS : 70 kW rejetés par 6 panneaux double face de 79 m2, boucle vers 280 K, revêtement en fin de vie, 424 km (MODEL.md §27). Couvre le rendement des ailettes et la chute de température du fluide à la surface et le long du panneau ; 0,75-0,9 est la plage usuelle.",
   "NRLMSIS 2.1 model output, year average at high solar activity (F10.7 = 200).": "Sortie du modèle NRLMSIS 2.1, moyenne annuelle à forte activité solaire (F10.7 = 200).",
   "Usual free-molecular value for flat plates.": "Valeur usuelle en régime moléculaire libre pour des plaques planes.",
   "Orders of magnitude read from ORDEM / MASTER (about x3 either way).": "Ordres de grandeur lus dans ORDEM / MASTER (à un facteur 3 près dans un sens ou dans l'autre).",

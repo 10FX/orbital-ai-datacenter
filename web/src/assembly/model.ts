@@ -3,6 +3,8 @@
 // The model sizes those lines from what flows through each segment, then checks the
 // station as a structure: centre of mass, inertia, first bending mode, docking and
 // launch loads, attitude control. TS only (like the Orbit and Test-in-orbit pages).
+import { absorbedBolEol } from "../engine/thermal";
+import { stationTruss } from "../engine/station";
 import { find, presets } from "../engine/catalog";
 import { airDensity, debrisLossesPerYear, lethalDebrisCm, orbitInfo, wingModeHz } from "../engine/orbit";
 import { evaluateSatellite, partsOf } from "../engine/satellite";
@@ -234,8 +236,8 @@ function moduleResult(m: StationModule, a: Assembly, cat: Catalog, f: number): O
     }
     case "radiator": {
       const area = Math.max(0, m.radiator_m2 ?? 0);
-      const emitted = rad.emissivity * cat.physics.stefan_boltzmann * a.radiator_temp_k ** 4;
-      out.reject_kw = (area * rad.faces * Math.max(0, emitted - rad.absorbed_w_m2_per_face)) / 1000;
+      const emitted = rad.emissivity * TL.radiator_panel_efficiency * cat.physics.stefan_boltzmann * a.radiator_temp_k ** 4;
+      out.reject_kw = (area * rad.faces * Math.max(0, emitted - absorbedBolEol(rad, { orbit: a.orbit === "sso_dawn_dusk" ? "sso_dawn_dusk" : "inclined", altitude_km: a.altitude_km }, cat).bol)) / 1000;
       out.use_kw = (out.reject_kw * TL.pump_w_per_kw_heat) / 1000;
       const kg = area * rad.kg_per_m2;
       parts = kg;
@@ -587,8 +589,8 @@ function evaluateOnce(a: Assembly, cat: Catalog): AssemblyResult {
       ["Stowed length in the fairing (90 % of its diameter usable).", "Longueur repliée dans la coiffe (90 % du diamètre utilisable)."]),
     lim("station_mass", ["Assembly experience (ISS mass)", "Expérience d'assemblage (masse de l'ISS)"], total / 1000, SL.iss_mass_t, "t", true,
       ["Mass assembled in orbit compared with the ISS (~420 t). A marker of what has been done, not a physical limit: nothing stops assembling more as long as the stiffness, attitude, docking and launch checks hold.", "Masse assemblée en orbite comparée à l'ISS (~420 t). Un repère de ce qui a déjà été fait, pas une limite physique : rien n'empêche d'assembler plus tant que la rigidité, l'attitude, l'amarrage et les lancements tiennent."], true),
-    lim("station_span", ["Assembled span", "Envergure assemblée"], span, SL.max_rigid_span_m, "m", true,
-      ["Longest dimension, truss or wings, against the size where large flexible structures have been flown so far. The physics is in the bending-mode checks above: this one is a marker, it does not block.", "Plus grande dimension, poutre ou ailes, comparée à la taille des grandes structures souples déjà construites. La physique est dans les vérifications de modes de flexion : celle-ci est un repère, elle ne bloque pas."], true),
+    lim("station_span", ["Assembled span", "Envergure assemblée"], span, stationTruss(cat).max_span_m, "m", true,
+      ["Longest dimension, truss or wings, against the largest span the scenario engine allows (trusses evenly loaded, first mode at its floor). Here the bending-mode checks above are computed on the real layout, so this one is a marker and does not block.", "Plus grande dimension, poutre ou ailes, comparée à la plus grande envergure que le moteur de scénario admet (poutres chargées uniformément, premier mode à son plancher). Ici les vérifications de modes ci-dessus sont calculées sur la vraie disposition : celle-ci est un repère, elle ne bloque pas."], true),
     lim("station_debris", ["Modules lost to debris per year", "Modules perdus par an à cause des débris"], debrisLossesPerYear(a.altitude_km, areaTotal, meanModuleKg, cat), SL.max_modules_lost_per_year, "modules/yr", true,
       [`Untracked debris above ~${lethalCm.toFixed(0)} cm carries more than 40 J per gram of a ${(meanModuleKg / 1000).toFixed(1)} t module and destroys it; smaller hits cost an inspection. Compared with about one replacement flight a year.`, `Un débris non suivi de plus de ~${lethalCm.toFixed(0)} cm apporte plus de 40 J par gramme d'un module de ${(meanModuleKg / 1000).toFixed(1)} t et le détruit ; les impacts plus petits coûtent une inspection. Comparé à environ un vol de remplacement par an.`], true),
   ];

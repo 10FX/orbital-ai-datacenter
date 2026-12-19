@@ -1,6 +1,7 @@
 // What every limit means and how it is computed, with this design's own numbers: shown when a
 // limit is clicked (Satellites and Orbit tabs). Text in English and French; the numbers come from
 // the same engine results the panels show, so a step here always matches the bar it explains.
+import { stationModeHz, stationTruss } from "../engine/station";
 import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
 import { trainPflopsPerGpu } from "../engine/scenario";
@@ -141,7 +142,7 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
       return {
         what: T("Temperature of the GPU silicon, against the maximum the chip is rated for.", "Température du silicium des GPU, face au maximum garanti par le fabricant."),
         why: T("In space heat only leaves by radiation. The chip sits above the radiator by the drop across the cold plate and the coolant loop.", "Dans l'espace, la chaleur ne part que par rayonnement. La puce est plus chaude que le radiateur de l'écart de la plaque froide et de la boucle."),
-        formula: ["T_junction = T_radiator + ΔT(cold plate + loop)", "radiator flux = faces × (εσT⁴ − absorbed)", "absorbed (end of life) = absorbed (new) + S × sun share × (α_end − α_new)"],
+        formula: ["T_junction = T_radiator + ΔT(cold plate + loop)", "radiator flux = faces × (εσT⁴ − absorbed)", "absorbed = ε F q_IR + α F a S k + α S f_sun + structure (F: Earth view factor, α new or aged)"],
         steps: [
           S("Radiator temperature", "Température des radiateurs", `${n(sat.thermal.radiator_temp_k, 0)} K`),
           S("Absorbed per face at end of life", "Absorbé par face en fin de vie", `${n(sat.thermal.absorbed_w_m2, 0)} W/m² (+${n(sat.reliability.coating_delta_w_m2, 0)} from the aged coating)`),
@@ -347,9 +348,9 @@ export function explainLimit(id: string, sc: Scenario, r: ScenarioResult): Expla
     case "station_span":
       return {
         what: T("Largest dimension of the assembled satellite, against the span past which the structure gets too soft.", "Plus grande dimension du satellite assemblé, face à la taille au-delà de laquelle la structure devient trop souple."),
-        why: T("Vibration frequencies fall as 1/L²: near ~800 m they drop under ~0.001 Hz and docking shocks or thermal snaps shake the whole structure for hours.", "Les fréquences de vibration baissent en 1/L² : vers ~800 m elles tombent sous ~0,001 Hz et les chocs d'amarrage ou les claquements thermiques font vibrer toute la structure pendant des heures."),
-        formula: ["span ≈ √(area) of the docked sheet", `ratio = span / ${n(cat.limits.station.max_rigid_span_m, 0)} m`],
-        steps: [S("Span", "Envergure", `${n(r.node.span_m, 0)} m`), S("Limit", "Limite", `${n(cat.limits.station.max_rigid_span_m, 0)} m`)],
+        why: T("The docked cells hang on parallel trusses, each held at the middle. The structure share of the mass pays for the trusses, so each metre of truss carries the same load whatever the size, and the first bending mode falls as 1/span². Under the floor, attitude control and docking shocks excite the whole structure.", "Les modules amarrés sont portés par des poutres parallèles, tenues au milieu. La part de structure de la masse paie les poutres : chaque mètre de poutre porte la même charge quelle que soit la taille, et le premier mode de flexion baisse en 1/envergure². Sous le plancher, le contrôle d'attitude et les chocs d'amarrage font vibrer toute la structure."),
+        formula: ["span ≈ √(area) of the docked sheet", "μ = m_truss (1 + 1/structure share)", "f₁ = (1/2π) √(EI·j (π/span)⁴ / (2 μ (3/2 − 4/π)))", "max span: f₁ = floor"],
+        steps: [S("Span", "Envergure", `${n(r.node.span_m, 0)} m`), S("First mode at this span", "Premier mode à cette envergure", `${n(stationModeHz(cat, r.node.span_m) * 1000, 1)} mHz`), S("Floor", "Plancher", `${n(stationTruss(cat).floor_hz * 1000, 0)} mHz`), S("Truss", "Poutre", `${stationTruss(cat).id}, EI ${n(stationTruss(cat).ei_n_m2 / 1e6, 0)} MN·m² (joints × ${n(cat.limits.station.joint_ei_factor, 2)}), ${n(stationTruss(cat).kg_per_m, 1)} kg/m`), S("Limit", "Limite", `${n(stationTruss(cat).max_span_m, 0)} m`)],
         levers: T("Several smaller assembled satellites linked by laser (DiLoCo) instead of one.", "Plusieurs satellites assemblés plus petits reliés par laser (DiLoCo) plutôt qu'un seul."),
         caveat: T("The engine assumes panels tile without gaps; the 3D view shows the real layout is ~1.5× bigger.", "Le moteur suppose des panneaux jointifs ; la vue 3D montre que la vraie disposition est ~1,5× plus grande."),
         sources: [],
@@ -694,11 +695,12 @@ export function explainTraining(sc: Scenario, r: ScenarioResult, days: number | 
   return {
     what: T("Days to train the chosen model with every group of this orbit.", "Jours pour entraîner le modèle choisi avec tous les groupes de cette orbite."),
     why: T("Training cost is fixed by the model; the fleet's useful compute sets the time.", "Le coût d'entraînement est fixé par le modèle ; le calcul utile de la flotte fixe la durée."),
-    formula: ["FLOPs = 6 × active params × tokens", "rate = GPUs × PFLOPS × MFU × DiLoCo factor × link factor × radiation goodput × availability", "days = FLOPs / rate / 86,400"],
+    formula: ["FLOPs = 6 × active params × tokens", "rate = GPUs × PFLOPS × MFU × scale factor × DiLoCo factor × link factor × radiation goodput × availability", "scale factor = 1 − 0.03 × log₂(synchronous GPUs / 6,144), within 0.6-1.1", "days = FLOPs / rate / 86,400"],
     steps: [
       S("Model", "Modèle", `${wl.name}, ${n(wl.tokens_t, 0)}T tokens`),
       S("Training FLOPs", "FLOP d'entraînement", `${n(w.flops / 1e27, 2)} × 10²⁷`),
       S("GPUs", "GPU", `${n(gpus, 0)} × ${n(pf, 1)} PFLOPS`),
+      S("MFU scale factor (synchronous group size)", "Facteur d'échelle du MFU (taille du groupe synchrone)", `× ${n(w.mfu_scale, 2)}`),
       S("Days with perfect links and no radiation", "Jours avec liens parfaits et sans radiations", n(ideal, 0)),
       S("Efficiency kept", "Efficacité conservée", days === null ? "—" : `${n((ideal / days) * 100, 0)} %`),
       S("Days", "Jours", days === null ? "—" : n(days, 0)),
@@ -708,6 +710,6 @@ export function explainTraining(sc: Scenario, r: ScenarioResult, days: number | 
       note: T("MFU 0.4 (best-tuned runs, NVIDIA 2026) to 0.17 (NVIDIA fleet average, the likely level of a first run in orbit); the engine uses 0.3.", "MFU de 0,4 (meilleurs entraînements, NVIDIA 2026) à 0,17 (moyenne du parc NVIDIA, le niveau probable d'un premier entraînement en orbite) ; le moteur prend 0,3."),
     },
     levers: T("More GPUs, fewer and bigger replicas, more laser bandwidth, lower orbit.", "Plus de GPU, des répliques moins nombreuses et plus grosses, plus de débit laser, une orbite plus basse."),
-    sources: sourcesOf("nvidia_tfu", "solar_open", wl.sources as string[] | undefined),
+    sources: sourcesOf("nvidia_tfu", "solar_open", "llama3", "megascale", wl.sources as string[] | undefined),
   };
 }

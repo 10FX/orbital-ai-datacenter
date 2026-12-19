@@ -20,7 +20,7 @@ Faire les 100 points coûtait trop de temps et de calcul. Thomas a choisi de gar
 
 ## État d'avancement (lot 2, 19 décembre 2026)
 
-**Terminés** : 1, 2, 3, 4, 5, 6, 8, 9, 10, 55, 56. **Restent** : 13, 11, 25, 33, dans cet ordre, sans sous-agents.
+**Terminés** : 1, 2, 3, 4, 5, 6, 8, 9, 10, 55, 56 (PR 53), puis 13, 11, 25, 33 (PR 54). **Les 15 points gardés sont tous faits.**
 
 **Fait dans le lot 2** :
 
@@ -30,6 +30,16 @@ Faire les 100 points coûtait trop de temps et de calcul. Thomas a choisi de gar
 - 8 : Monte-Carlo sur les 13 hypothèses incertaines, loi log-triangulaire, deux groupes corrélés, quantiles, taux de réussite, paramètres dominants (Spearman), graine ; mêmes tirages en TS et Python (MODEL.md §24, `orbitalsim montecarlo`).
 - 4 : plages P5–P95 à côté de la durée, du coût et des pertes radiation dans le panneau de résultats, sur l'accueil et dans le README.
 - 56 : choix robustes (MODEL.md §25, `orbitalsim robust`) : le moins cher qui finit à temps dans 80 % des tirages communs. Les choix centraux ne réussissent que dans 6 à 9 % des tirages. Aucun design n'atteint 80 % en 60 ou 100 jours. 180 jours : 1 × 59,1 MW, ~17 G$ (84 %) ; un an : 2 × 15,7 MW, ~8 G$ (89 %). Affichés dans l'optimiseur et sur l'accueil.
+
+**Fait dans le lot 3 (PR 54, catalogue 2.2)** :
+
+- 13 : l'envergure maximale d'une station vient du premier mode de flexion de ses poutres CFRP (plancher 10 mHz, facteur de liaison 0,8 estimé) : ~750 m au lieu de 800 m fixés à la main. Mur d'envergure de la station de 100 MW : 72 → 63 MW (MODEL.md §26).
+- 11 : flux absorbé par face calculé (IR terrestre et albédo CERES, soleil, facteur de vue d'un panneau vu de profil, structure) : ~117 W/m² neuf à 500 km au lieu de 250. Rendement de panneau 0,76 calé sur l'ISS (le cas ISS devient « calé »). Les deux effets se compensent presque : radiateurs du satellite de référence 105 → 116 m², 42 kg/kW inchangé (MODEL.md §27).
+- 25 : valeurs centrales inchangées, mais le bouton Monte-Carlo des erreurs radiation est pondéré par puce (TPU v6e mesuré ~0,7-1,5, puces extrapolées 0,33-3) (MODEL.md §28).
+- 33 : MFU qui baisse de 3 % par doublement du groupe synchrone au-delà de 6 144 GPU (Llama 3, MegaScale) (MODEL.md §29).
+- Front recalculé : il est plat. Les choix moins chers changent (60 j : 24 × 4,7 MW 26,0 G$ au lieu de 5 × 21,2 MW 25,5 G$), mais les anciens ne coûtent que 0-3 % de plus. Détail dans `docs/ASSUMPTIONS-CHANGELOG.md`.
+
+**Vérifications** : pytest 118, vitest 272, tsc, ruff, e2e (13 pages + téléphone), `orbitalsim reference` et `npm run figures` régénérés, front et choix robustes recalculés avec le catalogue 2.2.
 
 **Vérifications faites** : voir la description de la PR 53 (pytest, vitest, tsc, ruff, e2e, références régénérées, front recalculé avec le catalogue 2.1).
 
@@ -90,9 +100,9 @@ Le dépôt a une base dans presque tous les domaines : catalogue sourcé, deux m
 
 | N° | Point | État | Ce qui existe (preuves) | Ce qui manque |
 |---|---|---|---|---|
-| 11 | Modèle des radiateurs | Partiel | Flux absorbé fixe de 250 W/m² par face (`satellite.ts`, `satellite.py`), plus `coatingDelta` (fraction de vue du Soleil) et le bouton `absorbed_flux`. Au banc : radiateur ISS −36 %, AI1 +39 %. | Pas de calcul selon l'orientation, l'éclairement, l'albédo et l'IR terrestre. Les écarts au banc restent grands. |
+| 11 | Modèle des radiateurs | **Couvert · lot 3** (MODEL.md §27) | Flux absorbé fixe de 250 W/m² par face (`satellite.ts`, `satellite.py`), plus `coatingDelta` (fraction de vue du Soleil) et le bouton `absorbed_flux`. Au banc : radiateur ISS −36 %, AI1 +39 %. | Pas de calcul selon l'orientation, l'éclairement, l'albédo et l'IR terrestre. Les écarts au banc restent grands. |
 | 12 | Modèle de rigidité | Partiel | Loi d'aile f = f_ref (L_ref/L)^n calée sur ROSA et l'aile ISS 2A (MODEL.md §4, bancs `rosa_first_mode` et `iss_wing_first_mode`). EI du treillis calculé à partir des longerons. | Pas de modèle de poutre (sections, matériaux, masses réparties, articulations). Le calage et la validation portent sur les mêmes cas. |
-| 13 | Modes propres des stations | Partiel | Mode du treillis par Rayleigh dans l'assemblage, seuil `min_truss_mode_hz` 0,01 (`assembly/model.ts:545`). | Le moteur de scénario garde une envergure fixe de 800 m (`station_span`, envergure = √aire). Pas de lien avec la géométrie, les modules ou les liaisons. |
+| 13 | Modes propres des stations | **Couvert · lot 3** (MODEL.md §26) | Mode du treillis par Rayleigh dans l'assemblage, seuil `min_truss_mode_hz` 0,01 (`assembly/model.ts:545`). | Le moteur de scénario garde une envergure fixe de 800 m (`station_span`, envergure = √aire). Pas de lien avec la géométrie, les modules ou les liaisons. |
 | 14 | Dilatation thermique | À faire | `thermal_cycling` ne traite que la fatigue des soudures. | Déformations entre soleil et éclipse, effets sur la structure et l'alignement. |
 | 15 | Contraintes au lancement | Partiel | `launch_loads` au catalogue (6 g axial, 2 g latéral), effort axial reporté (`assembly/model.ts:596`). | Pas de vérification des pièces repliées et de leurs fixations. Pas de vibrations. |
 | 16 | Ombres entre composants | À faire | Rien. | Masquage des ailes, champ de vue réduit des radiateurs. |
@@ -109,7 +119,7 @@ Le dépôt a une base dans presque tous les domaines : catalogue sourcé, deux m
 | 22 | Orbites excentriques | À faire | Orbites circulaires seulement. | Périgée, apogée, bilans le long de l'orbite. |
 | 23 | Cycle solaire | Partiel | Table NRLMSIS à F10.7 = 200, bouton atmosphère ×0,1 à 1,7. | Pas de scénarios d'activité. Les radiations ne varient pas avec le cycle. |
 | 24 | Événements solaires | À faire | MODEL.md : « no solar flares ». | Épisodes communs à plusieurs satellites et effet sur la disponibilité. |
-| 25 | Accélérateurs face aux radiations | Partiel | Valeurs par pièce : `see` (sdc, uecc, crash, host) et `tid`. | Tous les GPU ont les mêmes valeurs, mesurées sur TPU (sdc 17, uecc 44, crash 5000, host 212, tid 2 krad). Pas de plages pour les extrapolations. |
+| 25 | Accélérateurs face aux radiations | **Couvert · lot 3** (MODEL.md §28) | Valeurs par pièce : `see` (sdc, uecc, crash, host) et `tid`. | Tous les GPU ont les mêmes valeurs, mesurées sur TPU (sdc 17, uecc 44, crash 5000, host 212, tid 2 krad). Pas de plages pour les extrapolations. |
 | 26 | Rapprochements orbitaux | Partiel | Budget fixe `extra_dv_m_s` pour la désorbitation et l'évitement. | Pas de conjonctions simulées, d'interruptions ni d'ergol par manœuvre. |
 | 27 | Modèle de débris | Partiel | Table par altitude (400 à 1 200 km), létalité en d^-1,5 à 40 J/g, bouton `debris_flux` ×0,33 à 3. | Pas d'inclinaison ni de classes de taille. Pas de comparaison à une référence (ORDEM, MASTER par exemple). |
 | 28 | Désorbitation | Partiel | `extra_dv` fixe. `reentryDays` sans poussée (~15 mois pour la référence, ~6 pour Starcloud-1). | Réserve de fin de mission non dimensionnée. Pas de comparaison avec et sans manœuvre. |
@@ -122,7 +132,7 @@ Le dépôt a une base dans presque tous les domaines : catalogue sourcé, deux m
 |---|---|---|---|---|
 | 31 | Latence réseau | À faire | Rien. | Délais de propagation, de traitement et d'attente. |
 | 32 | Topologie intersatellite | Partiel | `orbit/constellation.ts` : `contacts()` échantillonne la portée laser entre groupes et `combine()` les regroupe (union-find, `MIN_CONTACT` 0,25). Bande passante all-reduce en anneau. | Pas de graphe qui évolue, ni de routes, congestions ou interruptions. |
-| 33 | Temps d'entraînement | Partiel | MFU 0,3 par modèle et facteurs d'efficacité. Bancs Solar Open (moteur 2,6× trop optimiste) et MFU 2026. | L'efficacité ne dépend pas du matériel, du nombre de GPU, de la mémoire ou du parallélisme. |
+| 33 | Temps d'entraînement | **Couvert · lot 3** (MODEL.md §29) | MFU 0,3 par modèle et facteurs d'efficacité. Bancs Solar Open (moteur 2,6× trop optimiste) et MFU 2026. | L'efficacité ne dépend pas du matériel, du nombre de GPU, de la mémoire ou du parallélisme. |
 | 34 | Convergence de DiLoCo | Partiel | Pénalité 1/(1 + 0,011 log2(M)²), `diloco_sync_steps` 10, `diloco_bits` 4, `diloco_efficiency` 0,95. | Pas de balayage des répliques, de la fréquence ou de la compression. Pas de lien avec un objectif de qualité. |
 | 35 | Budget mémoire | Partiel | Un seul `bytes_per_param` (12 ou 16). GPU minimum = paramètres × octets / HBM. | Poids, gradients, états d'optimiseur, activations et temporaires séparés. |
 | 36 | Modes de parallélisme | À faire | Seulement `sync_gbps_per_gpu` 533 quand le modèle est découpé. | Parallélisme de données, de tenseurs, de pipeline et d'experts, avec mémoire et communication. |

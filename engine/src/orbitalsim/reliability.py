@@ -10,8 +10,9 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from .catalog import Catalog
+from .catalog import Catalog, find
 from .orbit import air_density
+from .thermal import absorbed_bol_eol
 
 K_B_EV = 8.617333262e-5  # Boltzmann constant, eV/K
 AMU_KG = 1.6605390666e-27
@@ -27,13 +28,6 @@ def latchup_inclination_factor(inclination_deg: float, cat: Catalog) -> float:
         if inc <= x1:
             return y0 + (y1 - y0) * (inc - x0) / (x1 - x0)
     return pts[-1][1]
-
-
-def coating_delta(orbit: str, cat: Catalog) -> float:
-    """Extra sunlight absorbed per radiator face once the coating has aged (end of life), W/m2."""
-    c = cat["reliability"]["radiator_coating"]
-    f = c["sun_view_fraction"].get(orbit, c["sun_view_fraction"]["inclined"])
-    return cat["physics"]["solar_constant_w_m2"] * f * (c["alpha_eol"] - c["alpha_bol"])
 
 
 def gpu_rates(d: dict, gpu: dict, junction_k: float, dose_rad_yr: float, inclination_deg: float, cat: Catalog) -> dict:
@@ -161,5 +155,5 @@ def evaluate_reliability(
         ao_fluence_cm2_yr=fluence,
         ao_erosion_um=erosion_um,
         ao_allowed_um=ao["film_um"] * ao["max_eroded_fraction"],
-        coating_delta_w_m2=coating_delta(d["orbit"], cat),
+        coating_delta_w_m2=absorbed_bol_eol(find(cat["radiators"], d["radiator"]), d, cat)["delta"],
     )
