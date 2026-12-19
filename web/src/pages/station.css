@@ -18,7 +18,6 @@
 .st-h { margin: 26px 0 6px; }
 .st-lead { margin-top: 4px; }
 .st-tight { margin: 4px 0 8px; }
-.st-open { margin-top: 22px; width: 100%; justify-content: center; }
 
 /* Builder header inside the config panel */
 .bld-top { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
@@ -37,3 +36,57 @@
 .bld-tool { font: inherit; font-size: 11.5px; color: var(--text-2); background: rgba(255, 255, 255, 0.04); border: 0; border-radius: 999px; padding: 6px 10px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
 .bld-tool:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
 .bld-err { margin: 0; font-size: 12px; color: var(--bad); }
+/* The model and action stay in view. Only the technical record scrolls. */
+.st-dialog {
+  position: fixed; margin: auto; padding: 0; width: min(940px, calc(100vw - 48px)); max-width: none;
+  border: 1px solid var(--line-2); background: #101015; color: var(--text); border-radius: 26px;
+  overflow: hidden; box-shadow: 0 36px 130px #000c; max-height: none;
+}
+.st-dialog::backdrop { background: #030408b8; backdrop-filter: blur(9px); }
+.st-content { display: grid; grid-template-columns: 44% 1fr; height: min(605px, 90dvh); }
+.st-dialog .sheet-x { z-index: 3; background: #25262ded; top: 14px; right: 14px; }
+.st-dialog .sheet-x:hover { background: #383941; }
+.st-overview { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 30px; background: #000; border-right: 1px solid var(--line); }
+.st-maker { font-size: 13px; font-weight: 500; color: var(--accent); }
+.st-maker span { color: var(--text-3); padding: 0 4px; }
+#project-title { margin: 8px 0 0; line-height: 1.05; font-size: clamp(26px, 3vw, 36px); letter-spacing: -.045em; font-weight: 560; text-wrap: balance; }
+.st-portrait { position: relative; flex: 1; min-height: 0; margin: 0 -30px; overflow: hidden; }
+.st-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; mask-image: linear-gradient(transparent, black 13%, black 70%, transparent); }
+.st-alt { position: absolute; bottom: 8%; left: 30px; color: #e0edff; font-size: 12px; text-shadow: 0 1px 5px #000; }
+.st-values { display: flex; justify-content: space-between; gap: 8px; padding: 16px 0 26px; }
+.st-values div { display: grid; gap: 3px; font-size: 12px; color: var(--text-2); }
+.st-values b { font-size: clamp(16px, 1.65vw, 21px); color: var(--text); font-weight: 500; letter-spacing: -.045em; }
+.st-dialog .st-open { display: flex; width: 100%; min-height: 52px; padding: 0 20px; font-size: 16px; font-weight: 600; justify-content: flex-start; gap: 12px; background: #eff5ff; }
+.st-open span { margin-left: auto; font-size: 21px; transition: transform .26s var(--ease); }
+.st-dialog .st-open:hover { background: #c4deff; box-shadow: 0 0 38px #548eff36; }
+.st-open:hover span { transform: translateX(4px); }
+.st-unavailable { color: var(--text-2); line-height: 1.6; margin: 22px 0 0; font-size: 14px; }
+.st-specs { overflow: auto; scrollbar-color: #363740 transparent; scrollbar-width: thin; overscroll-behavior: contain; padding: 32px 32px 40px; }
+.st-dialog .st-lead { margin-top: 12px; font-size: 15px; color: #d3d4dc; }
+.st-dialog .st-h { margin: 30px 0 9px; }
+.st-specs .sheet-list dt { min-width: 30%; }
+.st-specs .sheet-list dd { overflow-wrap: anywhere; }
+.st-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+@media (max-width: 740px) {
+  .st-dialog { width: min(490px, calc(100vw - 20px)); border-radius: 20px; }
+  .st-content { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: min(800px, 95dvh); }
+  .st-overview { padding: 19px 20px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .st-identity { padding-right: 36px; }
+  #project-title { font-size: 24px; margin-top: 4px; }
+  .st-portrait { flex: none; margin: 0 -20px; height: min(21dvh, 185px); }
+  .st-portrait img { object-fit: cover; }
+  .st-alt { left: 20px; }
+  .st-values { padding: 6px 0 14px; }
+  .st-dialog .st-open { min-height: 46px; }
+  .st-specs { padding: 20px; }
+  .st-specs .st-lead { font-size: 14px; }
+  .st-unavailable { margin-top: 8px; }
+}
+@media (max-height: 580px) {
+  .st-portrait, .st-values { display: none; }
+  .st-overview { gap: 14px; justify-content: center; padding-block: 10px; }
+  #project-title { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .st-open span { transition: none; }
+}

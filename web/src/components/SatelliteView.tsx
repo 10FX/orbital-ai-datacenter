@@ -2,30 +2,28 @@
 // Every block keeps the dimensions the engine computes; materials, textures and lighting are
 // only there to make it read like flight hardware. The Earth below is drawn at the angular
 // size it has from the orbit's altitude, with the sun along +X (dawn-dusk orbit).
-import { Canvas } from "@react-three/fiber";
-import { Grid, OrbitControls, Stars } from "@react-three/drei";
-import { Suspense, useMemo, useState } from "react";
+import { Grid } from "@react-three/drei";
+import { useMemo, useState } from "react";
 import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import { COMPONENT_LABELS, fmt, mass } from "../format";
 import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR } from "../i18n/domain";
-import Effects from "./Effects";
+import { FleetBeams } from "./hardware/FleetBeams";
+import { ShipLayer } from "./OrbitFlight";
 import GraphicsHud from "./GraphicsHud";
-import KeyFly, { NAV_BUTTONS } from "./KeyFly";
-import { useGraphics } from "./graphics";
-import { isMobile } from "./earth";
+import KeyFly from "./KeyFly";
 import { KitProvider, useKit } from "./hardware/kit";
 import { HoverProvider, type HoverApi } from "./hardware/parts";
 import { SatelliteHardware, satLayout } from "./hardware/Satellite";
 import { StationCells, stationGrid } from "./hardware/Station";
 import { RACK } from "./hardware/dims";
 import { Batch } from "./hardware/batch";
-import { ALL_PARTS, usePreloadParts } from "./hardware/models";
-import { Astronaut, CameraKeeper, EarthBelow, Lights, ScaleRefs, SunDisc, earthDistance } from "./hardware/scene";
+import { Astronaut, ScaleRefs } from "./hardware/scene";
 
 interface Props {
+  flight?: boolean;
   scenario: Scenario;
   result: ScenarioResult;
   highlight: string | null;
@@ -34,7 +32,7 @@ interface Props {
 
 interface Hover { key: string; extra: string; x: number; y: number }
 
-export default function SatelliteView({ scenario, result, highlight, onHover, bare = false }: Props & { bare?: boolean }) {
+export default function SatelliteView({ scenario, result, highlight, onHover, flight, bare = false }: Props & { bare?: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
   const [grid, setGrid] = useState(false);
   const [spin, setSpin] = useState(true);
@@ -44,8 +42,6 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
     enter: (k, extra, e) => { setHover({ key: k, extra, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY }); onHover(k); },
     leave: () => { setHover(null); onHover(null); },
   }), [onHover]);
-  const mobile = useMemo(isMobile, []);
-  const { gfx } = useGraphics();
   const station = scenario.node.type === "station";
   const s = result.sat;
   const lay = useMemo(() => satLayout(s, scenario.satellite), [s, scenario.satellite]);
@@ -56,8 +52,6 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
   const host = catalog.hosts.find((h) => h.id === s.parts.host);
   const packedL = gpu && host ? (gpu.stowed_l + host.l_per_gpu) * gpu.gpus_per_rack : 0;
   const rackRatio = packedL > 0 ? (RACK.w * RACK.h * RACK.d * 1000) / packedL : 1;
-  const D = earthDistance(size);
-  usePreloadParts(ALL_PARTS);
   // Built once per design: the tooltip and highlight must not re-render every piece on each move.
   const body = useMemo(() => (
     <>
@@ -72,18 +66,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
 
   return (
     <>
-      <Canvas
-        camera={{ fov: 45, position: [40, 25, 40] }}
-        shadows
-        gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }}
-        style={{ background: "#000" }}
-      >
-        <Lights size={size} />
-        <Stars key={gfx.stars} radius={D * 2.5} depth={D * 0.5} count={Math.round((mobile ? 2500 : 5000) * gfx.stars)} factor={D * 0.09} saturation={0.2} fade />
-        <SunDisc size={size} />
-        <Suspense fallback={null}>
-          <EarthBelow size={size} altitudeKm={scenario.satellite.altitude_km} periodMin={s.orbit.period_min} />
-        </Suspense>
+      <ShipLayer size={size} reset={reset} dir={[0.55, 0.47, 0.95]} spin={spin} onStart={() => setSpin(false)}>
         <KitProvider value={kit}>
           <HoverProvider value={hoverApi}>
             <Batch enter={hoverApi.enter} leave={hoverApi.leave}>
@@ -91,15 +74,13 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
             </Batch>
           </HoverProvider>
         </KitProvider>
-        {bare ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
+        {bare || flight ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
         {grid ? (
           <Grid position={station ? [-20, 0, 0] : [0, -size * 0.9 - 0.5, 0]} rotation={station ? [0, 0, Math.PI / 2] : [0, 0, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
         ) : null}
-        <OrbitControls makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
-        <CameraKeeper size={size} reset={reset} />
-        {bare ? null : <KeyFly scale={size} />}
-        <Effects bloom={0.9} threshold={0.9} />
-      </Canvas>
+        <FleetBeams scenario={scenario} size={size} />
+        {!bare && !flight && <KeyFly scale={size} />}
+      </ShipLayer>
       {hover ? (
         <div className="tooltip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
           <b>{(getLang() === "fr" ? COMPONENT_LABELS_FR : COMPONENT_LABELS)[hover.key]}</b> · {mass(s.mass_kg[hover.key as keyof typeof s.mass_kg] as number)} ·{" "}

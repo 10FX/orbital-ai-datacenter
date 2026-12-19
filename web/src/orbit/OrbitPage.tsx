@@ -3,7 +3,7 @@
 // chosen speed: the fleet ages on the globe (amber once a limit is passed, gone at re-entry)
 // while the panels follow its compute, battery, dose and propellant.
 import { AnimatePresence, motion } from "motion/react";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateSatellite } from "../engine/satellite";
 import type { ScenarioResult } from "../engine/scenario";
@@ -15,7 +15,8 @@ import { busd, fmt, power, usd } from "../format";
 import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
-import ConstellationGlobe, { type FleetLook, type MissionClock } from "./ConstellationGlobe";
+import { OrbitLayer } from "../components/OrbitFlight";
+import { type FleetLook, type MissionClock } from "./ConstellationGlobe";
 import GraphicsHud from "../components/GraphicsHud";
 import { LaunchBadge, asAssembled, launchKind } from "../app/launch";
 import { MIN_CONTACT, combine, contacts, groupIsl, newGroup, type OrbitGroup } from "./constellation";
@@ -36,7 +37,11 @@ const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
 
 const KEY = "orbital.orbit.v1";
 
-type Group = OrbitGroup & { auto?: boolean };
+type Group = OrbitGroup & { auto?: boolean; disabled?: boolean };
+
+function launch(groups: Group[], next: Group): Group[] {
+  return [next, ...groups.map(g => ({ ...g, disabled: true }))];
+}
 interface State {
   groups: Group[];
   model: string;
@@ -79,7 +84,7 @@ function load(seed: Scenario): { st: State; added: string | null; fresh?: boolea
       const base = st ?? { groups: [], model: sc.workload };
       const { name, auto } = nameFor(sc);
       const g: Group = { ...newGroup(sc, name, base.groups.length), auto };
-      return { st: { ...base, groups: [...base.groups, g] }, added: g.key };
+      return { st: { ...base, groups: launch(base.groups, g) }, added: g.key };
     } catch {
       /* fall through */
     }
@@ -242,7 +247,7 @@ function Tile({ v, l, sub, tone }: { v: string; l: string; sub?: string; tone?: 
   );
 }
 
-export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webgl: boolean; focus: boolean }) {
+export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }: { onFocusView: () => void; seed: Scenario; webgl: boolean; focus: boolean; selected: React.MutableRefObject<Scenario | null> }) {
   const [boot] = useState(() => load(seed));
   const [st, setSt] = useState<State>(boot.st);
   // The model to train is chosen in the header, for the whole site.
@@ -250,7 +255,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   useEffect(() => {
     setSt((s) => (s.model === model ? s : { ...s, model, groups: s.groups.map((g) => (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: model }) } : g)) }));
   }, [model]);
-  const [sel, setSel] = useState<string | null>(boot.added ?? boot.st.groups[0]?.key ?? null);
+  const [sel, setSel] = useState<string | null>(boot.added ?? boot.st.groups.find(g => !g.disabled)?.key ?? null);
   // First visit: open on a fleet that trains the model (the 60-day design of the published front),
   // rather than one satellite that cannot. The visitor's own design is one click away (Send to orbit).
   useEffect(() => {
@@ -277,12 +282,12 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   const [near, setNear] = useState<string | null>(null);
 
   // Designs past one launch fly as what they are: modules assembled in orbit, each with its own lasers.
-  const groups = useMemo(() => st.groups.map((g) => ({ ...g, scenario: asAssembled({ ...g.scenario, workload: st.model }) })), [st]);
+  const active = useMemo(() => st.groups.filter(g => !g.disabled), [st]);
+  const groups = useMemo(() => active.map((g) => ({ ...g, scenario: asAssembled({ ...g.scenario, workload: st.model }) })), [active, st.model]);
   const nearIdx = near ? groups.findIndex((g) => g.key === near) : -1;
-  const deferred = useDeferredValue(groups);
-  const cs = useMemo(() => contacts(deferred), [deferred]);
+  const cs = useMemo(() => contacts(groups), [groups]);
   const comb = useMemo(() => combine(groups, cs), [groups, cs]);
-  const lives = useMemo(() => deferred.map((g) => lifeOf(g.scenario)), [deferred]);
+  const lives = useMemo(() => groups.map((g) => lifeOf(g.scenario)), [groups]);
   const maxYears = Math.max(0.5, ...lives.map(spanYears));
 
   // ---------- mission clock ----------
@@ -316,30 +321,38 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   const seek = (s: number) => { clock.current.age = s; setAge(s); };
   const ageY = age / YEAR_S;
   const states = useMemo(() => lives.map((l) => stateAt(l, ageY)), [lives, ageY]);
-  const looks = useMemo<FleetLook[]>(() => states.map((s) => ({ alive: s.alive, tone: s.passed.some((e) => e.id !== "reentry") || s.compute < 0.98 ? "warn" : "ok" })), [states]);
+  const appearance = states.map(s => !s.alive ? "x" : s.passed.some(e => e.id !== "reentry") || s.compute < 0.98 ? "!" : ".").join("");
+  const looks = useMemo<FleetLook[]>(() => Array.from(appearance, c => ({ alive: c !== "x", tone: c === "!" ? "warn" : "ok" })), [appearance]);
 
   // ---------- persistence: shareable URL and this browser ----------
-  const write = useRef(() => {});
-  write.current = () => {
+  const write = useRef<(updateUrl?: boolean) => void>(() => {});
+  write.current = (updateUrl = true) => {
     try {
       localStorage.setItem(KEY, JSON.stringify(st));
     } catch {
       /* ignore */
     }
-    history.replaceState(null, "", `/orbit${window.location.search}#o=${enc(st)}`);
+    if (updateUrl) history.replaceState(null, "", `/orbit${window.location.search}#o=${enc(st)}`);
   };
   useEffect(() => {
     const id = setTimeout(() => write.current(), 300);
     return () => clearTimeout(id);
   }, [st]);
-  useEffect(() => () => write.current(), []);
+  useEffect(() => () => write.current(location.pathname === "/orbit"), []);
 
   const setGroup = (key: string, g: Group) =>
     setSt((s) => ({ ...s, groups: s.groups.map((x) => (x.key === key ? (g.auto ? { ...g, name: autoName({ ...g.scenario, workload: s.model }) } : g) : x)) }));
   const remove = (key: string) => {
     setSt((s) => ({ ...s, groups: s.groups.filter((x) => x.key !== key) }));
-    if (sel === key) setSel(st.groups.find((x) => x.key !== key)?.key ?? null);
+    if (sel === key) setSel(active.find((x) => x.key !== key)?.key ?? null);
     if (near === key) setNear(null);
+  };
+  const toggle = (group: Group) => {
+    setSt(s => ({ ...s, groups: s.groups.map(g => g.key === group.key ? { ...g, disabled: !g.disabled } : g) }));
+    if (near === group.key) setNear(null);
+    if (editing === group.key) setEditing(null);
+    if (group.disabled) setSel(group.key);
+    else if (sel === group.key) setSel(active.find(g => g.key !== group.key)?.key ?? null);
   };
   const srcs = useMemo(() => (adding ? sources(seed) : []), [adding, seed]);
   const add = (id: string) => {
@@ -347,7 +360,9 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
     if (!src) return;
     const { name, auto } = nameFor(src.scenario);
     const g: Group = { ...newGroup(src.scenario, src.id === "current" || auto ? name : src.name, st.groups.length), auto: src.id === "current" ? auto : false };
-    setSt((s) => ({ ...s, groups: [...s.groups, g] }));
+    setSt((s) => ({ ...s, groups: launch(s.groups, g) }));
+    setNear(null);
+    setEditing(null);
     setSel(g.key);
     setAdding(false);
     setTab("life");
@@ -359,6 +374,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
   const best = comb.best;
   const si = Math.max(0, groups.findIndex((g) => g.key === sel));
   const sg = groups[si];
+  useEffect(() => { selected.current = active[si]?.scenario ?? null; }, [selected, active, si]);
   const life = lives[si] ?? (sg ? lifeOf(sg.scenario) : null);
   const now = states[si];
   const satRes = useMemo(() => (sg ? evaluateSatellite(sg.scenario.satellite, catalog) : null), [sg]);
@@ -397,8 +413,8 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
 
   return (
     <>
-      <div className="lab-stage">
-        {webgl ? <ConstellationGlobe groups={groups} results={comb.results} clock={clock} looks={looks} focus={nearIdx >= 0 ? nearIdx : null} /> : <div className="nogl"><div><b>{t.lab.noglTitle}</b>{t.lab.noglBody}</div></div>}
+      {webgl && <OrbitLayer groups={groups} results={comb.results} clock={clock} looks={looks}
+        focus={nearIdx >= 0 && looks[nearIdx]?.alive ? nearIdx : null}>
         <div className="overlay tr">
           <GraphicsHud />
         </div>
@@ -409,7 +425,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
           </button>
         ) : null}
         {timebar}
-      </div>
+      </OrbitLayer>}
       <AnimatePresence initial={false}>
         {!focus ? (
           <motion.aside key="ol" className="panel panel-left" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
@@ -439,7 +455,7 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                 const on = sel === g.key;
                 return (
                   <div key={g.key} className={`og-item ${on ? "sel" : ""}`}>
-                    <div className="og-item-head" role="button" tabIndex={0} onClick={() => setSel(g.key)} onKeyDown={(e) => e.key === "Enter" && setSel(g.key)}>
+                    <div className="og-item-head" role="button" tabIndex={0} onClick={() => setSel(g.key)} onKeyDown={(e) => e.target === e.currentTarget && e.key === "Enter" && setSel(g.key)}>
                       <span className="og-dot sm" style={{ background: g.color, color: g.color }} />
                       <div className="og-item-txt">
                         <div className="og-item-name">{g.name}</div>
@@ -448,7 +464,9 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                           {s && !s.alive ? <span className="og-st bad"> · {tr("re-entered", "rentré")}</span> : s && s.compute < 0.98 ? <span className="og-st warn"> · {fmt(s.compute * 100, 0)} %</span> : null}
                         </div>
                       </div>
-                      <button className={`og-ico ${near === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); setNear((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Close-up on a satellite", "Voir un satellite de près")}>
+                      <button className="og-switch" role="switch" aria-checked="true" aria-label={g.name} title={tr("Deactivate", "Désactiver")}
+                        onClick={e => { e.stopPropagation(); toggle(g); }} />
+                      <button disabled={s && !s.alive} className={`og-ico ${near === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); onFocusView(); setNear((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Close-up on a satellite", "Voir un satellite de près")}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5M11 8v6M8 11h6" /></svg>
                       </button>
                       <button className={`og-ico ${editing === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); setEditing((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Settings", "Réglages")}>
@@ -467,13 +485,27 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
                     {editing === g.key ? (
                       <div className="og-item-body">
                         {k ? <div className="field" style={{ marginBottom: 10 }}><LaunchBadge k={k} /></div> : null}
-                        <Settings g={st.groups[i]} r={r} onChange={(ng) => setGroup(g.key, ng)} />
+                        <Settings g={active[i]} r={r} onChange={(ng) => setGroup(g.key, ng)} />
                       </div>
                     ) : null}
                   </div>
                 );
               })}
-              {!groups.length ? <p className="og-empty">{tr("Nothing in orbit yet. Send a satellite or a constellation.", "Rien en orbite pour l'instant. Envoyez un satellite ou une constellation.")}</p> : null}
+              {st.groups.some(g => g.disabled) && <div className="og-saved">
+                <div className="eyebrow">{tr("Inactive", "Désactivés")}</div>
+                {st.groups.filter(g => g.disabled).map(g => (
+                  <div className="og-item-head" key={g.key}>
+                    <span className="og-dot sm" />
+                    <div className="og-item-txt">
+                      <div className="og-item-name">{g.name}</div>
+                      <div className="og-item-sub">{fmt(g.scenario.satellite.altitude_km, 0)} km</div>
+                    </div>
+                    <button className="og-switch" role="switch" aria-checked="false" aria-label={g.name} title={tr("Activate", "Activer")} onClick={() => toggle(g)} />
+                    <button className="og-ico del" onClick={() => remove(g.key)} aria-label={tr("Remove from orbit", "Retirer de l'orbite")}>×</button>
+                  </div>
+                ))}
+              </div>}
+              {!st.groups.length ? <p className="og-empty">{tr("Nothing in orbit yet. Send a satellite or a constellation.", "Rien en orbite pour l'instant. Envoyez un satellite ou une constellation.")}</p> : null}
             </div>
           </motion.aside>
         ) : null}

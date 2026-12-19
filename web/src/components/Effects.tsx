@@ -34,7 +34,7 @@ function ShadowFlags({ on }: { on: boolean }) {
   const tick = useRef(0);
   useFrame(() => {
     if (tick.current++ % 30 !== 0) return;
-    scene.traverse((o) => {
+    scene.traverseVisible((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       const mat = m.material as THREE.Material | THREE.Material[];

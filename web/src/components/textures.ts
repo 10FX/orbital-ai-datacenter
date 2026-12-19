@@ -202,22 +202,22 @@ export const radiatorHeight = () =>
   }, false);
 
 /** Gold multi-layer insulation, wrinkled. */
-export const mliTexture = () =>
-  make("mli", 512, (g, s) => {
-    g.fillStyle = "#b8862b";
+export const mliTexture = (silver=false) =>
+  make(silver ? "silver" : "mli", 512, (g, s) => {
+    g.fillStyle = silver ? "#c4cad2" : "#b8862b";
     g.fillRect(0, 0, s, s);
     const r = rand(3);
     for (let k = 0; k < 900; k++) {
       const x = r() * s, y = r() * s, w = 8 + r() * 70, h = 2 + r() * 12;
       const light = r() > 0.5;
-      g.fillStyle = light ? `rgba(255,226,140,${0.08 + r() * 0.2})` : `rgba(90,55,10,${0.08 + r() * 0.2})`;
+      g.fillStyle = silver ? (light ? "rgba(255,255,255,.25)" : "rgba(59,69,85,.18)") : light ? `rgba(255,226,140,${0.08 + r() * 0.2})` : `rgba(90,55,10,${0.08 + r() * 0.2})`;
       g.save();
       g.translate(x, y);
       g.rotate((r() - 0.5) * 1.2);
       g.fillRect(-w / 2, -h / 2, w, h);
       g.restore();
     }
-    g.strokeStyle = "rgba(60,40,10,0.5)";
+    g.strokeStyle = silver ? "#626974" : "rgba(60,40,10,0.5)";
     g.lineWidth = 2;
     g.strokeRect(1, 1, s - 2, s - 2);
   });
@@ -369,3 +369,44 @@ export const plumeFalloff = () =>
     g.fillStyle = grad;
     g.fillRect(0, 0, s, s);
   }, false);
+
+// Seams, recessed fasteners, witness marks and a small service label on
+// replaceable exterior shielding. Painted metal, without exposed insulation.
+export const shieldTexture = () => make("shield",512,(g,s)=>{
+  g.fillStyle="#c9ced2";
+  g.fillRect(0,0,s,s);
+  const grad=g.createLinearGradient(0,0,s,0);
+  grad.addColorStop(0,"#a4abb4");
+  grad.addColorStop(0.026,"#eceff1");
+  grad.addColorStop(0.06,"#e1e4e6");
+  grad.addColorStop(0.96,"#d4d9dd");
+  grad.addColorStop(1,"#a3abb4");
+  g.fillStyle=grad;
+  g.fillRect(5,5,s-10,s-10);
+  g.lineWidth=3;
+  g.strokeStyle="#59616b";
+  g.strokeRect(2,2,s-4,s-4);
+  for (let i=0;i<4;i++) {
+    for(let j=25;j<s-25;j+=58){
+      g.fillStyle="#7d8791";
+      g.beginPath(); g.arc(j,15,4,0,Math.PI*2); g.fill();
+      g.fillStyle="#edf0f2"; g.fillRect(j-2,12,4,3);
+    }
+    g.translate(s,0); g.rotate(Math.PI/2);
+  }
+  g.fillStyle="#526272"; g.fillRect(34,40,52,20);
+  g.fillStyle="#f5f5ec";
+  for(let i=0;i<9;i++) g.fillRect(38+i*5,45,1+i%3,10);
+  g.fillStyle="#ca8b34"; g.fillRect(89,40,8,20);
+});
+
+export const carbonWeave = () => make("carbon",256,(g,s)=>{
+  g.fillStyle="#20252c"; g.fillRect(0,0,s,s);
+  for(let y=0;y<s;y+=8) for(let x=0;x<s;x+=8) {
+    const cross = (x+y)%32<16;
+    g.fillStyle=cross?"#444b52":"#323943";
+    g.fillRect(x,y,8,8);
+    g.fillStyle="rgba(170,190,205,.14)";
+    g.fillRect(x+1,y+1,cross?6:1,cross?1:6);
+  }
+});

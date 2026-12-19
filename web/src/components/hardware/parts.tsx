@@ -88,9 +88,41 @@ function blanketGeometry(sign: number) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i);
     const bow = 0.03 * (1 - 4 * y * y);
-    const ripple = 0.006 * Math.sin(y * Math.PI * 7 + 1.3) * Math.sin(x * Math.PI * 9) + 0.004 * Math.sin(x * Math.PI * 23 + y * 4);
+    const u = -sign*x; // back fabric is rotated 180 degrees relative to the cells
+    const ripple = 0.006 * Math.sin(y * Math.PI * 7 + 1.3) * Math.sin(u * Math.PI * 9) + 0.004 * Math.sin(u * Math.PI * 23 + y * 4);
     p.setZ(i, sign * (bow + ripple));
   }
+  g.computeVertexNormals();
+  return g;
+}
+
+// Reinforced joins in a flexible blanket. Interpolate the actual bowed
+// surface at panel boundaries so the strips do not float over the cells.
+function blanketSeams(flat=false) {
+  const film = blanketGeometry(1);
+  const p = film.getAttribute("position");
+  const vertices: number[] = [];
+  const faces: number[] = [];
+  function strip(start:number, step:number, count:number, across:number) {
+    const base=vertices.length/3;
+    for (let i=0;i<=count;i++) {
+      const centre = start+i*step;
+      for (const sign of [-1,1]) {
+        const a = new THREE.Vector3().fromBufferAttribute(p,centre);
+        const b = new THREE.Vector3().fromBufferAttribute(p,centre+sign*across);
+        a.lerp(b,across===1 ? 0.016 : 0.018);
+        vertices.push(a.x,a.y,(flat ? 0 : a.z)+0.001);
+      }
+      const j=base+2*i;
+      if (i) faces.push(j-2,j-1,j,j,j-1,j+1);
+    }
+  }
+  for (let col=3;col<18;col+=3) strip(col,19,8,1);
+  for (let row=2;row<8;row+=2) strip(row*19,1,18,19);
+  film.dispose();
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(vertices,3));
+  g.setIndex(faces);
   g.computeVertexNormals();
   return g;
 }
@@ -219,6 +251,12 @@ export function Rack({ gpus, perRack, pull = false, extra }: { gpus: number; per
         <Box k="structure" look="darkMetal" size={[0.012, H - 0.1, RACK.d - 0.04]} position={[-hw + 0.006, H / 2, 0]} />
         <Box k="structure" look="darkMetal" size={[0.012, H - 0.1, RACK.d - 0.04]} position={[hw - 0.006, H / 2, 0]} />
       </Hov>
+      <Hov k="structure" extra={extra}>
+        {[-1,1].map(s => <group key={s}>
+          <Box k="structure" look="aluminium" size={[0.023,H-0.1,0.035]} position={[s*(hw-0.025),H/2,hd]}/>
+          {[-1,1].map(t => <Box key={t} k="structure" look="steel" size={[0.065,0.07,0.08]} position={[s*(hw-0.035),H/2+t*(H/2-0.04),hd-0.03]}/>)}
+        </group>)}
+      </Hov>
       <Hov k="compute" extra={extra}>
         <group position={[0, 0, 0.04]}>
           <TrayStack slot="compute" ys={ys.compute} depth={TRAY.d} />
@@ -269,6 +307,10 @@ function rackPieces(gpus: number, perRack: number): RackPiece[] {
   box("structure", "darkMetal", [RACK.w, 0.05, RACK.d], [0, H - 0.025, 0]);
   box("structure", "darkMetal", [0.012, H - 0.1, RACK.d - 0.04], [-hw + 0.006, H / 2, 0]);
   box("structure", "darkMetal", [0.012, H - 0.1, RACK.d - 0.04], [hw - 0.006, H / 2, 0]);
+  for (const s of [-1,1]) {
+    box("structure","aluminium",[0.023,H-0.1,0.035],[s*(hw-0.025),H/2,hd]);
+    for (const t of [-1,1]) box("structure","steel",[0.065,0.07,0.08],[s*(hw-0.035),H/2+t*(H/2-0.04),hd-0.03]);
+  }
   const sw: number[] = [];
   slots.forEach((sl, i) => {
     if (sl === "gap") return;
@@ -412,6 +454,17 @@ export function SolarWing({ length, width, extra }: { length: number; width: num
       {/* blanket: cells toward the sun (+X), bare Kapton back; it bows slightly between the booms */}
       <Unit k="solar" look="solarCells" geoKey="blanket+" make={() => blanketGeometry(1)} makeLo={flatPlane} scale={[length, width, 1]} repeat={[length, width]} position={[0.004, 0, z]} rotation={[0, Math.PI / 2, 0]} />
       <Unit k="solar" look="solarBack" geoKey="blanket-" make={() => blanketGeometry(-1)} makeLo={flatPlane} scale={[length, width, 1]} repeat={[length, width]} position={[-0.004, 0, z]} rotation={[0, -Math.PI / 2, 0]} />
+      {length>=5 && width>=2 && <Unit k="solar" look="blanketTape" geoKey="blanketSeams" make={blanketSeams} makeLo={() => blanketSeams(true)}
+        scale={[length,width,1]} position={[0.004,0,z]} rotation={[0,Math.PI/2,0]}/>}
+      {/* Root torque box, roller bearings, boom end fittings and tip clamps. */}
+      <Cyl k="solar" look="anodised" r={0.145} h={0.14} rotation={[Math.PI/2,0,0]} position={[0,0,0.04]}/>
+      {[-1,1].map(s => <group key={s}>
+        <Box k="solar" look="anodised" size={[0.29,0.09,0.30]} position={[-0.06,s*hw,0.21]}/>
+        <Cyl k="solar" look="steel" r={0.09} h={0.12} position={[-0.05,s*(hw+0.065),0.22]}/>
+        <Box k="solar" look="whitePaint" size={[0.21,0.19,0.16]} position={[-0.01,s*by,length+0.42]}/>
+        <Rod k="solar" look="aluminium" a={[-0.02,s*by,0.31]} b={[-0.02,s*by,0.52]} r={boomR+0.015}/>
+        <Box k="solar" look="gold" size={[0.04,0.1,0.1]} position={[0.014,s*(hw-0.045),0.36]}/>
+      </group>)}
       {/* flat copper harness along both edges, carrying each string's current to the root */}
       {[-1, 1].map((s) => (
         <Box key={`h${s}`} k="solar" look="copper" size={[0.012, 0.07, length]} position={[0.01, s * (hw - 0.035), z]} />
@@ -461,6 +514,11 @@ export function PowerBox({ size, extra }: { size: V3; extra: string }) {
       {Array.from({ length: fins }, (_, i) => (
         <Box key={i} k="pmad" look="darkMetal" size={[0.006, size[1] * 0.9, 0.04]} position={[(i / (fins - 1) - 0.5) * size[0] * 0.9, 0, size[2] / 2 + 0.02]} />
       ))}
+      {[-1,1].map(s => <group key={s}>
+        <Box k="pmad" look="aluminium" size={[size[0]+0.02,0.028,size[2]]} position={[0,s*size[1]*0.47,0]}/>
+        <Cyl k="pmad" look="steel" r={0.041} h={0.055} position={[s*size[0]*0.3,size[1]/2+0.02,0]} seg={8}/>
+        <Cyl k="pmad" look="darkMetal" r={0.03} h={0.012} position={[s*size[0]*0.3,size[1]/2+0.05,0]}/>
+      </group>)}
       <Box k="pmad" look="gold" size={[size[0] * 0.3, 0.04, 0.05]} position={[0, size[1] / 2 + 0.02, 0]} />
     </Hov>
   );
@@ -510,6 +568,13 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
     const face = box(width, ph, 0.035, 0, 0, 0);
     const rails = mergeGeometries([-1, 1].map((s) => box(0.035, ph, 0.05, s * (hw + 0.0175), 0, 0)));
     const fittings = mergeGeometries([
+      ...[-1,1].flatMap(s => [
+        new THREE.CylinderGeometry(0.054,0.054,0.23,12).rotateZ(Math.PI/2).translate(s*(hw-0.25),-seg/2,-0.01),
+        new THREE.CylinderGeometry(0.053,0.053,0.085,12).rotateX(Math.PI/2).translate(s*hw*0.45,-seg/2,-0.135),
+        box(0.14,0.08,0.04,s*(hw+0.012),ph*0.35,0.026),
+        box(0.14,0.08,0.04,s*(hw+0.012),-ph*0.35,0.026),
+      ]),
+      new THREE.CylinderGeometry(0.05,0.05,0.09,12).rotateX(Math.PI/2).translate(0,0,-0.13),
       ...[-1, 1].map((s) => box(0.16, 0.1, 0.07, s * (hw - 0.25), -ph / 2, -0.01)),
       ...[-1, 1].map((s) => box(0.08, 0.08, 0.08, s * hw * 0.45, -ph / 2 - gap / 2, -0.13)),
     ]);
@@ -531,9 +596,9 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
   }).flat(), [n, seg, hw]);
   // Flex hoses: straight along each panel's edge, a loop across every hinge so the stack can fold.
   const hoses = useMemo(() => Array.from({ length: n }, (_, i) => {
-    const a = y0 + i * seg + gap / 2 + 0.06, b = y0 + (i + 1) * seg - gap / 2 - 0.06;
+    const a = y0 + i * seg + 0.1, b = y0 + (i + 1) * seg - 0.1;
     return [-1, 1].map((s) => [[s * (hw + 0.06), a, 0.03], [s * (hw + 0.06), b, 0.03]] as [V3, V3]);
-  }).flat(), [n, seg, hw, gap]);
+  }).flat(), [n, seg, hw]);
   return (
     <group>
       <Hov k="radiators" extra={extra}>
@@ -549,6 +614,12 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
           <Unit key={`${i}${s}`} k="thermal_loop" look="hoseGrey" geoKey="hoseLoop" make={hoseLoopGeometry} makeLo={hoseLoopLo} scale={[0.1, 0.1, 0.1]}
             position={[s * (hw + 0.06), y0 + (i + 1) * seg, 0.03]} rotation={[0, s > 0 ? 0 : Math.PI, 0]} />
         )))}
+        {[-1,1].map(s => <group key={s}>
+          <Rod k="thermal_loop" look="steel" a={[s*(hw+0.06), y0-0.06,0.1]} b={[s*(hw+0.06),y0+0.105,0.03]} r={0.031}/>
+          <Cyl k="thermal_loop" look={s>0?"hotRed":"coldBlue"} r={0.042} h={0.09} position={[s*(hw+0.06),y0+0.145,0.03]}/>
+          <Cyl k="thermal_loop" look="steel" r={0.035} h={0.12} position={[s*(hw+0.06),y0+length-0.09,0.03]}/>
+          <Rod k="thermal_loop" look="steel" a={[s*0.12,0.23,0]} b={[s*0.33,y0-0.06,0.1]} r={0.042}/>
+        </group>)}
         {/* header across the root and rotary joint */}
         <Rod k="thermal_loop" look="steel" a={[-hw - 0.06, y0 - 0.06, 0.1]} b={[hw + 0.06, y0 - 0.06, 0.1]} r={0.05} />
         <Cyl k="thermal_loop" look="aluminium" r={0.22} h={0.35} position={[0, 0.2, 0]} />
@@ -631,6 +702,11 @@ export function Copv({ d, l, extra }: { d: number; l: number; extra: string }) {
           <torusGeometry args={[r + 0.01, 0.015, 6, 28]} />
         </Shape>
       ))}
+      {[-1,1].map(sign => <group key={sign}>
+        <Cyl k="propellant" look="aluminium" r={Math.min(0.085,d*0.19)} h={0.075} position={[sign*(l/2-0.014),0,0]} rotation={[0,0,Math.PI/2]}/>
+        <Box k="propellant" look="anodised" size={[0.09,0.085,d*0.62]} position={[sign*Math.max(0.05,(l-d)*0.35),r+0.038,0]}/>
+      </group>)}
+      <Cyl k="propellant" look="gold" r={0.041} h={0.04} seg={6} position={[l/2+0.075,0,0]} rotation={[0,0,Math.PI/2]}/>
       <Cyl k="propellant" look="steel" r={0.03} h={0.12} position={[l / 2 + 0.04, 0, 0]} rotation={[0, 0, Math.PI / 2]} />
     </Hov>
   );
@@ -706,11 +782,14 @@ function GyroPrim({ kind, extra }: { kind: "cmg" | "wheel" | "small"; extra: str
 export function Avionics({ size, extra }: { size: V3; extra: string }) {
   return (
     <Hov k="avionics" extra={extra}>
-      <Box k="avionics" look="gold" size={size} />
+      <Box k="avionics" look="mli" size={size} />
+      {[-1,1].map(s => <Box key={s} k="avionics" look="aluminium" size={[size[0]+0.02,0.025,size[2]+0.02]} position={[0,s*size[1]/2,0]}/>)}
       {[-1, 0, 1].map((i) => (
         <group key={i} position={[i * size[0] * 0.3, size[1] / 2, 0]} rotation={[0.4 * i, 0, 0.35]}>
           <Cyl k="avionics" look="darkMetal" r={0.05} h={0.12} position={[0, 0.06, 0]} />
-          <Cyl k="avionics" look="darkMetal" r={0.06} r2={0.1} h={0.18} position={[0, 0.21, 0]} open />
+          <Cyl k="avionics" look="glass" r={0.05} h={0.01} position={[0,0.126,0]}/>
+          <Cyl k="avionics" look="steel" r={0.065} h={0.02} position={[0,0.03,0]}/>
+          <Cyl k="avionics" look="darkMetal" r={0.087} r2={0.055} h={0.18} position={[0, 0.21, 0]} open />
         </group>
       ))}
     </Hov>

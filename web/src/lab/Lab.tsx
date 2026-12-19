@@ -1,4 +1,4 @@
-import { lazy, type MutableRefObject, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, type MutableRefObject, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, scalingWalls } from "../engine/scenario";
@@ -10,6 +10,8 @@ import SatelliteView from "../components/SatelliteView";
 import OptimiserPage from "../optimiser/OptimiserPage";
 import AppHeader, { type Tab } from "../app/AppHeader";
 import StationGallery from "../pages/StationGallery";
+import { FlightStage } from "../components/OrbitFlight";
+import { useIdleAssets } from "../components/preload";
 import OrbitPage from "../orbit/OrbitPage";
 import { isSavedId, loadCurrent, saveCurrent, saveDesign } from "../app/designs";
 import { tr } from "../i18n/tr";
@@ -157,6 +159,37 @@ export default function Lab() {
   const [step, setStep] = useState<Step>("view");
   const goStep = (x: Step) => { setStep(x); window.scrollTo({ top: 0 }); };
 
+  const [flight, setFlight] = useState(false);
+  useIdleAssets(gallery || view === "pareto" || (view === "globe" && !flight), gallery || view === "pareto");
+  const arrived = useCallback(() => setFlight(false), []);
+  const [visited, setVisited] = useState(view === "satellite");
+  const selectedOrbit = useRef<Scenario | null>(null);
+  const animate = webgl && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const enterOrbit = () => {
+    setVisited(true);
+    setFlight(animate);
+    setView("globe");
+    goStep("view");
+  };
+  // The explicit send action keeps the design in browser history.
+  useEffect(() => {
+    const back = () => {
+      const returning = location.pathname === "/station" && view === "globe";
+      if (!returning && !(location.pathname === "/orbit" && view === "satellite")) return;
+      if (returning) {
+        const design = fromHash();
+        if (design) setScenario(flatten(design));
+        setBuilding(true);
+      }
+      setVisited(true);
+      setStep("view");
+      setFlight(animate);
+      setView(returning ? "satellite" : "globe");
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [view, animate]);
+
   // Shareable URL: the whole scenario lives in the hash, the view in the query.
   const writeUrl = useRef<() => void>(() => {});
   writeUrl.current = () => {
@@ -191,10 +224,11 @@ export default function Lab() {
   const walls = useMemo(() => scalingWalls(deferred, catalog), [deferred]);
   // One builder: once a satellite no longer fits one Starship (mass, volume) or one pair of wings
   // and radiators (stiffness), the same design is assembled in orbit from modules on trusses.
-  const reason = view === "satellite" ? assemblyReason(result, scenario.satellite.solar_wings, scenario.satellite.solar) : null;
+  const stationVisible = view === "satellite" || visited;
+  const reason = stationVisible ? assemblyReason(result, scenario.satellite.solar_wings, scenario.satellite.solar) : null;
   const deferredResult = useMemo(() => evaluateScenario(deferred, catalog), [deferred]);
   const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings, deferred.satellite.solar) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
-  const assembling = view === "satellite" && !!reason && !!built;
+  const assembling = stationVisible && !!reason && !!built;
   // Stable between renders, so hovering the station does not rebuild its 3D tree.
   // Dozens of identical trusses would only slow the 3D down: draw the first MAX_DRAWN, the caption says how many.
   const builtMore = useMemo(() => (built ? built.trusses.slice(1, MAX_DRAWN).map((a, i) => ({ a, r: built.results[i + 1] })) : []), [built]);
@@ -278,7 +312,15 @@ export default function Lab() {
       </div>
       {importErr ? <p className="bld-err">{tr("That file is not a design exported from this site.", "Ce fichier n'est pas un design exporté depuis ce site.")}</p> : null}
       <CatalogDrift fingerprint={drift} className="muted bld-drift" />
-      <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${sharePayload(scenario)}`}>
+      <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${sharePayload(scenario)}`}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          if (flight) return;
+          writeUrl.current();
+          history.pushState(null, "", e.currentTarget.href);
+          enterOrbit();
+        }}>
         {tr("Send to orbit", "Envoyer en orbite")}
         <span className="arrow" aria-hidden>→</span>
       </a>
@@ -295,6 +337,7 @@ export default function Lab() {
   ) : assembling ? (
     <Suspense fallback={null}>
       <Station3D
+        scenario={deferred} flight={flight || view === "globe"}
         a={built.trusses[0]}
         r={built.results[0]}
         more={builtMore}
@@ -305,13 +348,22 @@ export default function Lab() {
         caption={<><b>{tr("Assembled in orbit", "Assemblé en orbite")}</b> · {how}</>}
       />
     </Suspense>
-  ) : view === "globe" ? (
+  ) : view === "globe" && embed ? (
     <GlobeView scenario={scenario} result={result} variant={embed ? "bare" : "full"} />
   ) : (
-    <SatelliteView scenario={scenario} result={result} highlight={highlight} onHover={setHighlight} bare={embed} />
+    <SatelliteView flight={flight || view === "globe"} scenario={scenario} result={result} highlight={highlight} onHover={setHighlight} bare={embed} />
   );
 
-  if (embed) return <div className="lab-embed">{stage}</div>;
+  const orbitPage = view === "globe" && !embed ? (
+    <OrbitPage seed={scenario} webgl={webgl} focus={focus || flight} selected={selectedOrbit} onFocusView={() => goStep("view")} />
+  ) : null;
+  const scene = webgl && !(embed && view === "globe") ? (
+    <FlightStage globe={view === "globe"} switching={flight} onArrive={arrived}
+      altitude={scenario.satellite.altitude_km} period={result.sat.orbit.period_min} orbitPage={orbitPage}>
+      {stationVisible ? stage : null}
+    </FlightStage>
+  ) : <><div className="lab-stage">{stage}</div>{orbitPage}</>;
+  if (embed) return <div className="lab-embed">{scene}</div>;
 
   const sum = view === "satellite" ? (assembling ? asmVerdict(built.merged) : satVerdict(result)) : null;
   const steps: [Step, string][] = view === "globe"
@@ -339,14 +391,23 @@ export default function Lab() {
   ) : null;
 
   return (
-    <div className={`lab ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""} ${embed ? "is-embed" : ""} ${sum && step !== "right" ? "has-sum" : ""}`} data-step={step}>
+    <div className={`lab ${flight ? "in-flight" : ""} ${view === "pareto" || gallery ? "is-pareto" : ""} ${focus ? "is-focus" : ""} ${embed ? "is-embed" : ""} ${sum && step !== "right" ? "has-sum" : ""}`} data-step={step}>
       <AppHeader
         tab={TAB_OF[view]}
         solid={view === "pareto" || gallery}
         onTab={(tab) => {
           if (tab === "components") return false;
-          // The Station tab always lands on the gallery.
-          if (tab === "station") setBuilding(false);
+          if (flight) return true;
+          if (tab === "orbit" && view === "satellite" && building) {
+            enterOrbit();
+            return true;
+          }
+          if (tab === "station" && view === "globe") {
+            if (!visited && selectedOrbit.current) setScenario(flatten(selectedOrbit.current));
+            setBuilding(true);
+            setVisited(true);
+            setFlight(animate);
+          } else if (tab === "station") setBuilding(false);
           setView(VIEW_OF[tab]);
           setStep("view");
           window.scrollTo({ top: 0 });
@@ -376,8 +437,6 @@ export default function Lab() {
             }}
           />
         </main>
-      ) : view === "globe" && !embed ? (
-        <OrbitPage seed={scenario} webgl={webgl} focus={focus} />
       ) : view === "pareto" ? (
         <main className="lab-pareto">
           <OptimiserPage
@@ -393,9 +452,9 @@ export default function Lab() {
         </main>
       ) : (
         <>
-          <div className="lab-stage">{stage}</div>
+          {scene}
           <AnimatePresence initial={false}>
-            {!focus ? (
+            {view === "satellite" && !focus && !flight ? (
               <motion.aside
                 key="left"
                 className="panel panel-left"
@@ -413,7 +472,7 @@ export default function Lab() {
                 />
               </motion.aside>
             ) : null}
-            {!focus ? (
+            {view === "satellite" && !focus && !flight ? (
               <motion.aside
                 key="right"
                 className="panel panel-right"

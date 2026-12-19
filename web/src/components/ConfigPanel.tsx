@@ -322,6 +322,9 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
         </Group>
 
         <Group title={t.config.fleet} summary={t.config.nodes(nodes)} open={open === "fleet"} onToggle={() => toggle("fleet")}>
+          {nodes > 1 && s.isl_count > 0 && <p className="fleet-key">
+            {tr("Light pulses trace optical links in range and above the horizon.", "Les impulsions lumineuses suivent les liaisons optiques à portée et au-dessus de l’horizon.")}
+          </p>}
           <Select
             label={t.config.layout}
             value={sc.fleet.layout}

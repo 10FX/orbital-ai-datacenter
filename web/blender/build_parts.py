@@ -34,6 +34,7 @@ PREVIEW = {
     "copper": ((0.78, 0.48, 0.29), 1, 0.28), "gold": ((0.83, 0.65, 0.25), 1, 0.25),
     "whitePaint": ((0.93, 0.94, 0.96), 0.02, 0.6), "carbon": ((0.14, 0.15, 0.17), 0.35, 0.38),
     "ceramic": ((0.95, 0.93, 0.9), 0, 0.85), "pcb": ((0.12, 0.35, 0.23), 0.2, 0.55),
+    "glass": ((0.025, 0.06, 0.12), 0.65, 0.12),
     "coldBlue": ((0.25, 0.52, 0.85), 0.3, 0.45), "hotRed": ((0.83, 0.33, 0.24), 0.3, 0.45),
     "hoseGrey": ((0.48, 0.5, 0.54), 0.2, 0.7), "harness": ((0.16, 0.17, 0.18), 0.1, 0.8),
     "harnessOrange": ((0.85, 0.48, 0.17), 0.1, 0.7), "batteryCase": ((0.35, 0.38, 0.43), 0.55, 0.5),
@@ -327,6 +328,20 @@ def hall():
     pipe(P + "steel", [cp(0, -0.1, 0), (0.24, -0.16, 0.0), (0.12, -0.175, 0.02)], 0.004, bend=0.02)
     pipe(P + "steel", [(0.0, -0.146, 0.05), (0.0, -0.175, 0.06)], 0.005)
 
+    # Insulated feed-throughs and clamped gimbal feet at the aft plate.
+    for sign in (-1, 1):
+        x = sign * 0.097
+        cyl(P + "ceramic", 0.012, 0.035, (x, -0.16, -0.055), seg=12)
+        cyl(P + "steel", 0.016, 0.009, (x, -0.172, -0.055), seg=12)
+        if not LOD:
+            for z in (-0.13, 0.13):
+                cyl(P + "steel", 0.009, 0.007, (sign * 0.13, -0.172, z), seg=6)
+    if not LOD:
+        ring(P + "anodised", 0.16, 0.157, 0.001, (0, 0.0013, 0), seg=64)
+        bolts(P + "steel", 0.051, 6, 0.005, r=0.003, h=0.003)
+        box(P + "steel", (0.075, 0.014, 0.024), (0.203, -0.071, 0))
+
+
 
 def cmg():
     """Control moment gyroscope (ISS class): base, pedestal, gimbal ring, rotor housing. Axis +Y."""
@@ -362,6 +377,20 @@ def cmg():
             box(A + "darkMetal", (0.004, 0.12, 0.2), (0.25 + i * 0.05, 0.18, 0.38))
     pipe(A + "harness", [(0.3, 0.13, 0.3), (0.15, 0.13, 0.15), (0.15, 0.3, 0.12)], 0.015, bend=0.06)
 
+    # Cable backshell, bolted bearing cover and motor terminal block.
+    for sign in (-1, 1):
+        cyl(A + "anodised", 0.072, 0.026, (0, cy, sign * 0.55), (math.pi / 2, 0, 0), seg=24)
+        if not LOD:
+            for j in range(6):
+                a = j * TAU / 6
+                cyl(A + "steel", 0.007, 0.009, (0.055 * math.cos(a), cy + 0.055 * math.sin(a), sign * 0.565),
+                    (math.pi / 2, 0, 0), seg=6)
+    box(A + "darkMetal", (0.22, 0.035, 0.13), (0.38, 0.27, 0.38))
+    for j in range(detail(6, 3)):
+        box(A + "aluminium", (0.012, 0.025, 0.12), (0.29 + j * 0.18 / detail(5, 2), 0.297, 0.38))
+    cyl(A + "steel", 0.032, 0.07, (0.22, 0.145, 0.3), (0, 0, math.pi / 2), seg=12)
+
+
 
 def wheel():
     """Reaction wheel (Honeywell HR16 class, r 0.21 m) on its base; axis +Y. Scaled for smaller wheels."""
@@ -370,10 +399,21 @@ def wheel():
     lathe(A + "anodised", [(0, 0), (r + 0.02, 0), (r + 0.02, 0.015), (r, 0.02), (r, 0.15), (r * 0.9, 0.17), (r * 0.45, 0.185), (0, 0.185)], seg=64)
     for i in range(detail(12, 6)):
         a = TAU * i / detail(12, 6)
-        box(A + "darkMetal", (0.11, 0.012, 0.01), (math.cos(a) * r * 0.62, 0.19, math.sin(a) * r * 0.62), (0, -a, 0))
+        box(A + "darkMetal", (0.11, 0.026, 0.01), (math.cos(a) * r * 0.62, 0.179, math.sin(a) * r * 0.62), (0, -a, 0))
     cyl(A + "aluminium", r * 0.4, 0.04, (0, 0.2, 0), seg=32, bevel=0.004)
     bolts(A + "steel", r + 0.008, 12, 0.017)
     box(A + "gold", (0.08, 0.05, 0.05), (r + 0.03, 0.05, 0), bevel=0.004)
+
+    # Hub retaining ring, split case joint and multi-pin connector.
+    ring(A + "steel", 0.081, 0.065, 0.006, (0, 0.222, 0), seg=32)
+    ring(A + "aluminium", 0.213, 0.209, 0.009, (0, 0.132, 0), seg=64)
+    bolts(A + "steel", 0.073, 8, 0.227, r=0.004, h=0.004)
+    box(A + "darkMetal", (0.006, 0.036, 0.04), (0.281, 0.05, 0))
+    if not LOD:
+        for i in range(3):
+            for j in range(3):
+                cyl(A + "gold", 0.002, 0.008, (0.286, 0.04 + i*0.01, (j-1)*0.01), (0, 0, math.pi/2), seg=8)
+
 
 
 def laser():
@@ -404,10 +444,23 @@ def laser():
     for zz in (-L0 / 2, -L0 / 6, L0 / 6, L0 / 2):
         torus(L + "aluminium", tr + 0.002, 0.004, (0, ty, zz), seg=48, minor=6)
     lathe(L + "darkMetal", [(tr * 1.04, 0), (tr * 1.15, tr * 1.2), (tr * 1.12, tr * 1.2), (tr * 1.01, 0.004)], (0, ty, L0 / 2 - 0.004), (math.pi / 2, 0, 0), seg=48)
-    cyl(L + "laser", tr * 0.7, 0.002, (0, ty, L0 / 2 + 0.004), (math.pi / 2, 0, 0), seg=32)
+    cyl(L + "laser", tr * 0.09, 0.002, (0, ty, L0 / 2 + 0.004), (math.pi / 2, 0, 0), seg=32)
     cyl(L + "glass", tr * 0.92, 0.003, (0, ty, L0 / 2 + 0.002), (math.pi / 2, 0, 0), seg=48)
     # cable to the base
     pipe(L + "harness", [(tr + 0.05, ty - 0.03, -0.03), (tr + 0.07, baseH + 0.02, -0.05), (w / 2 - 0.03, baseH - 0.01, -0.06)], 0.006, bend=0.02)
+
+    # Aperture stop, anti-stray-light vanes and an encoder cap at each trunnion.
+    for j in range(detail(3, 1)):
+        ring(L + "darkMetal", tr*(1.07+j*0.032), tr*(0.94+j*0.03), 0.002,
+             (0, ty, L0/2 + 0.019 + j*0.026), (math.pi/2, 0, 0), seg=40)
+    for sign in (-1, 1):
+        cyl(L + "steel", 0.024, 0.009, (sign*(tr+0.067), ty, 0), (0, 0, math.pi/2), seg=16)
+        cyl(L + "darkMetal", 0.025, 0.02, (sign*(tr+0.008), ty, 0), (0, 0, math.pi/2), seg=16)
+    box(L + "anodised", (0.235, 0.065, 0.006), (0, 0.08, d/2))
+    for i in (-1, 0, 1):
+        cyl(L + "steel", 0.02, 0.018, (i*0.068, 0.08, d/2+0.01), (math.pi/2,0,0), seg=12)
+        cyl(L + "darkMetal", 0.014, 0.004, (i*0.068, 0.08, d/2+0.02), (math.pi/2,0,0), seg=12)
+
 
 
 def battery():
@@ -438,6 +491,19 @@ def battery():
         for sz in (-1, 1):
             box(B + "steel", (0.07, 0.04, 0.07), (sx * (w / 2 - 0.05), -h / 2 - 0.015, sz * (d / 2 - 0.05)), bevel=0.004)
 
+    # Replaceable unit guide rails, hold-downs and polarized front connectors.
+    for sign in (-1, 1):
+        box(B + "aluminium", (0.046, 0.028, d*0.92), (sign*0.42, -0.278, 0))
+        box(B + "anodised", (0.13, 0.105, 0.012), (sign*0.084, -0.105, 0.536))
+        for mat, radius, z in (("steel", 0.041, 0.548), ("darkMetal", 0.032, 0.562), ("gold", 0.018, 0.566)):
+            cyl(B + mat, radius, 0.022, (sign*0.084,-0.105,z), (math.pi/2,0,0), seg=16)
+        for y in (-0.15,0.15):
+            box(B + "anodised", (0.062,0.05,0.024), (sign*0.282,y,0.54))
+    if not LOD:
+        for i in range(15):
+            box(B + "darkMetal", (0.002+(i%3)*0.001,0.028,0.001), (-0.066+i*0.009,0.16,d/2+0.0183))
+
+
 
 def sada():
     """Solar array drive along +Z (r 0.22 m): flanged housing, slip-ring drum, output shaft."""
@@ -453,6 +519,17 @@ def sada():
     cyl(S + "steel", 0.06, 0.5, rot=R, seg=24)
     box(S + "gold", (0.1, 0.06, 0.12), (0, 0.24, -0.05), bevel=0.005)
     pipe(S + "harness", [(0, 0.27, -0.08), (0, 0.27, -0.2), (0, 0.15, -0.26)], 0.018, bend=0.05)
+
+    # Segmented slip rings and drive motor housing.
+    for sign in (-1,1):
+        ring(S + "gold", 0.121, 0.096, 0.008, (0,0,sign*0.212), R, seg=32)
+        ring(S + "steel", 0.089, 0.061, 0.016, (0,0,sign*0.218), R, seg=32)
+    box(S + "anodised", (0.135,0.055,0.18), (0,-0.212,0))
+    cyl(S + "darkMetal", 0.048, 0.225, (0,-0.24,0), R, seg=20)
+    if not LOD:
+        for z in (-0.081,-0.04,0,0.04,0.081):
+            cyl(S + "steel", 0.054, 0.009, (0,-0.24,z), R, seg=20)
+
 
 
 def pump():
@@ -482,6 +559,14 @@ def pump():
         cyl(T + "anodised", 0.045, 0.1, (vx, 0.16, vz), seg=20, bevel=0.004)
         cyl(T + "darkMetal", 0.02, 0.06, (vx, 0.24, vz), seg=12)
 
+    # Supply and return quick disconnects, outlet collars and tank saddles.
+    for sign,z,colour in ((-1,0,"coldBlue"),(1,-0.3,"hotRed")):
+        for x,radius,look in ((0.70,0.048,"steel"),(0.722,0.05,colour),(0.745,0.046,"anodised")):
+            cyl(T+look, radius, 0.023, (sign*x,0.16,z), (0,0,math.pi/2), seg=12)
+        box(T+"aluminium",(0.04,0.26,0.07),(0.25+sign*0.157,0.19,-0.2))
+    ring(T+"anodised",0.166,0.158,0.026,(0.25,0.31,-0.2),seg=32)
+
+
 
 def dish():
     """Ka-band dish (0.9 m) on a two-axis gimbal, pointing -Y (nadir). Origin at the mast root."""
@@ -503,7 +588,10 @@ def dish():
     # back ribs and hub
     for i in range(detail(8, 4)):
         a = TAU * i / detail(8, 4)
-        box(D + "aluminium", (R * 0.8, 0.03, 0.012), (math.cos(a) * R * 0.45, y0 + 0.03 - 0.02, math.sin(a) * R * 0.45), (0, -a, 0))
+        # Follow the paraboloid rather than leaving straight stiffeners above the dish.
+        points = [(math.cos(a)*x, y0 - x*x/(4*f) + 0.015, math.sin(a)*x) for x in (0.05,0.17,0.30,0.435)]
+        for start,end in zip(points,points[1:]):
+            rod(D + "aluminium", start, end, 0.012, seg=8)
     cyl(D + "aluminium", 0.08, 0.06, (0, y0 + 0.03, 0), seg=24)
     # feed on three struts at the focus
     fy = y0 - f
@@ -512,6 +600,13 @@ def dish():
         rod(D + "aluminium", (math.cos(a) * R * 0.9, y0 - (R * 0.9) ** 2 / (4 * f), math.sin(a) * R * 0.9), (math.cos(a) * 0.03, fy + 0.02, math.sin(a) * 0.03), 0.008)
     cyl(D + "gold", 0.04, 0.1, (0, fy + 0.02, 0), r2=0.02, seg=24)
     cyl(D + "darkMetal", 0.042, 0.01, (0, fy - 0.03, 0), seg=24)
+
+    # Neck bridges the two-axis gimbal and reflector hub.
+    cyl(D+"anodised",0.042,0.135,(0,-0.552,0),seg=24)
+    ring(D+"steel",0.095,0.06,0.02,(0,y0+0.046,0),seg=32)
+    bolts(D+"steel",0.076,8,y0+0.06)
+    pipe(D+"harness",[(0.055,-0.04,0),(0.055,-0.36,0),(0.092,-0.48,0),(0.06,y0+0.05,0)],0.009,seg=6)
+
 
 
 def gputray():
@@ -561,6 +656,20 @@ def gputray():
         cyl(T + "steel", 0.012, 0.04, (x, pcb_y + 0.022, -0.44), (math.pi / 2, 0, 0), seg=16, bevel=0.002)
         torus(T + m, 0.013, 0.003, (x, pcb_y + 0.022, -0.43), seg=16, minor=6)
 
+    # Rear manifold supports, board spacers, power stages and connector retaining nuts.
+    for sign in (-1, 1):
+        box(C+"aluminium",(0.047,0.008,0.082),(sign*0.20,-0.015,-0.421))
+        cyl(T+"steel",0.016,0.01,(sign*0.20,pcb_y+0.022,-0.458),(math.pi/2,0,0),seg=6)
+        for z in (-0.23,0.33):
+            cyl(C+"steel",0.006,0.012,(sign*0.235,-0.012,z),seg=6)
+    if not LOD:
+        for i in range(16):
+            x = -0.215+i*0.029
+            box(C+"darkMetal",(0.021,0.008,0.028),(x,pcb_y+0.005,0.284))
+            for z in (0.258,0.31):
+                cyl(C+"aluminium",0.005,0.012,(x,pcb_y+0.007,z),seg=8)
+
+
 
 def astronaut():
     """EMU spacesuit, 1.8 m, for scale. Same frame as before: chest near y=0, head at ~0.72, feet at ~-1."""
@@ -583,6 +692,14 @@ def astronaut():
     sphere(V, 0.15, (0, 0.67, 0.07), (1, 1, 0.9), seg=40)
     for s in (-1, 1):
         box(Pn, (0.05, 0.05, 0.06), (s * 0.15, 0.74, 0.03), bevel=0.01)
+    # Visor rim, chest module support, suit service hoses and cuff locking bands.
+    torus(J,0.133,0.009,(0,0.67,0.13),seg=32,minor=6)
+    box(SS,(0.22,0.12,0.075),(0,0.06,0.177))
+    for sign in (-1,1):
+        cyl(J,0.037,0.055,(sign*0.105,-0.14,0.18),(math.pi/2,0,0),seg=12)
+        if not LOD:
+            pipe(SS,[(sign*0.105,-0.14,0.19),(sign*0.16,-0.22,0.26),
+                     (sign*0.28,-0.24,0.02),(sign*0.24,-0.1,-0.24),(sign*0.21,0,-0.27)],0.017,seg=6)
     # arms (shoulder bearing, upper arm, elbow, forearm, wrist ring, glove)
     for s in (-1, 1):
         sh = Vector((s * 0.3, 0.3, 0))
@@ -593,6 +710,8 @@ def astronaut():
         sphere(SS, 0.074, tuple(el), seg=24)
         rod(SS, tuple(el), tuple(wr), 0.066, seg=24)
         torus(J, 0.07, 0.015, tuple(wr), (0.6, 0, s * 0.1), seg=24, minor=6)
+        cyl(J,0.07,0.038,tuple(wr),(0,0,sign*0.12),seg=12)
+        sphere(G,0.032,tuple(wr + Vector((-sign*0.046,-0.04,0.053))),seg=12)
         sphere(G, 0.06, tuple(wr + Vector((s * 0.005, -0.06, 0.02))), (0.8, 1.2, 0.6), seg=20)
     # legs (hip, thigh with red stripe on the commander's suit, knee, shin, boot)
     for s in (-1, 1):
@@ -603,6 +722,7 @@ def astronaut():
         sphere(SS, 0.098, tuple(kn), seg=20)
         rod(SS, tuple(kn), tuple(an), 0.085, seg=20)
         torus(St, 0.101, 0.012, tuple(hip.lerp(kn, 0.45)), (math.pi / 2, 0, 0), seg=24, minor=6)
+        box(J,(0.132,0.025,0.268),tuple(an + Vector((0,-0.1,0.05))))
         box(B, (0.13, 0.11, 0.27), tuple(an + Vector((0, -0.04, 0.05))), bevel=0.03)
 
 
@@ -611,13 +731,31 @@ PARTS = {"hall": hall, "cmg": cmg, "wheel": wheel, "laser": laser, "battery": ba
 
 
 def main():
-    names = [a for a in sys.argv[1:] if a in PARTS] or list(PARTS)
+    names = sys.argv[1:] or list(PARTS)
+    if set(names) - PARTS.keys():
+        raise SystemExit("Available parts: " + ", ".join(PARTS))
     global LOD
     for name in names:
         for lod in (0, 1):
             LOD = lod
             reset()
-            PARTS[name]()
+            filename = f"{name}.lod{lod}.blend"
+            source = os.path.join(os.path.dirname(OUT), "overrides", filename)
+            if os.path.isfile(source):
+                print("Using Blender override:", source)
+                bpy.ops.wm.open_mainfile(filepath=source, load_ui=False, use_scripts=False)
+                bpy.ops.object.select_all(action="DESELECT")
+                for obj in bpy.context.scene.objects:
+                    if obj.type == "MESH":
+                        obj.select_set(True)
+                        bpy.context.view_layer.objects.active = obj
+                bpy.ops.object.convert(target="MESH")
+            else:
+                PARTS[name]()
+                if os.environ.get("BLEND_TEMPLATES"):
+                    os.makedirs(OUT, exist_ok=True)
+                    bpy.context.preferences.filepaths.save_version = 0
+                    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, filename), copy=True)
             export(name)
 
 

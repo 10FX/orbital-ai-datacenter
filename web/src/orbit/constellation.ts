@@ -2,6 +2,7 @@
 // scenario evaluated by the engine; this module only adds what happens between
 // groups: where they are, whether their lasers reach each other, and how much a
 // training run gains by linking them. UI layer on top of the twin engines.
+import { visibleLink } from "../engine/visibility";
 import { catalog, find } from "../engine/catalog";
 import { fleetSlots, slotPosition, type OrbitalSlot } from "../engine/orbit";
 import { dilocoReplicaFactor, evaluateScenario, type ScenarioResult } from "../engine/scenario";
@@ -66,15 +67,16 @@ export function contacts(groups: OrbitGroup[], samples = 96, maxNodes = 160): Co
         const t = (k / samples) * T;
         const pa = slots[a].map((s) => slotPosition(s, t, catalog));
         const pb = slots[b].map((s) => slotPosition(s, t, catalog));
-        let best = Infinity;
+        let best = Infinity, visible = false;
         for (const p of pa) for (const q of pb) {
           const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2;
           if (d < best) best = d;
+          if (!visible && d <= rangeKm * rangeKm) visible = d === 0 || visibleLink(...p, ...q, catalog.physics.earth_radius_km, rangeKm);
         }
         const d = Math.max(SEP_FLOOR_KM, Math.sqrt(best));
         minKm = Math.min(minKm, d);
         maxKm = Math.max(maxKm, d);
-        if (d <= rangeKm) hits++;
+        if (visible && d <= rangeKm) hits++;
       }
       out.push({ a, b, rangeKm, minKm, maxKm, inRange: hits / samples });
     }

@@ -18,6 +18,7 @@
 
 .lab-stage { position: fixed; inset: 0; }
 .lab-embed { position: fixed; inset: 0; background: #000; }
+.lab-embed .as-3d .overlay { display: none; }
 
 .panel {
   position: fixed; z-index: 20; top: 76px; bottom: 16px; width: 340px; overflow-y: auto; overscroll-behavior: contain;
@@ -369,3 +370,10 @@
 .unc-mid { grid-area: mid; text-align: right; font-size: 11.5px; }
 .unc-drv { grid-area: drv; font-size: 11.5px; }
 .unc-success { margin: 10px 0 0; font-size: 12.5px; }
+/* One persistent stage, with DOM controls layered above the WebGL canvas. */
+.lab.in-flight .lab-stage, .lab.in-flight .m-steps { pointer-events: none; }
+.lab.in-flight .overlay, .lab.in-flight .m-steps, .lab.in-flight .tooltip,
+.lab.in-flight .orbit-hud { visibility: hidden; }
+.ship-hud:not([hidden]), .ship-hud .as-3d.fill, .orbit-hud { display: contents; }
+.lab-embed .lab-stage { position: absolute; inset: 0; height: 100%; }
+.fleet-key { color: var(--text-2); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
