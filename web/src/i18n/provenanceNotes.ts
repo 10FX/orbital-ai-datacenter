@@ -1,0 +1,66 @@
+// French versions of the notes in the catalogue's provenance entries, keyed by the English note
+// (data/catalog.json keeps English, the source of truth). A test checks that every note has one.
+import { getLang } from "./index";
+
+export const PROVENANCE_NOTES_FR: Record<string, string> = {
+  "NRLMSIS 2.1 model output, year average at high solar activity (F10.7 = 200).": "Sortie du modèle NRLMSIS 2.1, moyenne annuelle à forte activité solaire (F10.7 = 200).",
+  "Usual free-molecular value for flat plates.": "Valeur usuelle en régime moléculaire libre pour des plaques planes.",
+  "Orders of magnitude read from ORDEM / MASTER (about x3 either way).": "Ordres de grandeur lus dans ORDEM / MASTER (à un facteur 3 près dans un sens ou dans l'autre).",
+  "Empirical catastrophic-breakup threshold from hypervelocity tests.": "Seuil empirique de fragmentation catastrophique, tiré d'essais à hypervitesse.",
+  "Chip share of the announced NVL72 rack power (190-230 kW); no per-chip figure is published.": "Part de la puce dans la puissance annoncée de la baie NVL72 (190-230 kW) ; aucun chiffre par puce n'est publié.",
+  "Compute-tray share; no mass published for the space module.": "Part du plateau de calcul ; aucune masse publiée pour le module spatial.",
+  "No list price published.": "Aucun prix catalogue publié.",
+  "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to Rubin: no public radiation data for it.": "Tests aux protons de Google sur un TPU v6e (logique 4-5 nm + HBM), appliqués à Rubin : aucune donnée publique de radiations pour lui.",
+  "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to B300: no public radiation data for it.": "Tests aux protons de Google sur un TPU v6e (logique 4-5 nm + HBM), appliqués au B300 : aucune donnée publique de radiations pour lui.",
+  "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to MI455X: no public radiation data for it.": "Tests aux protons de Google sur un TPU v6e (logique 4-5 nm + HBM), appliqués au MI455X : aucune donnée publique de radiations pour lui.",
+  "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to Trainium3: no public radiation data for it.": "Tests aux protons de Google sur un TPU v6e (logique 4-5 nm + HBM), appliqués à Trainium3 : aucune donnée publique de radiations pour lui.",
+  "HBM shows errors from ~2 krad in Google's TPU v6e tests; applied to this chip.": "La HBM montre des erreurs dès ~2 krad dans les tests de Google sur le TPU v6e ; appliqué à cette puce.",
+  "1.4 kW TDP.": "1,4 kW de TDP.",
+  "Not published: assumed Rubin-class.": "Non publié : supposé comme Rubin.",
+  "Not sold: an internal cost estimate.": "Non vendu : une estimation du coût interne.",
+  "Google's proton tests of the previous TPU generation (v6e).": "Tests aux protons de Google sur la génération de TPU précédente (v6e).",
+  "Not published.": "Non publié.",
+  "700 W TDP.": "700 W de TDP.",
+  "No public proton data for NVIDIA parts (Starcloud-1 flies one but published no error rates): Google's TPU v6e tests applied.": "Aucune donnée publique aux protons pour les puces NVIDIA (Starcloud-1 en fait voler une mais n'a publié aucun taux d'erreur) : tests de Google sur le TPU v6e appliqués.",
+  "1.84 POPS INT8, used as its FP8 rate.": "1,84 POPS INT8, utilisé comme débit FP8.",
+  "Proton-beam tests of the TPU v6e (Project Suncatcher).": "Tests du TPU v6e sous faisceau de protons (projet Suncatcher).",
+  "HBM errors from ~2 krad in the same proton tests.": "Erreurs de la HBM dès ~2 krad dans les mêmes tests aux protons.",
+  "Wing-level W/kg of roll-out wings with silicon cells: the pairing at this scale has not flown.": "W/kg au niveau de l'aile pour des ailes déroulables à cellules silicium : cette association n'a pas volé à cette taille.",
+  "The engine's length for the ROSA flight blanket (4.67 m x 1.67 m): the aspect-ratio-3 rectangle of the same area.": "Longueur retenue par le moteur pour la couverture de ROSA qui a volé (4,67 m x 1,67 m) : le rectangle d'allongement 3 de même surface.",
+  "First bending mode of the ROSA flight experiment on the ISS.": "Premier mode de flexion de l'expérience ROSA en vol sur l'ISS.",
+  "Fitted on two flown wings: ROSA 0.40 Hz at 4.83 m and the ISS 2A wing 0.060 Hz at ~31 m.": "Ajusté sur deux ailes qui ont volé : ROSA, 0,40 Hz à 4,83 m, et l'aile 2A de l'ISS, 0,060 Hz à ~31 m.",
+  "The mass recent studies assume; flown ISS panels weigh 14.2 kg/m2.": "La masse que supposent les études récentes ; les panneaux de l'ISS qui ont volé pèsent 14,2 kg/m².",
+  "Typical of flown white and silvered radiator coatings.": "Typique des revêtements de radiateurs blancs et argentés qui ont volé.",
+  "1,123 kg per 23.3 m x 3.4 m panel, deployment mechanism included.": "1 123 kg par panneau de 23,3 m x 3,4 m, mécanisme de déploiement compris.",
+  "A design target (2-5 kg/m2): nothing comparable has been built.": "Un objectif de conception (2 à 5 kg/m²) : rien de comparable n'a été construit.",
+  "Study figure for body-mounted panels.": "Chiffre d'étude pour des panneaux fixés sur la structure.",
+  "SpaceX quotes up to 200 Gbit/s per link; modelled at 100.": "SpaceX annonce jusqu'à 200 Gbit/s par liaison ; modélisé à 100.",
+  "Bench demonstration (1.6 Tbit/s per transceiver pair), not flown.": "Démonstration au banc (1,6 Tbit/s par paire d'émetteurs-récepteurs), pas en vol.",
+  "22.8 t advertised expendable; ~17.5 t with booster recovery.": "22,8 t annoncées sans récupération ; ~17,5 t avec récupération du premier étage.",
+  "74 M USD list price (2026) / 17.5 t.": "Prix catalogue de 74 M USD (2026) / 17,5 t.",
+  "SpaceX's stated V3 payload to low orbit.": "Charge utile en orbite basse annoncée par SpaceX pour la V3.",
+  "No price published: a 2026 estimate.": "Aucun prix publié : une estimation de 2026.",
+  "Full-reuse target.": "Objectif en réutilisation complète.",
+  "No price published for full reuse.": "Aucun prix publié en réutilisation complète.",
+  "The price at which studies find orbital compute competitive, not a quoted price.": "Le prix auquel les études trouvent le calcul en orbite compétitif, pas un prix proposé.",
+  "~180 Starship flights a year, as the same studies assume.": "~180 vols de Starship par an, comme le supposent les mêmes études.",
+  "Measured on models of a few billion parameters; applied unchanged at frontier scale.": "Mesuré sur des modèles de quelques milliards de paramètres ; appliqué tel quel à l'échelle de la frontière.",
+  "Fit of Charles et al. (2025) on a few replicas, extended to dozens.": "Ajustement de Charles et al. (2025) sur quelques répliques, étendu à des dizaines.",
+  "FP4 outer gradients without loss of quality (Streaming DiLoCo).": "Gradients externes en FP4 sans perte de qualité (Streaming DiLoCo).",
+  "Study estimate (230-300 M USD per MW over 20 years).": "Estimation d'étude (230-300 M USD par MW sur 20 ans).",
+  "Study estimate (660-750 M USD per MW over 20 years).": "Estimation d'étude (660-750 M USD par MW sur 20 ans).",
+  "AP8/AE8 trapped-particle models run through IRBEM, dose behind aluminium (NIST ranges).": "Modèles de particules piégées AP8/AE8 calculés avec IRBEM, dose derrière de l'aluminium (portées NIST).",
+  "Every uncorrectable HBM error counted as a crash: the decisive assumption, no flight data.": "Chaque erreur HBM non corrigible comptée comme un plantage : l'hypothèse décisive, sans donnée de vol.",
+  "Ground interruption rates (Meta, Delta) and design assumptions in orbit; no flight measurement yet.": "Taux d'interruption au sol (Meta, Delta) et hypothèses de conception en orbite ; aucune mesure en vol pour l'instant.",
+  "Floor set at the ISS 2A wing's first mode measured in flight.": "Plancher fixé au premier mode de l'aile 2A de l'ISS, mesuré en vol.",
+  "The ISS flies eight solar array wings, the most of any spacecraft.": "L'ISS porte huit ailes solaires, plus que tout autre engin spatial.",
+  "OpenAI publishes no sizes: sized to Epoch AI's compute estimate for GPT-6. A hypothetical scenario.": "OpenAI ne publie aucune taille : dimensionné sur l'estimation de calcul d'Epoch AI pour GPT-6. Un scénario hypothétique.",
+  "Anthropic publishes no sizes: ~6T MoE is a third-party estimate, the rest our assumptions. A hypothetical scenario.": "Anthropic ne publie aucune taille : ~6T en MoE est une estimation tierce, le reste nos hypothèses. Un scénario hypothétique.",
+  "A scenario one order of magnitude above the 2026 frontier.": "Un scénario un ordre de grandeur au-dessus de la frontière de 2026.",
+};
+
+/** A provenance note in the reader's language (English when no French version exists). */
+export function provenanceNote(note: string | undefined): string | undefined {
+  if (!note) return undefined;
+  return getLang() === "fr" ? (PROVENANCE_NOTES_FR[note] ?? note) : note;
+}

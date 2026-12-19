@@ -16,7 +16,7 @@ export interface EditField {
 }
 
 /** Bookkeeping, not technical figures. */
-const SKIP = new Set(["id", "name", "approx", "sources", "notes", "evidence", "custom", "kind"]);
+const SKIP = new Set(["id", "name", "approx", "sources", "notes", "evidence", "custom", "kind", "provenance"]);
 
 /** Labels for figures the Components page does not list on their own. [en, fr, unit, scale] */
 const EXTRA: Record<string, [string, string, string?, number?]> = {

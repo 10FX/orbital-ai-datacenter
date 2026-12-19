@@ -114,3 +114,25 @@
 .ccard-bench b { color: var(--vc); font-weight: 550; }
 .sheet-bench { margin: 14px 0 6px; display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 640px) { .comp-page .chips { top: 56px; margin: 0 -20px 28px; padding: 10px 20px; } }
+
+/* Provenance of each value (rules.provenance in data/catalog.json): a dot and a word before the value,
+   the source, date and note on a line under it, and what each status means at the foot of the sheet. */
+.p-measured { --mc: var(--ok); }
+.p-announced { --mc: var(--accent); }
+.p-extrapolated { --mc: #7fd1c7; }
+.p-estimated { --mc: var(--warn); }
+.p-speculative { --mc: var(--bad); }
+.ptag { display: inline-flex; align-items: center; gap: 5px; margin-right: 10px; font-family: var(--sans); font-size: 10.5px; letter-spacing: 0.01em; color: var(--text-3); white-space: nowrap; vertical-align: 1px; }
+.ptag i { width: 5px; height: 5px; border-radius: 50%; background: var(--mc); }
+.sys-list > div, .sheet-list > div { flex-wrap: wrap; row-gap: 3px; }
+.sys-list dd.prov-src, .sheet-list dd.prov-src { flex-basis: 100%; text-align: left; font-size: 12px; line-height: 1.5; color: var(--text-3); }
+.prov-src a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.prov-src a:hover { color: var(--text); }
+.prov-legend { margin-top: 22px; }
+.prov-legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.prov-legend li { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.prov-legend li .ptag { flex: 0 0 88px; margin-right: 0; }
+.prov-legend p { color: var(--text-3); font-size: 12.5px; line-height: 1.5; margin: 10px 0 0; }
+.prov-row { margin-top: 10px; }
+.prov-row-l { align-self: center; font-size: 11.5px; color: var(--text-3); margin-right: 2px; }
+.prov-hint { margin: 10px 0 0; font-size: 11.5px; color: var(--text-3); }

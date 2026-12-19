@@ -12,11 +12,24 @@ export interface Evidence {
   heritage_fr: string;
 }
 
+/** Where one value comes from (catalog.rules.provenance): measured, announced, extrapolated, estimated or speculative. */
+export type ProvenanceStatus = "measured" | "announced" | "extrapolated" | "estimated" | "speculative";
+
+/** An explicit provenance entry: status, a key of catalog.sources (or a URL), a date (YYYY or YYYY-MM) and a note. */
+export interface ProvenanceEntry {
+  status: ProvenanceStatus;
+  source?: string;
+  date?: string;
+  note?: string;
+}
+
 export interface Sourced {
   approx?: string[];
   sources?: string[];
   notes?: string;
   evidence?: Evidence;
+  /** Explicit provenance by field (dotted path inside the part, a prefix of it, or "*" for every field). */
+  provenance?: Record<string, ProvenanceEntry>;
 }
 
 export interface Gpu extends Sourced {
@@ -306,6 +319,17 @@ export interface Rules {
   constraint_kinds: Record<ConstraintKind, { blocks: VerdictMode[]; en: string; fr: string; about: string; about_fr: string }>;
   /** Kind of each limit id; blocks/why only where a limit differs from its kind. */
   limits: Record<string, { kind: ConstraintKind; blocks?: VerdictMode[]; cap?: boolean; why?: string; why_fr?: string }>;
+  /** Provenance of each value: the five statuses and the default rule (engine/provenance.ts). */
+  provenance: {
+    order: ProvenanceStatus[];
+    statuses: Record<ProvenanceStatus, { en: string; fr: string; about: string; about_fr: string }>;
+    approx: ProvenanceStatus;
+    custom: ProvenanceStatus;
+    by_evidence: Record<ReadinessStatus, ProvenanceStatus>;
+    by_section: Record<string, ProvenanceStatus>;
+    fallback: ProvenanceStatus;
+    skip: string[];
+  };
 }
 
 /** A known orbital AI-compute project (data/projects.json). */
