@@ -2,7 +2,7 @@
 // and `npm run figures` writes them into README.md and docs/MODEL.md so the text never drifts from the model.
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
-import { designScenario, paretoMode, type ParetoData } from "../components/pareto";
+import { designScenario, paretoMode, robustDesign, type ParetoData, type RobustEntry } from "../components/pareto";
 import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
 import { MC_PROBS, monteCarlo } from "../engine/montecarlo";
 
@@ -124,18 +124,24 @@ export function rangeOf(sc: Scenario, deadline: number | null = null, mode: Verd
   };
 }
 
-/** A robust pick for a deadline, if the published study has one (written by the robust search, point 56):
- *  read loosely, since only {days, index, success} is relied on. Null when the file has none. */
+/** The robust pick for a deadline (robust.py, MODEL.md §25): the cheapest design that finishes in time in at least
+ *  `threshold` of the shared draws. `robust` is null when no design or margin variant gets there; `best` then says how close. */
 export function robustPick(d: ParetoData, days: number, readiness: ReadinessMode = d.default_readiness, mode: VerdictMode = "beyond_heritage") {
-  const m = paretoMode(d, mode, readiness) as unknown as { robust?: unknown; designs: ReturnType<typeof paretoMode>["designs"] };
-  const raw = m.robust;
-  const list: unknown[] = Array.isArray(raw) ? raw : raw && typeof raw === "object" ? Object.values(raw as Record<string, unknown>) : [];
-  const hit = list.find((x): x is { days: number; index: number; success: number } => {
-    const o = x as { days?: unknown; index?: unknown; success?: unknown };
-    return typeof o?.days === "number" && o.days === days && typeof o.index === "number" && typeof o.success === "number";
-  });
-  if (!hit || !m.designs[hit.index]) return null;
-  const sc = designScenario(d, m.designs[hit.index]);
-  const r = evaluateScenario(sc, catalog);
-  return { sc, success: hit.success, nodes: r.fleet.nodes, nodeMw: r.node.power_kw / 1000, days: r.workload.train_days ?? NaN, costB: r.cost_usd.total / 1e9 };
+  const m = paretoMode(d, mode, readiness);
+  const p = m.robust?.picks.find((x) => x.days === days);
+  if (!m.robust || !p) return null;
+  const at = (e: RobustEntry | null) => {
+    const des = e && robustDesign(m, e.index);
+    if (!e || !des) return null;
+    const sc = designScenario(d, des);
+    const r = evaluateScenario(sc, catalog);
+    return { sc, success: e.success, p50Days: e.p50_days, nodes: r.fleet.nodes, nodeMw: r.node.power_kw / 1000, days: r.workload.train_days ?? NaN, costB: r.cost_usd.total / 1e9 };
+  };
+  return {
+    threshold: m.robust.threshold,
+    n: m.robust.n,
+    centralSuccess: p.central.success,
+    robust: at(p.robust),
+    best: p.why_none?.best_success ?? null,
+  };
 }

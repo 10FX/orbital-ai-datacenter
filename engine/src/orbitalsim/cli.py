@@ -11,6 +11,7 @@ from .catalog import data_dir, load_catalog, load_presets
 from .export import dumps, reference_results, to_czml
 from .montecarlo import OUTPUTS, PROBS, monte_carlo
 from .optimize import explore, pareto
+from .robust import add_robust
 from .scenario import evaluate_scenario, scaling_walls
 from .version import stamp
 
@@ -135,6 +136,8 @@ def _optimise(args, cat, presets) -> None:
         "default_readiness": default if default in out_modes else readiness[0],
         "readiness": out_modes,
     }
+    add_robust(out, cat, presets)
+    _print_robust(out)
     path = Path(args.out) if args.out else data_dir() / f"pareto_{wl['id']}.json"
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"wrote {path} ({path.stat().st_size / 1024:.0f} KB)")
@@ -164,6 +167,24 @@ def print_montecarlo(sc: dict, s: dict) -> None:
     print("  — : the run cannot happen in those draws (no finite training time).")
 
 
+def _print_robust(front: dict) -> None:
+    for r, rd in front["readiness"].items():
+        for mode, st in rd["modes"].items():
+            rb = st["robust"]
+            print(f"[{r} / {mode}] robust picks, {rb['n']} draws, seed {rb['seed']}, threshold {rb['threshold']:.0%}")
+            for p in rb["picks"]:
+                c, b = p["central"], p["robust"]
+                cd = st["designs"][c["index"]]
+                line = f"  <= {p['days']:>3} d  central {cd['nodes']} x {cd['node_mw']:.1f} MW {cd['cost_busd']:.1f} B"
+                line += f", success {c['success']:.0%}"
+                if b:
+                    bd = (st["designs"] + rb["variants"])[b["index"]]
+                    line += f"  | robust {bd['nodes']} x {bd['node_mw']:.1f} MW {bd['cost_busd']:.1f} B, success {b['success']:.0%}"
+                else:
+                    line += f"  | no robust pick (best {p['why_none']['best_success']:.0%})"
+                print(line)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="orbitalsim", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -181,6 +202,8 @@ def main(argv: list[str] | None = None) -> None:
     mc.add_argument("--json", default=None, help="write every draw and the summary to this file")
     sub.add_parser("reference", help="regenerate data/reference_results.json")
     sub.add_parser("version", help="catalogue version and fingerprint, engine version")
+    rb = sub.add_parser("robust", help="robust picks of a published front under the Monte-Carlo draws (MODEL.md §25)")
+    rb.add_argument("--front", default=None, help="front JSON (default: data/pareto_frontier.json)")
     o = sub.add_parser("optimise", help="NSGA-II search of whole constellations (needs the 'optim' extra)")
     o.add_argument("--base", default="hybrid_diloco", help="preset supplying the workload, budget and fixed fields")
     o.add_argument("--pop", type=int, default=200)
@@ -216,6 +239,14 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "optimise":
         _optimise(args, cat, presets)
+        return
+    if args.cmd == "robust":
+        path = Path(args.front) if args.front else data_dir() / "pareto_frontier.json"
+        front = json.loads(path.read_text(encoding="utf-8"))
+        add_robust(front, cat, presets)
+        _print_robust(front)
+        path.write_text(json.dumps(front, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+        print(f"wrote {path} ({path.stat().st_size / 1024:.0f} KB)")
         return
 
     sc = _scenario(args.scenario, presets)

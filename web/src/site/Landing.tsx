@@ -532,12 +532,20 @@ function AnswerSection({ a }: { a: Answer }) {
                 `It finishes within 60 days in ${fmt(100 * range.success, 0)} % of the draws: the pick is sized on central values, so it sits right on the deadline.`,
                 `Il finit en 60 jours dans ${fmt(100 * range.success, 0)} % des tirages : le choix est dimensionné sur les valeurs centrales, il est donc pile sur l’échéance.`,
               )}
-              {a.robust ? (
+              {a.robust?.robust ? (
                 <>
                   {" "}
                   {tr(
-                    `The robust pick (${a.robust.nodes} satellites of ${fmt(a.robust.nodeMw, 1)} MW) makes it in ${fmt(100 * a.robust.success, 0)} % of the draws for ${busd(a.robust.costB)}.`,
-                    `Le choix robuste (${a.robust.nodes} satellites de ${fmt(a.robust.nodeMw, 1)} MW) y arrive dans ${fmt(100 * a.robust.success, 0)} % des tirages pour ${busd(a.robust.costB)}.`,
+                    `The robust pick (${a.robust.robust.nodes} × ${fmt(a.robust.robust.nodeMw, 1)} MW) makes it in ${fmt(100 * a.robust.robust.success, 0)} % of the draws for ${busd(a.robust.robust.costB)}.`,
+                    `Le choix robuste (${a.robust.robust.nodes} × ${fmt(a.robust.robust.nodeMw, 1)} MW) y arrive dans ${fmt(100 * a.robust.robust.success, 0)} % des tirages pour ${busd(a.robust.robust.costB)}.`,
+                  )}
+                </>
+              ) : a.robust && a.robust.best !== null ? (
+                <>
+                  {" "}
+                  {tr(
+                    `No design on the front, even with added margin, reaches ${fmt(100 * a.robust.threshold, 0)} % within 60 days (best ${fmt(100 * a.robust.best, 0)} %): a 60-day run is a bet, not a plan.`,
+                    `Aucun design du front, même avec de la marge, n’atteint ${fmt(100 * a.robust.threshold, 0)} % en 60 jours (au mieux ${fmt(100 * a.robust.best, 0)} %) : 60 jours est un pari, pas un plan.`,
                   )}
                 </>
               ) : null}

@@ -17,7 +17,7 @@ import { simulateLife } from "../mission/simulate";
 import { projectCandidates } from "../optimiser/grid";
 import { designSpace } from "../optimiser/nsga";
 import { runBench } from "../validation/benchmarks";
-import { frontPick, keyFigures, LOW_KM, rangeOf, wallsAt } from "./figures";
+import { frontPick, keyFigures, LOW_KM, rangeOf, robustPick, wallsAt } from "./figures";
 
 const preset = (id: string): Scenario => structuredClone(presets.find((p) => p.id === id)!);
 const round = (x: number, step: number) => Math.round(x / step) * step;
@@ -216,6 +216,22 @@ export function docFigures(d: ParetoData): DocFigures {
     range(`${k}_cost_range`, c5, c95);
     put(`${k}_success_pct`, 100 * g.success);
   }
+  // Robust picks (shared draws of robust.py, MODEL.md §25): read from the published study.
+  const central: number[] = [];
+  for (const [k, days] of [["d60", 60], ["d100", 100], ["d180", 180], ["d365", 365]] as const) {
+    const rp = robustPick(d, days, R, "beyond_heritage");
+    if (!rp) throw new Error(`docFigures: no robust block for ${k}`);
+    central.push(100 * rp.centralSuccess);
+    if (rp.robust) {
+      put(`${k}_robust_nodes`, rp.robust.nodes);
+      put(`${k}_robust_mw`, rp.robust.nodeMw, 1);
+      put(`${k}_robust_cost_b`, rp.robust.costB);
+      put(`${k}_robust_success_pct`, 100 * rp.robust.success);
+    } else put(`${k}_robust_best_pct`, 100 * (rp.best ?? 0));
+  }
+  range("central_success_range", Math.min(...central), Math.max(...central));
+  put("robust_threshold_pct", 100 * paretoMode(d, "beyond_heritage", R).robust!.threshold);
+  put("robust_n", paretoMode(d, "beyond_heritage", R).robust!.n);
   const pickMw = [picks.d60, picks.d100, picks.d180].map((p) => p.nodeMw);
   range("pick_mw", round(Math.min(...pickMw), 10), round(Math.max(...pickMw), 10));
   const herMw = [picks.h60, picks.h100, picks.h180];

@@ -10,12 +10,13 @@ Rules for this file:
 
 Current: **catalogue 2.1** (since PR 53). The fingerprint changes with any edit of the file, comments and sources included.
 
-## 19 Dec 2026, PR 53: catalogue 2.1, provenance of each value, versions, assembled builder
+## 19 Dec 2026, PR 53: catalogue 2.1, provenance of each value, versions, uncertainty ranges, robust picks, assembled builder
 
 - **catalogue 2.1**: the `rules` block of PR 52 (readiness, constraint kinds, limits) plus `rules.provenance` and per-part `provenance` maps (status measured, announced, extrapolated, estimated or speculative for each value, with source and date). No numeric value changed: the engines' reference results are identical, only the version stamps are new.
 - **Assembled builder** (Satellites tab, TS only): at most 8 solar wings per power segment (more segments instead of more wings), compute modules shrink until one truss passes its 10 mHz floor, as many parallel trusses as needed (was at most 12), radiators capped so the fluid line keeps the GPU junction in range. Every published pick now opens in the builder with no blocking check (before: every beyond-heritage pick failed its truss mode, 1.2× to 8.8×). New marker `cross_truss_mode` (not blocking). Assembly presets (MODEL.md §14 figures): pipes of the grouped layout 11× → 9× heavier than the distributed one, grouped layout first mode 7 → 6 mHz, distributed 13.7 → 12.9 mHz, truss length 450–460 → 450–470 m.
 - **Uncertain assumptions as data**: the 13 knobs of the Assumptions sheet (ranges, slider bounds, targets) move from `assumptions.ts` into `catalog.uncertainty`, with a Monte-Carlo distribution (log-triangular, mode at 1) and two correlation groups (MODEL.md §24). Ranges and sliders unchanged; 30 new values, all `estimated`. New `orbitalsim montecarlo`.
-- Published front and engine figures: unchanged.
+- **Uncertainty ranges and robust picks**: the README, landing page and results panel quote P5–P95 under the documented ranges; the optimiser front gains a `robust` block per study (200 shared draws, seed 1, MODEL.md §25). The central picks finish in time in 6–9 % of draws; no design reaches 80 % in 60 or 100 days; robust picks: 180 days 1 × 59.1 MW ~$17 B (central 1 × 32.5 MW ~$8 B), one year 2 × 15.7 MW ~$8 B (central 1 × 15.6 MW ~$4 B).
+- Published front designs and engine figures: unchanged (the front was recomputed with catalogue 2.1, designs identical).
 
 ## 18 Dec 2026, PR 52: lot 1 of the 100-point review
 
