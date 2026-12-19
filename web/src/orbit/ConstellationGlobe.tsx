@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { catalog } from "../engine/catalog";
 import { slotPosition, type OrbitalSlot } from "../engine/orbit";
 import { Atmosphere, Earth, Fleet, Intro, OrbitLines, SUN, Sun, fleetLinkPairs } from "../components/GlobeView";
+import { RevealGlobe, type OrbitFlight } from "../components/OrbitFlight";
 import Effects from "../components/Effects";
 import { useGraphics } from "../components/graphics";
 import { isMobile } from "../components/earth";
@@ -268,13 +269,15 @@ const NONE: OrbitalSlot[] = [];
 
 export interface FleetLook { alive: boolean; tone: "ok" | "warn" }
 
-export default function ConstellationGlobe({ groups, results, clock, looks, focus = null }: {
+export default function ConstellationGlobe({ groups, results, clock, looks, focus = null, flight, onReady }: {
+  flight?: OrbitFlight | null; onReady?: () => void;
   groups: OrbitGroup[]; results: ScenarioResult[]; clock: React.MutableRefObject<MissionClock>;
   /** Group whose first satellite the camera rides along with, or null for the whole globe. */
   focus?: number | null;
   /** Per group: still in orbit, and whether a limit has been passed (drawn amber). */
   looks?: FleetLook[];
 }) {
+  const skipIntro = useRef(!!flight || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const mobile = useMemo(isMobile, []);
   const { gfx } = useGraphics();
   const timeRef = useRef(clock.current.vis);
@@ -288,7 +291,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
   const following = focus !== null && focus < groups.length;
   const shown = slots.map((s, i) => (looks?.[i]?.alive === false ? NONE : s));
   return (
-    <Canvas camera={{ fov: 40, position: CAM_FROM.toArray(), near: 0.01, far: 300 }} gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
+    <Canvas camera={{ fov: 40, position: (skipIntro.current ? CAM_TO : CAM_FROM).toArray(), near: 0.01, far: 300 }} gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
       <Clock clock={clock} timeRef={timeRef} cap={following ? 20 : VIS_MAX} />
       <NearPlane />
       <directionalLight position={SUN.clone().multiplyScalar(10)} intensity={2.6} />
@@ -296,7 +299,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
       <Stars key={gfx.stars} radius={90} depth={40} count={Math.round((mobile ? 3000 : 7000) * gfx.stars)} factor={3.2} saturation={0.2} fade speed={0.3} />
       <Sun />
       <Suspense fallback={null}>
-        <Earth timeRef={timeRef} />
+        <Earth timeRef={timeRef} onReady={onReady} />
       </Suspense>
       <Atmosphere />
       {groups.map((g, i) => {
@@ -327,12 +330,13 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
         );
       })}
       <CrossLinks groups={groups} slots={shown} timeRef={timeRef} />
-      <Intro from={CAM_FROM} to={CAM_TO} />
+      {flight ? <RevealGlobe flight={flight} to={CAM_TO} altitude={lowest / R} /> : !skipIntro.current && <Intro from={CAM_FROM} to={CAM_TO} />}
       <OrbitControls
         makeDefault
+        enabled={!flight}
         enablePan={false}
         enableDamping={!following}
-        minDistance={following ? spanR[focus!] * 0.8 : minDist}
+        minDistance={flight ? 0.01 : following ? spanR[focus!] * 0.8 : minDist}
         maxDistance={following ? 0.3 : 12}
         zoomSpeed={1.2}
       />

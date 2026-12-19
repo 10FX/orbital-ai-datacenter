@@ -7,6 +7,9 @@ import { Canvas } from "@react-three/fiber";
 import { Suspense, useMemo, useState } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
+import { FleetBeams } from "../components/hardware/FleetBeams";
+import { PullBack, type OrbitFlight } from "../components/OrbitFlight";
+import type { Scenario } from "../engine/types";
 import { orbitInfo } from "../engine/orbit";
 import { evaluateSatellite } from "../engine/satellite";
 import { fmt, mass, power } from "../format";
@@ -357,6 +360,7 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
                 <group rotation={[Math.PI / 2, 0, 0]}>
                   <Cyl k="structure" look="anodised" r={0.2} h={0.12} position={[0,0.04,0]}/>
                   <group position={[0,0.1,0]}>
+                  <group name="isl-aperture" position={[0, (isl.dims_m?.[2] ?? 0.47) * 0.72, Math.min(isl.dims_m?.[0] ?? 0.31, isl.dims_m?.[1] ?? 0.29) * 0.88]} />
                   <LaserTerminal dims={(isl.dims_m ?? [0.31, 0.29, 0.47]) as [number, number, number]} extra={`${islN} × ${isl.name}`} />
                   </group>
                 </group>
@@ -467,7 +471,8 @@ const coreYOf = (r: AssemblyResult) => {
 
 const NO_MORE: { a: Assembly; r: AssemblyResult }[] = [];
 
-export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHover, height = 560, fill = false, caption }: {
+export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHover, height = 560, fill = false, caption, scenario, flight }: {
+  scenario?: Scenario; flight?: OrbitFlight | null;
   a: Assembly; r: AssemblyResult; hover: string | null; onHover: (uid: string | null) => void; height?: number; fill?: boolean;
   /** Further parallel trusses (same frame, side by side along the wings' axis) and their spacing. */
   more?: { a: Assembly; r: AssemblyResult }[]; pitch?: number;
@@ -539,7 +544,9 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
             </Batch>
           </HoverProvider>
         </KitProvider>
-        <OrbitControls makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
+        {scenario && <FleetBeams scenario={scenario} size={size} />}
+        {flight && <PullBack flight={flight} size={size} />}
+        <OrbitControls enabled={!flight} makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin && !flight} autoRotateSpeed={0.3} onStart={() => setSpin(false)} minDistance={0.5} maxDistance={D * 0.3} />
         <CameraKeeper size={size} reset={reset} dir={inertial ? [0.8, 0.45, 0.4] : [0.7, 0.39, 0.67]} distance={Math.max(60, reach * 3.2, Math.max(...items.map((it) => it.r.length_m)) * 2)} target={target} />
         <KeyFly scale={size} />
         <Effects bloom={0.8} threshold={0.9} />

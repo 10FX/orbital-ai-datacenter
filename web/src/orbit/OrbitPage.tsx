@@ -15,6 +15,7 @@ import { busd, fmt, power, usd } from "../format";
 import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
+import type { OrbitFlight } from "../components/OrbitFlight";
 import ConstellationGlobe, { type FleetLook, type MissionClock } from "./ConstellationGlobe";
 import GraphicsHud from "../components/GraphicsHud";
 import { LaunchBadge, asAssembled, launchKind } from "../app/launch";
@@ -241,7 +242,7 @@ function Tile({ v, l, sub, tone }: { v: string; l: string; sub?: string; tone?: 
   );
 }
 
-export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webgl: boolean; focus: boolean }) {
+export default function OrbitPage({ seed, webgl, focus, flight, onReady }: { seed: Scenario; webgl: boolean; focus: boolean; flight?: OrbitFlight | null; onReady?: () => void }) {
   const [boot] = useState(() => load(seed));
   const [st, setSt] = useState<State>(boot.st);
   // The model to train is chosen in the header, for the whole site.
@@ -396,8 +397,8 @@ export default function OrbitPage({ seed, webgl, focus }: { seed: Scenario; webg
 
   return (
     <>
-      <div className="lab-stage">
-        {webgl ? <ConstellationGlobe groups={groups} results={comb.results} clock={clock} looks={looks} focus={nearIdx >= 0 ? nearIdx : null} /> : <div className="nogl"><div><b>{t.lab.noglTitle}</b>{t.lab.noglBody}</div></div>}
+      <div className={`lab-stage orbit-stage${flight ? flight.arrival === null ? " waiting" : " arriving" : ""}`}>
+        {webgl ? <ConstellationGlobe flight={flight} onReady={onReady} groups={groups} results={comb.results} clock={clock} looks={looks} focus={nearIdx >= 0 ? nearIdx : null} /> : <div className="nogl"><div><b>{t.lab.noglTitle}</b>{t.lab.noglBody}</div></div>}
         <div className="overlay tr">
           <GraphicsHud />
         </div>

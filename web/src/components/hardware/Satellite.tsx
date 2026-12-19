@@ -317,6 +317,7 @@ export function SatelliteHardware({ s, design, section }: { section?: SatelliteS
       {islPos.map(({ p, side }, i) => (
         <group key={i} position={p} rotation={[0, side > 0 ? 0 : Math.PI, 0]}>
           <Box k="structure" look="aluminium" size={[islDims[0]+0.05,0.04,islDims[1]+0.05]}/>
+          <group name="isl-aperture" position={[0, islDims[2] * 0.72, Math.min(islDims[0], islDims[1]) * 0.88]} />
           <LaserTerminal dims={islDims} extra={t.views.islTotal(islN, itemName(islTerm), fmt(s.perf.isl_gbps, 0))} />
         </group>
       ))}

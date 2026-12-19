@@ -11,6 +11,8 @@ import type { Scenario } from "../engine/types";
 import { COMPONENT_LABELS, fmt, mass } from "../format";
 import { getLang, t } from "../i18n";
 import { COMPONENT_LABELS_FR } from "../i18n/domain";
+import { FleetBeams } from "./hardware/FleetBeams";
+import { PullBack, type OrbitFlight } from "./OrbitFlight";
 import Effects from "./Effects";
 import GraphicsHud from "./GraphicsHud";
 import KeyFly, { NAV_BUTTONS } from "./KeyFly";
@@ -26,6 +28,7 @@ import { ALL_PARTS, usePreloadParts } from "./hardware/models";
 import { Astronaut, CameraKeeper, EarthBelow, Lights, ScaleRefs, SunDisc, earthDistance } from "./hardware/scene";
 
 interface Props {
+  flight?: OrbitFlight | null;
   scenario: Scenario;
   result: ScenarioResult;
   highlight: string | null;
@@ -34,7 +37,7 @@ interface Props {
 
 interface Hover { key: string; extra: string; x: number; y: number }
 
-export default function SatelliteView({ scenario, result, highlight, onHover, bare = false }: Props & { bare?: boolean }) {
+export default function SatelliteView({ scenario, result, highlight, onHover, flight, bare = false }: Props & { bare?: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
   const [grid, setGrid] = useState(false);
   const [spin, setSpin] = useState(true);
@@ -91,11 +94,13 @@ export default function SatelliteView({ scenario, result, highlight, onHover, ba
             </Batch>
           </HoverProvider>
         </KitProvider>
-        {bare ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
+        {bare || flight ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
         {grid ? (
           <Grid position={station ? [-20, 0, 0] : [0, -size * 0.9 - 0.5, 0]} rotation={station ? [0, 0, Math.PI / 2] : [0, 0, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
         ) : null}
-        <OrbitControls makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
+        <FleetBeams scenario={scenario} size={size} />
+        {flight && <PullBack flight={flight} size={size} />}
+        <OrbitControls enabled={!flight} makeDefault enableDamping zoomToCursor mouseButtons={NAV_BUTTONS} autoRotate={spin && !flight} autoRotateSpeed={0.4} onStart={() => setSpin(false)} minDistance={0.3} maxDistance={D * 0.3} />
         <CameraKeeper size={size} reset={reset} dir={[0.55, 0.47, 0.95]} />
         {bare ? null : <KeyFly scale={size} />}
         <Effects bloom={0.9} threshold={0.9} />

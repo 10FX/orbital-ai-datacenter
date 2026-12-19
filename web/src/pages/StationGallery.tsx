@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { catalog, presets, projects, projectSources, projectsAsOf } from "../engine/catalog";
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
 import { closeness } from "../engine/rules";
@@ -90,33 +90,62 @@ function ProjectCard({ p, r, onOpen }: { p: Project; r: ScenarioResult | null; o
   );
 }
 
-function ProjectSheet({ p, r, onClose, onOpen }: { p: Project | null; r: ScenarioResult | null; onClose: () => void; onOpen: (p: Project) => void }) {
+function ProjectSheet({ p, r, onClose, onOpen }: { p: Project; r: ScenarioResult | null; onClose: () => void; onOpen: (p: Project) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const reduce = useReducedMotion();
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+    const dialog = ref.current!;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      document.body.style.overflow = previous;
+    };
+  }, []);
   return (
-    <AnimatePresence>
-      {p ? (
-        <motion.div className="sheet-bg" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <motion.aside
-            className="sheet"
-            role="dialog"
-            aria-label={p.name}
-            onClick={(e) => e.stopPropagation()}
-            initial={{ x: 40, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 40, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <button className="icon-btn sheet-x" onClick={onClose} aria-label={tr("Close", "Fermer")}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
-            <div className="eyebrow">
-              {p.company} · {tr(...STATUS_LABEL[p.status])}
+    <motion.dialog
+      ref={ref}
+      aria-labelledby="project-title"
+      className="st-dialog"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      initial={{ opacity: 0, y: reduce ? 0 : 20, scale: reduce ? 1 : 0.965 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: reduce ? 0 : 10, transition: { duration: 0.16 } }}
+      transition={{ duration: reduce ? 0 : 0.4, ease: [0.2, 0.85, 0.28, 1] }}
+    >
+      <div className="st-content">
+        <button className="icon-btn sheet-x" onClick={onClose} aria-label={tr("Close", "Fermer")}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <div className="st-overview">
+          <div className="st-identity">
+            <div className="st-maker">{p.company} <span>·</span> {tr(...STATUS_LABEL[p.status])}</div>
+            <h2 id="project-title">{p.name}</h2>
+          </div>
+          {p.design && r ? <>
+            <div className="st-portrait">
+              <motion.img src={`/img/stations/${p.id}.webp`} alt="" initial={{ scale: reduce ? 1 : 1.14 }} animate={{ scale: 1 }} transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }} />
+              <span className="st-alt num">{fmt(p.design.satellite.altitude_km, 0)} km</span>
             </div>
-            <h2 className="sheet-title">{p.name}</h2>
+            <div className="st-values">
+              <div><b className="num">{power(r.node.power_kw)}</b>{tr("Compute", "Calcul")}</div>
+              <div><b className="num">{fmt(r.node.gpus, 0)}</b>GPU</div>
+              <div><b className="num">{fmt(r.fleet.nodes, 0)}</b>{tr("Satellites", "Satellites")}</div>
+            </div>
+            <button className="btn btn-primary st-open" onClick={() => onOpen(p)}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+                <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>
+              </svg>
+              {tr("Open in 3D", "Ouvrir en 3D")}
+              <span aria-hidden>→</span>
+            </button>
+          </> : <p className="st-unavailable">{tr("No 3D model yet. Published specifications are incomplete.", "Modèle 3D indisponible. Les caractéristiques publiées sont incomplètes.")}</p>}
+        </div>
+        <motion.div className="st-specs" tabIndex={0} role="region" aria-label={tr("Project details", "Détails du projet")}
+          initial={{ opacity: 0, y: reduce ? 0 : 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduce ? 0 : 0.08, duration: reduce ? 0 : 0.32 }}>
+            <div className="eyebrow">{tr("Overview", "Présentation")}</div>
             <p className="sheet-note st-lead">{projectText(p, "summary")}</p>
 
             <div className="eyebrow st-h">{tr("Published", "Publié")}</div>
@@ -171,13 +200,8 @@ function ProjectSheet({ p, r, onClose, onOpen }: { p: Project | null; r: Scenari
                     </div>
                   ) : null}
                 </dl>
-                <button className="btn btn-primary st-open" onClick={() => onOpen(p)}>
-                  {tr("Open in the builder", "Ouvrir dans le constructeur")}
-                </button>
               </>
-            ) : (
-              <p className="sheet-approx">{tr("Too little is published to rebuild this one honestly.", "Trop peu est publié pour le reconstruire honnêtement.")}</p>
-            )}
+            ) : null}
 
             {p.sources.length ? (
               <div className="sheet-sources">
@@ -191,10 +215,9 @@ function ProjectSheet({ p, r, onClose, onOpen }: { p: Project | null; r: Scenari
                 </ul>
               </div>
             ) : null}
-          </motion.aside>
         </motion.div>
-      ) : null}
-    </AnimatePresence>
+      </div>
+    </motion.dialog>
   );
 }
 
@@ -366,7 +389,9 @@ export default function StationGallery({ onOpen }: Props) {
         </section>
         {mine.length ? null : mineSection}
       </main>
-      <ProjectSheet p={sheet} r={sheet ? (projResults.get(sheet.id) ?? null) : null} onClose={() => setSheet(null)} onOpen={(p) => { setSheet(null); openProject(p); }} />
+      <AnimatePresence>
+        {sheet && <ProjectSheet key={sheet.id} p={sheet} r={projResults.get(sheet.id) ?? null} onClose={() => setSheet(null)} onOpen={openProject} />}
+      </AnimatePresence>
     </div>
   );
 }
