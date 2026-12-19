@@ -1,6 +1,7 @@
 // Scenario = one satellite design, grouped into nodes (a lone satellite or an
 // assembled station of N cells), flown as a fleet, running a workload.
 // Produces budgets and the list of physical limits sorted by how close they are.
+import { stationModeHz, stationTruss } from "./station";
 import type { Catalog, Gpu, Limit, Model, Scenario } from "./types";
 import { evaluateSatellite, type SatelliteResult } from "./satellite";
 import { debrisLossesPerYear, lethalDebrisCm, neighbourDistanceKm } from "./orbit";
@@ -22,6 +23,8 @@ export interface ScenarioResult {
   workload: {
     id: string; name: string; kind: "training"; min_gpus_per_replica: number; fits_in_node: boolean;
     required_gbps_per_node: number; provided_gbps_per_node: number; efficiency: number;
+    /** MFU multiplier for the size of the synchronous group. */
+    mfu_scale: number;
     /** Training FLOPs of the model (6 x active parameters x tokens). */
     flops: number;
     /** Seconds per training step of one synchronous group (0 when nothing is exchanged). */
@@ -173,6 +176,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   const launcher = find(cat.launchers, sc.satellite.launcher);
   const net = cat.networking;
   const SL = cat.limits.station;
+  const st = stationTruss(cat);
 
   // ---- Node --------------------------------------------------------------
   const isStation = sc.node.type === "station";
@@ -242,7 +246,10 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   const rw = restartWaste(domain, sat.radiation, cat, "training");
   // An array that cannot carry the load throttles the GPUs.
   const powerFactor = Math.min(1, sat.power.supply_ratio);
-  const efficiency = feasible ? wl.mfu * effFactor * bwFactor * rw.goodput * powerFactor : 0;
+  // MFU falls a few % per doubling of the synchronous group (more parallelism, longer collectives); the models' MFU is read at ref_gpus.
+  const ms = net.mfu_scale;
+  const scaleFactor = Math.min(ms.max, Math.max(ms.min, 1 - ms.per_doubling * Math.log2(Math.max(1, domain) / ms.ref_gpus)));
+  const efficiency = feasible ? wl.mfu * scaleFactor * effFactor * bwFactor * rw.goodput * powerFactor : 0;
   const avail = cat.economics.availability;
   const flops = trainingFlops(wl);
   const pfPerGpu = trainPflopsPerGpu(gpu, wl);
@@ -284,8 +291,8 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   const limits: Limit[] = satelliteLimits(sat, sc, cat);
   if (isStation) {
     limits.push(
-      lim("station_span", "Station span (rigidity, attitude)", "assembly", span, SL.max_rigid_span_m, "m", true,
-        "A flat sheet of docked cells. Modes fall as 1/L²: below ~0.001 Hz around 800 m, docking shocks and thermal snaps shake the whole structure."),
+      lim("station_span", "Station span (truss bending mode)", "assembly", span, st.max_span_m, "m", true,
+        `Docked cells on parallel ${st.id} trusses, each cantilevered from the middle. At this span the first bending mode is ${(stationModeHz(cat, span) * 1000).toFixed(1)} mHz; under ${(st.floor_hz * 1000).toFixed(0)} mHz, attitude control and docking shocks excite the whole structure.`),
       lim("station_mass", "Assembly experience (ISS mass)", "assembly", nodeMass / 1000, SL.iss_mass_t, "t", true,
         "Mass assembled in orbit compared with the ISS (~420 t in 42 flights over 13 years). Beyond 1× is new territory."),
       lim("station_debris", "Modules lost to debris per year", "orbit", debrisLossesPerYear(sc.satellite.altitude_km, nodeArea, sat.mass_kg.total, cat), SL.max_modules_lost_per_year, "modules/yr", true,
@@ -334,7 +341,7 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     sat, node, fleet,
     workload: {
       id: wl.id, name: wl.name, kind: "training", min_gpus_per_replica: minGpus, fits_in_node: fits,
-      required_gbps_per_node: required, provided_gbps_per_node: provided, efficiency,
+      required_gbps_per_node: required, provided_gbps_per_node: provided, efficiency, mfu_scale: scaleFactor,
       flops, step_s: stepS, sync_gbit: syncGbit, sync_interval_s: syncIntervalS, pflops_per_gpu: pfPerGpu, gpu_capacity: gpuCapacity, train_days: trainDays, feasible, note,
     },
     radiation: { domain_gpus: domain, ...rw },

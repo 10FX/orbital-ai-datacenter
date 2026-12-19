@@ -71,7 +71,7 @@ const ISS_PERIOD_MIN = 92.915;
 
 /** Engine radiator flux (W per m2 of panel) at a given panel temperature. */
 function radiatorFlux(tempK: number): number {
-  const d: SatelliteDesign = { ...design("starcloud_1"), radiator: "honeycomb_2s", radiator_temp_k: tempK, radiator_m2: null };
+  const d: SatelliteDesign = { ...design("starcloud_1"), radiator: "honeycomb_2s", radiator_temp_k: tempK, radiator_m2: null, orbit: "inclined", altitude_km: ISS_A_KM - catalog.physics.earth_radius_km, inclination_deg: 51.63 };
   const r = evaluateSatellite(d, catalog);
   return (r.thermal.heat_kw * 1000) / r.thermal.radiator_area_m2;
 }
@@ -109,11 +109,11 @@ export const BENCHMARKS: Benchmark[] = [
     reality: (ISS_RAD_KW * 1000) / ISS_RAD_AREA,
     realityNote: ["70 kW on six 23.3 m x 3.4 m two-sided panels", "70 kW sur six panneaux double face de 23,3 m x 3,4 m"],
     model: () => radiatorFlux(ISS_RAD_T),
-    modelNote: ["Two-sided panel at 280 K, end-of-life coating, sunlight and Earth glow subtracted", "Panneau double face à 280 K, revêtement en fin de vie, soleil et rayonnement terrestre déduits"],
-    tolerance: 0.25, higherIsOptimistic: true,
+    modelNote: ["Two-sided panel, loop at 280 K, 424 km, end-of-life coating, Earth infrared, albedo and sunlight subtracted", "Panneau double face, boucle à 280 K, 424 km, revêtement en fin de vie, infrarouge terrestre, albédo et soleil déduits"],
+    tolerance: 0.25, higherIsOptimistic: true, calibrated: true,
     reading: [
-      "Pessimistic since the radiators are sized for end of life: the aged coating absorbs ~16 W/m² more per face, which near 280 K removes a quarter of the net flux (with a fresh coating the model gives ~127 W/m², 14 % under). The ISS has flown its panels for 20 years at 70 kW, so the engine's 250 W/m² of absorbed light and Earth glow is on the safe side. At the 350 K the AI satellites use, the aged coating costs only ~4 % of area.",
-      "Pessimiste depuis que les radiateurs sont dimensionnés en fin de vie : le revêtement vieilli absorbe ~16 W/m² de plus par face, ce qui vers 280 K enlève un quart du flux net (avec un revêtement neuf, le modèle donne ~127 W/m², 14 % en dessous). L'ISS fait voler ses panneaux depuis 20 ans à 70 kW : les 250 W/m² de soleil et de rayonnement terrestre absorbés du moteur sont donc prudents. Aux 350 K des satellites d'IA, le revêtement vieilli ne coûte que ~4 % de surface.",
+      "Fitted: the panel efficiency (0.76: fins, fluid-to-surface drop, gradient along the panel) is set so the engine rejects what the ISS panels are rated for. The absorbed flux itself is computed (Earth infrared, albedo and Sun on a panel flown edge-on, MODEL.md §27), not fitted.",
+      "Calé : le rendement du panneau (0,76 : ailettes, écart fluide-surface, gradient le long du panneau) est choisi pour que le moteur rejette ce pour quoi les panneaux de l'ISS sont prévus. Le flux absorbé, lui, est calculé (infrarouge terrestre, albédo et soleil sur un panneau vu de profil, MODEL.md §27), pas calé.",
     ],
     sources: ["nasa_atcs"],
   },
@@ -217,8 +217,8 @@ export const BENCHMARKS: Benchmark[] = [
     modelNote: ["One GB300 NVL72 rack, two-sided panels at 350 K", "Une baie GB300 NVL72, panneaux double face à 350 K"],
     tolerance: 0.25, higherIsOptimistic: false,
     reading: [
-      "The engine needs about a third more radiator than SpaceX announces: SpaceX may run its panels hotter or size them for the 120 kW average. It is an announcement, not a measurement.",
-      "Le moteur demande environ un tiers de radiateur en plus que l'annonce de SpaceX : SpaceX fait peut-être tourner ses panneaux plus chauds, ou les dimensionne pour la moyenne de 120 kW. C'est une annonce, pas une mesure.",
+      "With the panel efficiency fitted on the ISS, the engine needs about half again the radiator SpaceX announces: SpaceX may run its panels hotter, use more efficient panels or size them for the 120 kW average. It is an announcement, not a measurement.",
+      "Avec le rendement de panneau calé sur l'ISS, le moteur demande environ moitié plus de radiateur que l'annonce de SpaceX : SpaceX fait peut-être tourner ses panneaux plus chauds, utilise des panneaux plus efficaces, ou les dimensionne pour la moyenne de 120 kW. C'est une annonce, pas une mesure.",
     ],
     sources: ["spacex_ai1"],
   },

@@ -17,6 +17,7 @@ import { simulateLife } from "../mission/simulate";
 import { projectCandidates } from "../optimiser/grid";
 import { designSpace } from "../optimiser/nsga";
 import { runBench } from "../validation/benchmarks";
+import { stationTruss } from "../engine/station";
 import { frontPick, keyFigures, LOW_KM, rangeOf, robustPick, wallsAt } from "./figures";
 
 const preset = (id: string): Scenario => structuredClone(presets.find((p) => p.id === id)!);
@@ -35,6 +36,7 @@ const mwRound = (x: number) => (x >= 100 ? round(x, 10) : x);
 const BINDING: Record<string, [en: string, fr: string]> = {
   solar_wing_stiffness: ["wings at the 0.06 Hz floor", "ailes au plancher de 0,06 Hz"],
   station_span: ["span at the rigidity limit", "envergure à la limite de rigidité"],
+  deployed_area: ["at the ISS array area", "à la surface des panneaux de l'ISS"],
   isl_bandwidth: ["lasers binding", "lasers à saturation"],
   station_mass: ["at the ISS mass", "à la masse de l'ISS"],
   radiation_restarts: ["radiation restarts binding", "redémarrages dus aux radiations"],
@@ -134,6 +136,7 @@ export function docFigures(d: ParetoData): DocFigures {
   mw("iss_mw", f.issMw);
   mw("debris_mw", f.debrisMw);
   mw("span_mw", f.spanMw);
+  put("max_span_m", round(stationTruss(catalog).max_span_m, 10));
   mw("rad_high_mw", f.radHighMw);
   mw("rad_low_mw", f.radLowMw);
   put("high_km", f.highKm);
@@ -233,7 +236,7 @@ export function docFigures(d: ParetoData): DocFigures {
   put("robust_threshold_pct", 100 * paretoMode(d, "beyond_heritage", R).robust!.threshold);
   put("robust_n", paretoMode(d, "beyond_heritage", R).robust!.n);
   const pickMw = [picks.d60, picks.d100, picks.d180].map((p) => p.nodeMw);
-  range("pick_mw", round(Math.min(...pickMw), 10), round(Math.max(...pickMw), 10));
+  range("pick_mw", Math.min(...pickMw), Math.max(...pickMw), 1);
   const herMw = [picks.h60, picks.h100, picks.h180];
   range("h_mw", Math.min(...herMw.map((p) => p.nodeMw)), Math.max(...herMw.map((p) => p.nodeMw)), 1);
   range("h_nodes", Math.min(...herMw.map((p) => p.nodes)), Math.max(...herMw.map((p) => p.nodes)));

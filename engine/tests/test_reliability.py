@@ -76,5 +76,5 @@ def test_eclipse_shutdowns_fatigue_the_solder():
 
 def test_radiators_are_sized_for_an_aged_coating():
     sat = run()["sat"]
-    assert sat["thermal"]["absorbed_w_m2"] > CAT["radiators"][0]["absorbed_w_m2_per_face"]
+    assert sat["reliability"]["coating_delta_w_m2"] > 0
     assert sat["thermal"]["junction_bol_k"] < sat["thermal"]["junction_k"]

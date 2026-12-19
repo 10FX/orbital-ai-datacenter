@@ -65,7 +65,10 @@ export function applyAssumptions(c: Catalog, a: Assumptions, bases = new WeakMap
         if (!b) bases.set(o, (b = {}));
         if (!(key in b)) b[key] = o[key];
         // A divisor is applied as a multiplication by its inverse (the same rounding as before, and in Python).
-        o[key] = b[key] * (t.op === "div" ? 1 / m : m);
+        // A per-part weight narrows or widens the knob for that part: m^w (w = 1: the knob as drawn).
+        const w = t.weight !== undefined && typeof o[t.weight] === "number" ? o[t.weight] : 1;
+        const mw = w === 1 ? m : m ** w;
+        o[key] = b[key] * (t.op === "div" ? 1 / mw : mw);
       }
   }
   return c;

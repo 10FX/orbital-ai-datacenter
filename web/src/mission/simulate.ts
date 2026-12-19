@@ -83,11 +83,11 @@ export function simulateOrbit(d: SatelliteDesign, cat: Catalog, age: Age = { yea
   const C = Math.max(1, heatCapacity(sat, cat));
   const dtLoop = cat.thermal_loop.chip_to_radiator_dt_k;
   // The coating darkens over the life (UV, atomic oxygen): linear from new to end of life.
-  const absorbedSun = rad.absorbed_w_m2_per_face + sat.reliability.coating_delta_w_m2 * Math.min(1, age.years / Math.max(0.1, d.lifetime_years));
+  const absorbedSun = (sat.thermal.absorbed_w_m2 - sat.reliability.coating_delta_w_m2) + sat.reliability.coating_delta_w_m2 * Math.min(1, age.years / Math.max(0.1, d.lifetime_years));
   const heatDesign = Math.max(1e-6, sat.thermal.heat_kw);
   const heatOf = (load: number) => load / pmad.efficiency;
   // Start from the sunlit steady state at full load.
-  let T = ((heatOf(base + computeFull) * 1000) / area / rad.emissivity / sb + absorbedSun / (rad.emissivity * sb)) ** 0.25;
+  let T = ((heatOf(base + computeFull) * 1000) / area / (rad.emissivity * cat.thermal_loop.radiator_panel_efficiency) / sb + absorbedSun / ((rad.emissivity * cat.thermal_loop.radiator_panel_efficiency) * sb)) ** 0.25;
   if (!Number.isFinite(T)) T = d.radiator_temp_k;
   let E = cap;
 
@@ -120,7 +120,7 @@ export function simulateOrbit(d: SatelliteDesign, cat: Catalog, age: Age = { yea
 
       const heat = heatOf(load) * 1000;
       const absorbed = absorbedSun * (sun ? 1 : M.eclipse_absorbed_fraction);
-      const out = area * (rad.emissivity * sb * T ** 4 - absorbed);
+      const out = area * ((rad.emissivity * cat.thermal_loop.radiator_panel_efficiency) * sb * T ** 4 - absorbed);
       T += ((heat - out) * (P / steps)) / C;
       const junction = T + dtLoop * (heat / 1000 / heatDesign);
       samples.push({ t_min: t / 60, sun, array_kw: supply, load_kw: load, compute: computeFull > 0 ? compute / computeFull : 0, soc: E / cap, radiator_k: T, junction_k: junction });

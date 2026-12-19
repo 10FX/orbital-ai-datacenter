@@ -25,7 +25,7 @@ EXPECTED = {
     "radiation_errors": (0.33, 3, [0.1, 5]),
     "laser_rate": (0.5, 2, [0.25, 4]),
     "mfu": (0.6, 1.2, [0.4, 1.4]),
-    "absorbed_flux": (0.4, 1.1, [0.2, 1.5]),
+    "absorbed_flux": (0.7, 1.6, [0.4, 2.0]),
     "gpu_failures": (0.75, 3, [0.25, 4]),
     "atmosphere": (0.1, 1.7, [0.05, 3]),
     "debris_flux": (0.33, 3, [0.2, 5]),

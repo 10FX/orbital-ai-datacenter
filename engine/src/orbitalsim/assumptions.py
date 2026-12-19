@@ -59,7 +59,10 @@ def apply_assumptions(cat: Catalog, values: dict[str, float], bases: dict | None
                 if key not in b:
                     b[key] = o[key]
                 # A divisor is applied as a multiplication by its inverse (same rounding as the TS engine).
-                o[key] = b[key] * (1 / m if t["op"] == "div" else m)
+                # A per-part weight narrows or widens the knob for that part: m^w (w = 1: the knob as drawn).
+                w = o.get(t["weight"], 1) if t.get("weight") else 1
+                mw = m if w == 1 else m**w
+                o[key] = b[key] * (1 / mw if t["op"] == "div" else mw)
     return cat
 
 
