@@ -30,6 +30,13 @@ interface Props {
 const BREAKDOWN = ["compute", "host", "shielding", "solar", "radiators", "thermal_loop", "battery", "pmad", "isl", "downlink", "adcs", "avionics", "propulsion", "propellant", "structure"] as const;
 type Tab = "mass" | "limits" | "growth" | "compare";
 
+/** The detail sheet of a limit, when it has a worked explanation. */
+function limitSheet(l: Limit, r: ScenarioResult, sc: Scenario): SheetData | null {
+  const digits = Math.abs(l.limit) < 1 ? 3 : Math.abs(l.limit) < 100 ? 1 : 0;
+  const ex = explainLimit(l.id, sc, r);
+  return ex ? { title: limitLabel(l, sc), ex: { ...ex, why: ex.why[0] ? ex.why : [limitDetail(l, r, sc), limitDetail(l, r, sc)] }, head: { value: `${fmt(l.value, digits)}`, limit: `${fmt(l.limit, digits)} ${tunit(l.unit)}`, ratio: l.ratio }, id: l.id } : null;
+}
+
 function LimitRow({ l, r, sc, onOpen }: { l: Limit; r: ScenarioResult; sc: Scenario; onOpen: (d: SheetData) => void }) {
   const pct = Math.min(1.25, l.ratio) / 1.25;
   const digits = Math.abs(l.limit) < 1 ? 3 : Math.abs(l.limit) < 100 ? 1 : 0;
@@ -49,8 +56,7 @@ function LimitRow({ l, r, sc, onOpen }: { l: Limit; r: ScenarioResult; sc: Scena
         <span className="limit-name">
           {limitLabel(l, sc)}
           {l.soft ? <span className="tag">{t.results.heritage}</span> : null}
-          {l.approx ? <span className="tag">{t.results.approx}</span> : null}
-          {ex ? <span className="limit-more">{t.results.details}</span> : null}
+          {l.approx ? <span className="limit-approx" title={t.results.approx}>≈</span> : null}
         </span>
         <span className="limit-val num">
           {fmt(l.value, digits)} / {fmt(l.limit, digits)} {tunit(l.unit)}
@@ -126,8 +132,14 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
           {hardFail ? t.results.blockedBy : first && first.ratio <= 1 ? t.results.closest : ""}
           {top ? limitLabel(top, scenario) : null}
         </div>
-        {figure ? <div className="verdict-fig num">{figure}</div> : null}
-        <p className="verdict-d">{top ? limitDetail(top, r, scenario) : null}</p>
+        {figure ? (
+          <div className="verdict-fig-row">
+            <span className="verdict-fig num">{figure}</span>
+            {top && limitSheet(top, r, scenario) ? (
+              <button className="verdict-why" onClick={() => setSheet(limitSheet(top, r, scenario))} title={limitDetail(top, r, scenario)}>{tr("Why", "Pourquoi")} →</button>
+            ) : null}
+          </div>
+        ) : null}
         {!hardFail ? (
           <p className="verdict-mission">
             {fit
@@ -177,9 +189,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         <motion.div key={tab} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
           {tab === "mass" ? (
             <div className="tab">
-              <div className="tab-intro">
-                {t.results.massIntro(mass(total), station)}
-              </div>
               <div className="stack">
                 {BREAKDOWN.map((k) => (
                   <div
@@ -223,7 +232,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
             </div>
           ) : tab === "limits" ? (
             <div className="tab">
-              <div className="tab-intro">{t.results.limitsIntro}</div>
               {physical.map((l) => (
                 <LimitRow key={l.id} l={l} r={r} sc={scenario} onOpen={setSheet} />
               ))}
@@ -238,9 +246,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
             </div>
           ) : tab === "growth" ? (
             <div className="tab">
-              <div className="tab-intro">
-                {t.results.growthIntro(unit)}
-              </div>
               {walls.map((w) => {
                 const passed = w.max_power_kw !== null && w.max_power_kw < currentKw;
                 return (
@@ -273,13 +278,6 @@ export default function ResultsPanel({ scenario, result: r, walls, highlight, on
         </motion.div>
       </AnimatePresence>
 
-      <p className="panel-foot">
-        {t.results.foot1}
-        <a href="https://github.com/10FX/orbital-ai-datacenter/blob/main/docs/MODEL.md" target="_blank" rel="noreferrer">
-          MODEL.md
-        </a>
-        {t.results.foot2}
-      </p>
       <LimitSheet data={sheet} onClose={() => setSheet(null)} />
     </div>
   );

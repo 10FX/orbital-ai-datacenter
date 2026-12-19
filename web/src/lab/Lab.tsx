@@ -358,7 +358,7 @@ export default function Lab() {
         hover={asmHover}
         onHover={setAsmHover}
         fill
-        caption={<><b>{tr("Assembled in orbit", "Assemblé en orbite")}</b> · {how}</>}
+        caption={<><b>{tr("Assembled in orbit", "Assemblé en orbite")}</b> · {how}{why ? <div className="muted">{why}</div> : null}</>}
       />
     </Suspense>
   ) : view === "globe" && embed ? (
@@ -494,7 +494,7 @@ export default function Lab() {
                 exit={{ opacity: 0, x: 16 }}
                 transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               >
-                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} note={why} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} onOpenDesign={(sc) => edit(() => flatten(sc))} />}
+                {assembling ? <AssemblyResults r={built.merged} a={built.trusses[0]} hover={asmHover} onHover={setAsmHover} /> : <ResultsPanel scenario={scenario} result={result} walls={walls} highlight={highlight} onHighlight={setHighlight} onOpenDesign={(sc) => edit(() => flatten(sc))} />}
               </motion.aside>
             ) : null}
           </AnimatePresence>
