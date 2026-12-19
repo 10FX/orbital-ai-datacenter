@@ -31,7 +31,7 @@ const BREAKDOWN = ["compute", "host", "shielding", "solar", "radiators", "therma
 type Tab = "mass" | "limits" | "growth" | "compare";
 
 /** The detail sheet of a limit, when it has a worked explanation. */
-function limitSheet(l: Limit, r: ScenarioResult, sc: Scenario): SheetData | null {
+export function limitSheet(l: Limit, r: ScenarioResult, sc: Scenario): SheetData | null {
   const digits = Math.abs(l.limit) < 1 ? 3 : Math.abs(l.limit) < 100 ? 1 : 0;
   const ex = explainLimit(l.id, sc, r);
   return ex ? { title: limitLabel(l, sc), ex: { ...ex, why: ex.why[0] ? ex.why : [limitDetail(l, r, sc), limitDetail(l, r, sc)] }, head: { value: `${fmt(l.value, digits)}`, limit: `${fmt(l.limit, digits)} ${tunit(l.unit)}`, ratio: l.ratio }, id: l.id } : null;

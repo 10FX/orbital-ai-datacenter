@@ -1,118 +1,68 @@
-import { motion } from "motion/react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+// Results page (/optimiser): one answer sentence, then four plain rankings, each in one unit:
+// cost per kWh of the satellites, training time, cost of a run and the largest model in three
+// months, for the model chosen in the header and a budget. The search (results.ts) turns every
+// limit into a range of sizes first, then sweeps inside it; it runs in a web worker.
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useModel } from "../app/model";
 import { asAssembled } from "../app/launch";
 import { nameFor } from "../app/autoName";
-import { catalog } from "../engine/catalog";
-import type { Scenario } from "../engine/types";
+import { getAssumptions } from "../app/assumptions";
+import { EUR_RATE, fromLocal, inEuros, money, price } from "../app/currency";
+import { catalog, projects } from "../engine/catalog";
+import { evaluateScenario } from "../engine/scenario";
+import { verdictMode } from "../engine/rules";
+import type { ReadinessMode, Scenario } from "../engine/types";
 import ParetoView from "../components/ParetoView";
+import { limitSheet } from "../components/ResultsPanel";
+import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import LiveSearch from "./LiveSearch";
+import RangeMap from "./RangeMap";
 import Seg from "../ui/Seg";
-import { busd, fmt, power, usd } from "../format";
+import { fmt, power, sci } from "../format";
 import { itemName, limitLabel } from "../i18n/domain";
 import { tr } from "../i18n/tr";
-import { CASES, METRICS, better, designCandidate, projectCandidates, readinessOf, runCase, type CaseId, type CaseResult, type Candidate, type GridQuery, type Metric } from "./grid";
-import type { ReadinessMode } from "../engine/types";
 import { getLang } from "../i18n";
-import { projects } from "../engine/catalog";
+import { satOk } from "./ranges";
+import { usdPerKwh, type Arch, type FleetPick, type ResultsQuery } from "./results";
+import type { ResultsMessage, ResultsRequest } from "./results.worker";
 import "../pages/components.css";
 import "./optimiser.css";
 
-const CASE_TEXT: Record<CaseId, [string, string, string, string]> = {
-  walker_diloco: ["Constellation + DiLoCo", "Constellation + DiLoCo", "Separate satellites, each holding a full model copy, syncing rarely over ordinary lasers.", "Des satellites séparés, chacun avec une copie complète du modèle, qui se synchronisent rarement par lasers ordinaires."],
-  walker_sync: ["Constellation, synchronous", "Constellation synchrone", "Separate satellites splitting one model and exchanging gradients every step over long-range lasers.", "Des satellites séparés qui se partagent un modèle et échangent leurs gradients à chaque pas par lasers longue portée."],
-  formation: ["Tight formation", "Formation serrée", "Satellites a few hundred metres apart, linked by short-range optics at datacenter bandwidth.", "Des satellites à quelques centaines de mètres, reliés par des optiques courte portée au débit d'un datacenter."],
-  station: ["One assembled satellite", "Un satellite assemblé", "Modules docked into one structure in orbit: the whole fleet power in a single satellite.", "Des modules amarrés en une seule structure en orbite : toute la puissance dans un seul satellite."],
-  stations_diloco: ["Assembled satellites + DiLoCo", "Satellites assemblés + DiLoCo", "2 to 16 assembled satellites, each with a model copy, linked by lasers with low-communication training.", "2 à 16 satellites assemblés, chacun avec une copie du modèle, reliés par lasers avec un entraînement à faible communication."],
+const ARCH_TEXT: Record<Arch, [string, string]> = {
+  assembled_diloco: ["Assembled satellites + DiLoCo", "Satellites assemblés + DiLoCo"],
+  assembled_one: ["One assembled satellite", "Un satellite assemblé"],
+  constellation_diloco: ["Constellation + DiLoCo", "Constellation + DiLoCo"],
+  constellation_sync: ["Constellation, synchronous", "Constellation synchrone"],
+  formation: ["Tight formation", "Formation serrée"],
 };
+const BUDGETS = [10, 30, 100];
+const MAX_DAYS = 180;
+const BIG_DAYS = 90;
+const SHOWN = 8;
 
-const METRIC_TEXT: Record<Metric, [string, string]> = {
-  days: ["Fastest", "Le plus rapide"],
-  run_cost: ["Cheapest run", "Run le moins cher"],
-  w_per_kusd: ["Most kW per $", "Le plus de kW par $"],
-  kg_per_kw: ["Lightest", "Le plus léger"],
-};
-
-const FLEET_MW = [3, 10, 30, 100, 300];
-
-const days = (d: number | null) => (d === null ? "—" : d > 3650 ? tr(`${fmt(d / 365, 0)} yr`, `${fmt(d / 365, 0)} ans`) : tr(`${fmt(d, 0)} d`, `${fmt(d, 0)} j`));
-const money = (x: number | null) => (x === null ? "—" : x >= 1e9 ? busd(x / 1e9) : usd(x));
 const name = (list: { id: string; name: string }[], id: string) => itemName(list.find((x) => x.id === id) ?? { id, name: id });
 const short = (s: string) => s.replace(/\s*\(.*?\)\s*/g, " ").trim();
+const days = (d: number) => (!Number.isFinite(d) ? "—" : d > 3650 ? tr(`${fmt(d / 365, 0)} yr`, `${fmt(d / 365, 0)} ans`) : tr(`${fmt(d, 0)} days`, `${fmt(d, 0)} jours`));
 
-function show(m: Metric, c: Candidate): string {
-  const v = c.metrics[m];
-  if (m === "days") return days(v);
-  if (m === "run_cost") return money(v);
-  if (m === "w_per_kusd") return fmt(v ?? 0, 1);
-  return fmt(v ?? 0, 0);
+/** Short names of the parts, so a design fits on one line. */
+const SHORT: Record<string, [string, string]> = {
+  si_rollout: ["silicon", "silicium"],
+  iii_v_rollout: ["III-V", "III-V"],
+  iss_heritage: ["ISS radiators", "radiateurs ISS"],
+  honeycomb_2s: ["honeycomb radiators", "radiateurs nid d'abeille"],
+  lightweight_2s: ["light radiators", "radiateurs légers"],
+  single_sided: ["body radiators", "radiateurs sur la caisse"],
+};
+const part = (list: { id: string; name: string }[], id: string) =>
+  SHORT[id] ? tr(SHORT[id][0], SHORT[id][1]) : short(name(list, id)).replace(/^(NVIDIA|AMD|Google|AWS)\s+/, "");
+
+function satName(sc: Scenario): string {
+  const s = sc.satellite;
+  return [part(catalog.gpus, s.gpu), part(catalog.solar, s.solar), part(catalog.radiators, s.radiator), part(catalog.launchers, s.launcher)].join(" · ");
 }
-const UNIT: Record<Metric, [string, string]> = { days: ["to train", "d'entraînement"], run_cost: ["per run", "par run"], w_per_kusd: ["W per k$", "W par k$"], kg_per_kw: ["kg per kW", "kg par kW"] };
-
-function techLine(c: Candidate): string {
-  const station = c.scenario.node.type === "station";
-  const node = station
-    ? tr(`${power(c.node_kw)} assembled satellites × ${fmt(c.nodes, 0)}`, `satellites assemblés de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`)
-    : tr(`${power(c.node_kw)} satellites × ${fmt(c.nodes, 0)}`, `satellites de ${power(c.node_kw)} × ${fmt(c.nodes, 0)}`);
-  return [short(name(catalog.gpus, c.tech.gpu)), node, short(name(catalog.launchers, c.tech.launcher)), short(name(catalog.isl_terminals, c.tech.isl))].join(" · ");
-}
-
-function Specs({ c, rank }: { c: Candidate; rank: Metric }) {
-  return (
-    <div className="ccard-specs op-specs">
-      {METRICS.filter((m) => m !== rank).map((m) => (
-        <div key={m}>
-          <span className="num">{show(m, c)}</span>
-          <span className="l">{tr(...UNIT[m])}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function CaseCard({ r, rank, onLoad, winner }: { r: CaseResult; rank: Metric; onLoad: (sc: Scenario) => void; winner: boolean }) {
-  const c = r.best[rank];
-  const [t1, t1fr, d1, d1fr] = CASE_TEXT[r.case];
-  return (
-    <motion.div layout className={`ccard static op-case ${winner ? "win" : ""} ${c ? "" : "none"}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-      <div className="ccard-top">
-        <div className="ccard-name">{tr(t1, t1fr)}</div>
-        {winner ? <span className="ccard-tag op-best">{tr("Best", "Meilleur")}</span> : null}
-      </div>
-      <p className="op-desc">{tr(d1, d1fr)}</p>
-      {c ? (
-        <>
-          <div className="ccard-head num">
-            {show(rank, c)}
-            <span className="ccard-head-l">{tr(...UNIT[rank])}</span>
-          </div>
-          <div className="op-tech">{techLine(c)}</div>
-          <Specs c={c} rank={rank} />
-          <div className="op-foot">
-            <span className="op-count">{tr(`${fmt(r.feasible, 0)} of ${fmt(r.evaluated, 0)} designs pass`, `${fmt(r.feasible, 0)} designs sur ${fmt(r.evaluated, 0)} passent`)}</span>
-            <button className="op-open" onClick={() => onLoad({ ...c.scenario, name: `${tr(t1, t1fr)}, ${power(c.node_kw)} × ${fmt(c.nodes, 0)}` })}>{tr("Open", "Ouvrir")} →</button>
-          </div>
-        </>
-      ) : (
-        <div className="op-none">
-          <div className="op-none-h">{tr("Ruled out", "Écarté")}</div>
-          {r.closest?.wall ? (
-            <p>
-              {tr("Closest design is stopped by ", "Le design le plus proche bute sur ")}
-              <b>{limitLabel(r.closest.wall, r.closest.scenario)}</b> ({fmt(r.closest.wall.ratio, 1)}×).
-            </p>
-          ) : (
-            <p>
-              {r.evaluated === 0
-                ? tr("No part allowed in this mode fits this case yet (its short-range lasers are only on the ground).", "Aucune pièce permise dans ce mode ne convient encore à ce cas (ses lasers courte portée n'existent qu'au sol).")
-                : tr("No design can train this model this way.", "Aucun design ne peut entraîner ce modèle ainsi.")}
-            </p>
-          )}
-          <span className="op-count">{tr(`${fmt(r.evaluated, 0)} designs tried`, `${fmt(r.evaluated, 0)} designs essayés`)}</span>
-        </div>
-      )}
-    </motion.div>
-  );
+function fleetLine(f: FleetPick): string {
+  const node = f.cells > 1 ? tr(`${fmt(f.nodes, 0)} × ${power(f.node_kw)} (${fmt(f.cells, 0)} modules)`, `${fmt(f.nodes, 0)} × ${power(f.node_kw)} (${fmt(f.cells, 0)} modules)`) : `${fmt(f.nodes, 0)} × ${power(f.node_kw)}`;
+  return `${node} · ${fmt(f.fleet_mw, f.fleet_mw < 10 ? 1 : 0)} MW`;
 }
 
 /** A section title that opens and closes its content (closed content is not rendered). */
@@ -130,116 +80,138 @@ function Fold({ title, open, onToggle, children }: { title: string; open: boolea
   );
 }
 
+function Wait() {
+  return <div className="rs-wait"><span />{tr("Computing…", "Calcul…")}</div>;
+}
+
 export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenario) => void; design?: Scenario }) {
-  const [model, setModel] = useModel();
-  const [q, setQ] = useState<GridQuery>({ model, fleetMw: 100, heritage: false, merchantOnly: true });
-  // The model is chosen in the header, for every page.
-  useEffect(() => setQ((x) => (x.model === model ? x : { ...x, model })), [model]);
-  const [rank, setRank] = useState<Metric>("days");
-  const [res, setRes] = useState<CaseResult[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [byModel, setByModel] = useState<Record<string, { days: number | null; case: CaseId | null }>>({});
-  // Secondary sections stay folded until asked for: the page opens on the answer.
-  const [fold, setFold] = useState({ models: false, search: false, study: false });
+  const [model] = useModel();
+  const [budget, setBudget] = useState(30);
+  const [readiness, setReadiness] = useState<ReadinessMode>(catalog.rules.readiness.default);
+  const [opts, setOpts] = useState({ heritage: false, merchantOnly: true, futureLaunch: false });
   const [moreOpts, setMoreOpts] = useState(false);
-  const extras = [q.heritage, q.merchantOnly, !!q.futureLaunch].filter(Boolean).length;
+  const [fold, setFold] = useState({ search: false, study: false });
+  const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<SheetData | null>(null);
+  const [res, setRes] = useState<{ sats?: Extract<ResultsMessage, { stage: "sats" }>["sats"]; fleets?: Extract<ResultsMessage, { stage: "fleets" }>["fleets"]; biggest?: Extract<ResultsMessage, { stage: "biggest" }>["biggest"]; id: number }>({ id: 0 });
+  const extras = [opts.heritage, opts.merchantOnly, opts.futureLaunch].filter(Boolean).length;
 
+  const q: ResultsQuery = useMemo(
+    () => ({ model, budgetUsd: fromLocal(budget * 1e9), readiness, ...opts }),
+    [model, budget, readiness, opts],
+  );
+
+  // One worker kept between requests (it caches the satellites); a request while it is busy replaces it.
+  const worker = useRef<Worker | null>(null);
+  const busy = useRef(false);
+  const seq = useRef(0);
+  const satsKey = useRef("");
   useEffect(() => {
-    setBusy(true);
-    const id = setTimeout(() => {
-      setRes(CASES.map((c) => runCase(c, q)));
-      setBusy(false);
-    }, 30);
-    return () => clearTimeout(id);
-  }, [q]);
-
-  // The model axis: best training time per model, computed one model at a time in the background.
-  useEffect(() => {
-    if (!fold.models) return;
-    setByModel({});
-    let k = 0;
-    let id = 0;
-    const step = () => {
-      const m = catalog.models[k++];
-      if (!m) return;
-      const rs = CASES.map((c) => runCase(c, { ...q, model: m.id }));
-      let best: { days: number | null; case: CaseId | null } = { days: null, case: null };
-      for (const r of rs) {
-        const d = r.best.days?.metrics.days ?? null;
-        if (d !== null && (best.days === null || d < best.days)) best = { days: d, case: r.case };
-      }
-      setByModel((b) => ({ ...b, [m.id]: best }));
-      id = window.setTimeout(step, 20);
-    };
-    id = window.setTimeout(step, 400);
-    return () => clearTimeout(id);
-  }, [q.fleetMw, q.heritage, q.merchantOnly, q.futureLaunch, q.readiness, fold.models]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const winner = useMemo(() => {
-    let w: CaseId | null = null;
-    let v: number | null = null;
-    for (const r of res ?? []) {
-      const c = r.best[rank];
-      const x = c?.metrics[rank] ?? null;
-      if (x !== null && (v === null || better(rank, x, v))) { v = x; w = r.case; }
+    if (busy.current && worker.current) { worker.current.terminate(); worker.current = null; }
+    if (!worker.current) {
+      const w = new Worker(new URL("./results.worker.ts", import.meta.url), { type: "module" });
+      w.onmessage = (e: MessageEvent<ResultsMessage>) => {
+        const m = e.data;
+        if (m.id !== seq.current) return;
+        if (m.stage === "biggest") busy.current = false;
+        setRes((r) => (r.id !== m.id ? r : m.stage === "sats" ? { ...r, sats: m.sats } : m.stage === "fleets" ? { ...r, fleets: m.fleets } : { ...r, biggest: m.biggest }));
+      };
+      worker.current = w;
     }
-    return w;
-  }, [res, rank]);
-  const projs = useMemo(() => {
-    const ps = projectCandidates(q) as (Candidate & { project: string })[];
-    return ps.sort((a, b) => {
-      const x = a.metrics[rank], y = b.metrics[rank];
-      if (x === null) return 1;
-      if (y === null) return -1;
-      return better(rank, x, y) ? -1 : 1;
-    });
-  }, [q, rank]);
-  const total = res?.reduce((s, r) => s + r.evaluated, 0) ?? 0;
-  // The design open in the builder, flown at the same fleet power: where it stands against the best.
-  const mine = useMemo(() => (design ? designCandidate(asAssembled(design), q) : null), [design, q]);
-  const best = res?.find((r) => r.case === winner)?.best[rank] ?? null;
+    const id = ++seq.current;
+    busy.current = true;
+    // The satellites do not depend on the model or the budget: keep them on screen while the fleets are redone.
+    const key = JSON.stringify([q.readiness, q.heritage, q.merchantOnly, q.futureLaunch]);
+    const keep = key === satsKey.current;
+    satsKey.current = key;
+    setRes((r) => ({ id, sats: keep ? r.sats : undefined }));
+    worker.current.postMessage({ id, q, assumptions: getAssumptions() } satisfies ResultsRequest);
+  }, [q]);
+  useEffect(() => () => worker.current?.terminate(), []);
+
+  const sats = res.sats?.ranked ?? null;
+  const best = sats?.find((s) => s.feasible && !s.project) ?? null;
+  const sel = sats?.find((s) => s.key === picked) ?? best;
+  const fast = res.fleets?.fastest ?? null;
+  const ground = res.sats?.ground_usd_per_kwh ?? usdPerKwh(catalog.economics.ground_usd_per_mw_20y);
+  const modelName = itemName(catalog.models.find((m) => m.id === model) ?? { id: model, name: model });
+  const projName = (id: string) => projects.find((p) => p.id === id)?.name ?? id;
+
+  // The design open in the builder, as one satellite: its kWh against the best.
+  const mine = useMemo(() => {
+    if (!design) return null;
+    const sc: Scenario = { ...asAssembled(design), workload: model, fleet: { ...design.fleet, planes: 1, per_plane: 1 } };
+    const r = evaluateScenario(sc, catalog);
+    return { kwh: usdPerKwh(r.cost_usd.per_useful_mw_20y), ok: satOk(r, verdictMode(opts.heritage)) };
+  }, [design, model, opts.heritage]);
+
+  const open = (sc: Scenario, label: string) => onLoad({ ...sc, name: label });
+  const why = (id: string, sc: Scenario) => {
+    const r = evaluateScenario(sc, catalog);
+    const l = r.limits.find((x) => x.id === id);
+    const d = l ? limitSheet(l, r, sc) : null;
+    if (d) setSheet(d);
+  };
+  const Why = ({ id, sc, label }: { id: string; sc: Scenario; label?: string }) =>
+    id === "budget" ? <span className="rs-why plain">{tr("the budget", "le budget")}</span> : (
+      <button className="rs-why" onClick={(e) => { e.stopPropagation(); why(id, sc); }}>{label ?? limitLabel({ id, label: id }, sc)} <span aria-hidden>→</span></button>
+    );
+
+  const fr = getLang() === "fr";
+  const cur = fr ? "Md€" : "B$";
 
   return (
     <div className="page op-page">
       <main className="page-in">
         <div className="page-head">
-          <h1 className="page-title">{tr("Optimiser", "Optimiseur")}</h1>
-          <p className="page-sub">
-            {tr(
-              `The best way to fly a training cluster of a given power. ${fmt(total, 0)} designs checked against every limit.`,
-              `La meilleure façon de faire voler un cluster d'entraînement d'une puissance donnée. ${fmt(total, 0)} designs vérifiés contre chaque limite.`,
+          <h1 className="page-title">{tr("Rankings", "Classements")}</h1>
+          <p className="page-sub rs-answer">
+            {best ? (
+              <>
+                {tr("The best satellite delivers a kWh of compute for ", "Le meilleur satellite produit le kWh de calcul à ")}
+                <b>{price(best.usd_per_kwh)}</b>
+                {tr(`, ${fmt(best.usd_per_kwh / ground, 1)}× the ground. `, `, ${fmt(best.usd_per_kwh / ground, 1)} fois le prix au sol. `)}
+                {fast?.[0] ? (
+                  <>
+                    {tr(`With $${budget} B, ${modelName} trains in `, `Avec ${budget} ${cur}, ${modelName} s'entraîne en `)}
+                    <b>{days(fast[0].days)}</b>
+                    {tr(" for ", " pour ")}
+                    <b>{money(fast[0].run_usd)}</b>
+                    {tr(" of fleet time.", " de temps de flotte.")}
+                  </>
+                ) : res.fleets ? tr(`No fleet within ${budget} ${cur} trains ${modelName}.`, `Aucune flotte de ${budget} ${cur} n'entraîne ${modelName}.`) : null}
+              </>
+            ) : (
+              tr("Every limit turned into a range, every range swept.", "Chaque limite transformée en plage, chaque plage balayée.")
             )}
           </p>
         </div>
 
         <div className="op-controls">
           <div className="op-ctl">
-            <span>{tr("Fleet compute", "Calcul de la flotte")}</span>
-            <Seg value={String(q.fleetMw)} options={FLEET_MW.map((m) => ({ id: String(m), label: `${m} MW` }))} onChange={(v) => setQ({ ...q, fleetMw: Number(v) })} />
-          </div>
-          <div className="op-ctl">
-            <span>{tr("Rank by", "Classer par")}</span>
-            <Seg value={rank} options={METRICS.map((m) => ({ id: m, label: tr(...METRIC_TEXT[m]) }))} onChange={setRank} />
+            <span>{tr("Budget (build, launch, 5 years of operations)", "Budget (construction, lancement, 5 ans d'exploitation)")}</span>
+            <Seg value={String(budget)} options={BUDGETS.map((b) => ({ id: String(b), label: fr ? `${b} Md€` : `$${b} B` }))} onChange={(v) => setBudget(Number(v))} />
           </div>
           <div className="op-ctl">
             <span>{tr("Parts", "Pièces")}</span>
             <Seg<ReadinessMode>
-              value={readinessOf(q)}
-              options={catalog.rules.readiness.order.map((m) => ({ id: m, label: getLang() === "fr" ? catalog.rules.readiness.modes[m].fr : catalog.rules.readiness.modes[m].en }))}
-              onChange={(m) => setQ({ ...q, readiness: m, provenOnly: undefined })}
+              value={readiness}
+              options={catalog.rules.readiness.order.map((m) => ({ id: m, label: fr ? catalog.rules.readiness.modes[m].fr : catalog.rules.readiness.modes[m].en }))}
+              onChange={setReadiness}
             />
           </div>
           <button className={`chip op-more ${moreOpts ? "on" : ""}`} onClick={() => setMoreOpts((o) => !o)} aria-expanded={moreOpts}>
             {tr("Options", "Options")}{extras ? <span className="n">{extras}</span> : null}
           </button>
           {moreOpts ? <div className="op-toggles">
-            <button className={`chip ${q.heritage ? "on" : ""}`} onClick={() => setQ({ ...q, heritage: !q.heritage })} aria-pressed={q.heritage}>
+            <button className={`chip ${opts.heritage ? "on" : ""}`} onClick={() => setOpts({ ...opts, heritage: !opts.heritage })} aria-pressed={opts.heritage}>
               {tr("Within flight heritage", "Dans l'expérience de vol")}
             </button>
-            <button className={`chip ${q.merchantOnly ? "on" : ""}`} onClick={() => setQ({ ...q, merchantOnly: !q.merchantOnly })} aria-pressed={q.merchantOnly}>
+            <button className={`chip ${opts.merchantOnly ? "on" : ""}`} onClick={() => setOpts({ ...opts, merchantOnly: !opts.merchantOnly })} aria-pressed={opts.merchantOnly}>
               {tr("Chips on sale only", "Puces en vente seulement")}
             </button>
-            <button className={`chip ${q.futureLaunch ? "on" : ""}`} onClick={() => setQ({ ...q, futureLaunch: !q.futureLaunch })} aria-pressed={!!q.futureLaunch}>
+            <button className={`chip ${opts.futureLaunch ? "on" : ""}`} onClick={() => setOpts({ ...opts, futureLaunch: !opts.futureLaunch })} aria-pressed={opts.futureLaunch}>
               {tr("2030s launch prices", "Prix de lancement 2030")}
             </button>
           </div> : null}
@@ -250,101 +222,183 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
             <div className="op-mine-l">
               <div className="eyebrow">{tr("Your design", "Votre design")}</div>
               <div className="op-mine-n">{nameFor(design).name}</div>
-              <div className="op-mine-d">
-                {tr(`Flown as ${fmt(mine.nodes, 0)} × ${power(mine.node_kw)} for ${q.fleetMw} MW.`, `En flotte de ${fmt(mine.nodes, 0)} × ${power(mine.node_kw)} pour ${q.fleetMw} MW.`)}{" "}
-                {mine.feasible || !mine.wall ? null : <>{tr("Stopped by ", "Bloqué par ")}<b>{limitLabel(mine.wall, mine.scenario)}</b> ({fmt(mine.wall.ratio, 1)}×).</>}
-              </div>
+              {mine.ok ? null : <div className="op-mine-d">{tr("Does not pass every limit.", "Ne passe pas toutes les limites.")}</div>}
             </div>
             <div className="op-mine-v">
-              <div>
-                <span className="num">{mine.feasible && mine.metrics[rank] !== null ? show(rank, mine) : "—"}</span>
-                <em>{tr("yours", "le vôtre")}</em>
-              </div>
-              <div className="best">
-                <span className="num">{best ? show(rank, best) : "—"}</span>
-                <em>{tr("best", "le meilleur")}</em>
-              </div>
-              <span className="op-mine-u">{tr(...UNIT[rank])}</span>
+              <div><span className="num">{price(mine.kwh)}</span><em>{tr("yours", "le vôtre")}</em></div>
+              <div className="best"><span className="num">{best ? price(best.usd_per_kwh) : "—"}</span><em>{tr("best", "le meilleur")}</em></div>
+              <span className="op-mine-u">{tr("per kWh", "par kWh")}</span>
             </div>
             <a className="btn btn-ghost btn-sm" href="/station" onClick={(e) => { e.preventDefault(); onLoad(design); }}>{tr("Back to the builder", "Retour au constructeur")}</a>
           </section>
         ) : null}
 
-        <section className={`comp-sec op-cases ${busy ? "busy" : ""}`}>
-          <h2 className="comp-sec-title">{tr("Best design per case", "Meilleur design par cas")}</h2>
-          <div className="ccards">
-            {[...(res ?? [])].sort((x, y) => Number(y.case === winner) - Number(x.case === winner) || Number(!!y.best[rank]) - Number(!!x.best[rank])).map((r) => (
-              <CaseCard key={r.case} r={r} rank={rank} onLoad={onLoad} winner={r.case === winner} />
-            ))}
-          </div>
-        </section>
-
+        {/* 1. Cost of compute */}
         <section className="comp-sec">
-          <h2 className="comp-sec-title">
-            {tr("Known projects at the same scale", "Projets connus à la même échelle")}
-          </h2>
-          <p className="st-note op-note">
-            {tr(`Each rebuilt project flown as a fleet of ${q.fleetMw} MW, with DiLoCo between nodes (synchronous for formations).`, `Chaque projet reconstruit, en flotte de ${q.fleetMw} MW, avec DiLoCo entre les nœuds (synchrone pour les formations).`)}
-          </p>
-          <div className="op-table-wrap">
-            <table className="op-table">
-              <thead>
-                <tr>
-                  <th>{tr("Project", "Projet")}</th>
-                  <th>{tr("Fleet", "Flotte")}</th>
-                  {METRICS.map((m) => <th key={m} className={m === rank ? "on" : ""}>{tr(...UNIT[m])}</th>)}
-                  <th>{tr("Blocked by", "Bloqué par")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {projs.map((c) => {
-                  const p = projects.find((x) => x.id === c.project)!;
-                  return (
-                    <tr key={c.project} onClick={() => onLoad({ ...c.scenario, name: `${p.name} × ${fmt(c.nodes, 0)}` })}>
-                      <td><b>{p.name}</b><span>{p.company}</span></td>
-                      <td className="num">{power(c.node_kw)} × {fmt(c.nodes, 0)}</td>
-                      {METRICS.map((m) => <td key={m} className={`num ${m === rank ? "on" : ""}`}>{c.feasible || m === "w_per_kusd" || m === "kg_per_kw" ? show(m, c) : "—"}</td>)}
-                      <td className={c.feasible ? "ok" : "bad"}>{c.feasible ? tr("Passes", "Passe") : c.wall ? limitLabel(c.wall, c.scenario) : "—"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="comp-sec">
-          <Fold title={tr("Fastest run per model", "Run le plus rapide par modèle")} open={fold.models} onToggle={() => setFold((f) => ({ ...f, models: !f.models }))}>
-          <p className="st-note op-note">
-            {tr(`Best training time over all cases at ${q.fleetMw} MW, for each of the latest models.`, `Meilleure durée d'entraînement tous cas confondus à ${q.fleetMw} MW, pour chacun des derniers modèles.`)}
-          </p>
-          <div className="op-models">
-            {catalog.models.map((m) => {
-              const b = byModel[m.id];
-              return (
-                <button key={m.id} className={`op-model ${m.id === q.model ? "on" : ""}`} onClick={() => setModel(m.id)}>
-                  <span className="op-model-n">{itemName(m)}</span>
-                  <span className="op-model-a">
-                    {fmt(m.params_t, m.params_t < 10 ? 1 : 0)}T · {fmt(m.active_fraction * 100, m.active_fraction < 0.1 ? 1 : 0)} % {tr("active", "actifs")} · {fmt(m.tokens_t, 0)}T tokens
-                  </span>
-                  <span className="op-model-d num">{b ? days(b.days) : "…"}</span>
-                  <span className="op-model-c">{b?.case ? tr(CASE_TEXT[b.case][0], CASE_TEXT[b.case][1]) : b ? tr("Nothing passes", "Rien ne passe") : ""}</span>
-                </button>
-              );
-            })}
-          </div>
-          </Fold>
-        </section>
-
-        <section className="comp-sec">
-          <Fold title={tr("Search it yourself", "Lancer la recherche vous-même")} open={fold.search} onToggle={() => setFold((f) => ({ ...f, search: !f.search }))}>
+          <h2 className="comp-sec-title">{tr("1. Cost of compute", "1. Coût du calcul")}</h2>
           <p className="st-note op-note">
             {tr(
-              "The same NSGA-II search as the published study, running in your browser with your model, assumptions and parts. It starts from one design per architecture and evolves 100 designs at a time.",
-              "La même recherche NSGA-II que l'étude publiée, dans votre navigateur, avec votre modèle, vos hypothèses et vos pièces. Elle part d'un design par architecture et fait évoluer 100 designs à la fois.",
+              "Each satellite at its cheapest size and settings, inside the range its limits allow. Everything counted (GPUs, satellite, launch, 5 years of operations), per kWh of compute from GPUs still alive.",
+              "Chaque satellite à sa taille et ses réglages les moins chers, dans la plage que ses limites permettent. Tout compris (GPU, satellite, lancement, 5 ans d'exploitation), par kWh de calcul des GPU encore vivants.",
             )}
           </p>
-          <LiveSearch model={q.model} strict={q.heritage} readiness={readinessOf(q)} onLoad={onLoad} />
+          {sats ? (
+            <>
+              <div className="op-table-wrap">
+                <table className="op-table rs-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>{tr("Satellite", "Satellite")}</th>
+                      <th>{tr("Compute", "Calcul")}</th>
+                      <th className="on">{tr("per kWh", "par kWh")}</th>
+                      <th>{tr("vs ground", "vs sol")}</th>
+                      <th>{tr("per GPU-hour", "par heure de GPU")}</th>
+                      <th>{tr("Stops growing at", "Plafonné par")}</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(all ? sats : sats.slice(0, SHOWN)).map((s) => {
+                      const label = s.project ? projName(s.project) : satName(s.scenario);
+                      const rank = s.feasible ? sats.filter((x) => x.feasible).indexOf(s) + 1 : null;
+                      return (
+                        <tr key={s.key} className={`${sel?.key === s.key ? "sel" : ""} ${s.feasible ? "" : "off"}`} onClick={() => s.band && setPicked(s.key)}>
+                          <td className="num rs-rank">{rank ?? "–"}</td>
+                          <td>
+                            <b>{label}</b>
+                            <span>{s.project ? tr("Known project, as designed", "Projet connu, tel que conçu") : `${fmt(s.gpus, 0)} GPU · ${fmt(s.scenario.satellite.radiator_temp_k, 0)} K · ${fmt(s.scenario.satellite.altitude_km, 0)} km${s.launches > 1 ? tr(` · ${fmt(s.launches, 0)} launches`, ` · ${fmt(s.launches, 0)} lancements`) : ""}`}</span>
+                          </td>
+                          <td className="num">{power(s.kw)}</td>
+                          <td className="num on">{price(s.usd_per_kwh)}</td>
+                          <td className="num">×{fmt(s.usd_per_kwh / ground, 1)}</td>
+                          <td className="num">{price(s.usd_per_gpu_hour)}</td>
+                          <td className={s.feasible ? "" : "bad"}>
+                            {s.wall ? <>{s.feasible ? null : tr("Blocked: ", "Bloqué : ")}<Why id={s.wall} sc={s.scenario} /></> : "—"}
+                          </td>
+                          <td><button className="op-open" onClick={(e) => { e.stopPropagation(); open(s.scenario, label); }}>{tr("Open", "Ouvrir")}</button></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {sats.length > SHOWN ? (
+                <button className="chip rs-all" onClick={() => setAll((a) => !a)}>{all ? tr("Show fewer", "Afficher moins") : tr(`Show all ${sats.length}`, `Afficher les ${sats.length}`)}</button>
+              ) : null}
+              <p className="st-note rs-foot">
+                {tr(
+                  `Ground: ${price(ground)} per kWh (BCG 2026, 230-300 M$ per MW over 20 years). `,
+                  `Au sol : ${price(ground)} par kWh (BCG 2026, 230 à 300 M$ par MW sur 20 ans). `,
+                )}
+                {inEuros() ? <>Euros au taux de référence BCE du 18 déc. 2026 (1 € = {fmt(EUR_RATE.usd_per_eur, 4)} $, <a href={EUR_RATE.url} target="_blank" rel="noreferrer">source</a>).</> : null}
+              </p>
+
+              {sel?.band ? (
+                <div className="rs-map">
+                  <div className="rs-map-h">
+                    <div>
+                      <div className="eyebrow">{tr("Range of each limit", "Plage de chaque limite")}</div>
+                      <div className="rs-map-n">{satName(sel.scenario)}</div>
+                    </div>
+                    <p>
+                      {sel.band.lo_kw !== null && sel.band.hi_kw !== null
+                        ? tr(
+                            `Every limit allows ${power(sel.band.lo_kw)} to ${power(sel.band.hi_kw)}. The cheapest kWh is at ${power(sel.kw)}.`,
+                            `Toutes les limites permettent de ${power(sel.band.lo_kw)} à ${power(sel.band.hi_kw)}. Le kWh le moins cher est à ${power(sel.kw)}.`,
+                          )
+                        : null}{" "}
+                      {tr("Click a limit for its calculation; another row of the table to map it.", "Cliquez une limite pour son calcul, une autre ligne du tableau pour sa carte.")}
+                    </p>
+                  </div>
+                  <RangeMap band={sel.band} kw={sel.kw} sc={sel.scenario} onLimit={(id) => why(id, sel.scenario)} />
+                </div>
+              ) : null}
+
+              {res.sats && res.sats.ruled_out.length ? <RuledSats ruled={res.sats.ruled_out} /> : null}
+            </>
+          ) : <Wait />}
+        </section>
+
+        {/* 2. Training time */}
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr(`2. Time to train ${modelName}`, `2. Temps pour entraîner ${modelName}`)}</h2>
+          <p className="st-note op-note">
+            {tr(
+              `The best satellites flown as fleets, as large as the budget and the limits allow. The model is chosen at the top of the page.`,
+              `Les meilleurs satellites en flotte, aussi grande que le budget et les limites le permettent. Le modèle se choisit en haut de la page.`,
+            )}
+          </p>
+          {res.fleets ? (
+            <>
+              {res.fleets.fastest.length ? (
+                <FleetTable
+                  rows={res.fleets.fastest.slice(0, SHOWN)}
+                  main={(f) => days(f.days)} mainHead={tr("Training", "Entraînement")}
+                  cols={[[tr("Cost of the run", "Coût du run"), (f) => money(f.run_usd)], [tr("Fleet cost", "Coût de la flotte"), (f) => money(f.total_usd)]]}
+                  stopHead={tr("Stops growing at", "Plafonné par")} Why={Why} onOpen={open}
+                />
+              ) : <p className="rs-empty">{tr("No fleet within this budget can train this model.", "Aucune flotte dans ce budget ne peut entraîner ce modèle.")}</p>}
+              <RuledFleets ruled={res.fleets.ruled_out} Why={Why} />
+            </>
+          ) : <Wait />}
+        </section>
+
+        {/* 3. Cost of a run */}
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("3. Cost of one training run", "3. Coût d'un entraînement")}</h2>
+          <p className="st-note op-note">
+            {tr(
+              `The smallest fleet that trains ${modelName} within ${MAX_DAYS / 30} months. The run pays its share of the fleet over its 5-year life; the fleet cost is what it would cost if it served only this run.`,
+              `La plus petite flotte qui entraîne ${modelName} en ${MAX_DAYS / 30} mois au plus. Le run paie sa part de la flotte sur ses 5 ans de vie ; le coût de la flotte est ce qu'elle coûterait si elle ne servait qu'à ce run.`,
+            )}
+          </p>
+          {res.fleets ? (
+            res.fleets.cheapest.length ? (
+              <FleetTable
+                rows={res.fleets.cheapest.slice(0, SHOWN)}
+                main={(f) => money(f.run_usd)} mainHead={tr("Per run", "Par run")}
+                cols={[[tr("Training", "Entraînement"), (f) => days(f.days)], [tr("Fleet cost", "Coût de la flotte"), (f) => money(f.total_usd)]]}
+                onOpen={open}
+              />
+            ) : <p className="rs-empty">{tr(`No fleet within this budget trains this model in ${MAX_DAYS} days.`, `Aucune flotte dans ce budget n'entraîne ce modèle en ${MAX_DAYS} jours.`)}</p>
+          ) : <Wait />}
+        </section>
+
+        {/* 4. Largest model in three months */}
+        <section className="comp-sec">
+          <h2 className="comp-sec-title">{tr("4. Largest model in 3 months", "4. Plus gros modèle en 3 mois")}</h2>
+          <p className="st-note op-note">
+            {tr(
+              `${modelName} grown or shrunk (parameters and tokens in the same proportion) until the fastest fleets above train it in ${BIG_DAYS} days, every limit checked again: a bigger model fills the memory and loads the lasers.`,
+              `${modelName} agrandi ou réduit (paramètres et tokens dans la même proportion) jusqu'à ce que les flottes les plus rapides l'entraînent en ${BIG_DAYS} jours, toutes les limites revérifiées : un modèle plus gros remplit la mémoire et charge les lasers.`,
+            )}
+          </p>
+          {res.biggest ? (
+            res.biggest.length ? (
+              <FleetTable
+                rows={res.biggest.map((b) => b.pick)}
+                main={(f) => { const b = res.biggest!.find((x) => x.pick === f)!; return `×${fmt(b.scale, b.scale < 1 ? 2 : 1)}`; }} mainHead={tr("× the model", "× le modèle")}
+                cols={[
+                  [tr("Parameters", "Paramètres"), (f) => `${fmt(res.biggest!.find((x) => x.pick === f)!.params_t, 1)} T`],
+                  [tr("Training compute", "Calcul d'entraînement"), (f) => `${sci(res.biggest!.find((x) => x.pick === f)!.flops, 1)} FLOP`],
+                  [tr("Fleet cost", "Coût de la flotte"), (f) => money(f.total_usd)],
+                ]}
+                onOpen={open}
+              />
+            ) : <p className="rs-empty">{tr("No fleet within this budget trains even a small version of this model in 3 months.", "Aucune flotte dans ce budget n'entraîne en 3 mois même une petite version de ce modèle.")}</p>
+          ) : <Wait />}
+        </section>
+
+        <section className="comp-sec">
+          <Fold title={tr("Search it yourself (NSGA-II)", "Lancer la recherche vous-même (NSGA-II)")} open={fold.search} onToggle={() => setFold((f) => ({ ...f, search: !f.search }))}>
+            <p className="st-note op-note">
+              {tr(
+                "A genetic search over 23 settings, in your browser: a check on the rankings above, which it should not beat.",
+                "Une recherche génétique sur 23 réglages, dans votre navigateur : un contrôle des classements ci-dessus, qu'elle ne devrait pas battre.",
+              )}
+            </p>
+            <LiveSearch model={model} strict={opts.heritage} readiness={readiness} onLoad={onLoad} />
           </Fold>
         </section>
 
@@ -354,6 +408,96 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
           </Fold>
         </section>
       </main>
+      <LimitSheet data={sheet} onClose={() => setSheet(null)} />
     </div>
+  );
+}
+
+type WhyFn = (p: { id: string; sc: Scenario; label?: string }) => ReactNode;
+
+function FleetTable({ rows, main, mainHead, cols, stopHead, Why, onOpen }: {
+  rows: FleetPick[]; main: (f: FleetPick) => string; mainHead: string; cols: [string, (f: FleetPick) => string][];
+  stopHead?: string; Why?: WhyFn; onOpen: (sc: Scenario, label: string) => void;
+}) {
+  return (
+    <div className="op-table-wrap">
+      <table className="op-table rs-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>{tr("Fleet", "Flotte")}</th>
+            <th className="on">{mainHead}</th>
+            {cols.map(([h]) => <th key={h}>{h}</th>)}
+            {stopHead ? <th>{stopHead}</th> : null}
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((f, i) => {
+            const label = tr(ARCH_TEXT[f.config.arch][0], ARCH_TEXT[f.config.arch][1]);
+            return (
+              <tr key={`${f.config.arch}|${f.config.module}|${i}`} onClick={() => onOpen(f.scenario, `${label}, ${fleetLine(f)}`)}>
+                <td className="num rs-rank">{i + 1}</td>
+                <td>
+                  <b>{label}</b>
+                  <span>{fleetLine(f)} · {satName(f.scenario)}</span>
+                </td>
+                <td className="num on">{main(f)}</td>
+                {cols.map(([h, v]) => <td key={h} className="num">{v(f)}</td>)}
+                {stopHead && Why ? <td>{f.stop ? <Why id={f.stop.id} sc={f.scenario} /> : "—"}</td> : null}
+                <td><button className="op-open" onClick={(e) => { e.stopPropagation(); onOpen(f.scenario, `${label}, ${fleetLine(f)}`); }}>{tr("Open", "Ouvrir")}</button></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RuledFleets({ ruled, Why }: { ruled: { arch: Arch; limit: { id: string; label: string; ratio: number }; scenario: Scenario; detail?: { min_kw: number; max_kw: number | null } }[]; Why: WhyFn }) {
+  if (!ruled.length) return null;
+  return (
+    <ul className="rs-ruled">
+      {ruled.map((x) => (
+        <li key={x.arch}>
+          <b>{tr(ARCH_TEXT[x.arch][0], ARCH_TEXT[x.arch][1])}</b>
+          {" "}
+          {x.detail && x.detail.max_kw !== null ? (
+            tr(
+              `ruled out: each satellite must hold a copy of the model, at least ${power(x.detail.min_kw)} of GPUs, but the best satellite stops at ${power(x.detail.max_kw)}.`,
+              `écartée : chaque satellite doit porter une copie du modèle, au moins ${power(x.detail.min_kw)} de GPU, mais le meilleur satellite plafonne à ${power(x.detail.max_kw)}.`,
+            )
+          ) : (
+            <>{tr("ruled out by ", "écartée par ")}<Why id={x.limit.id} sc={x.scenario} label={`${limitLabel(x.limit, x.scenario)} (×${fmt(x.limit.ratio, 1)})`} /></>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RuledSats({ ruled }: { ruled: { key: string; scenario: Scenario; band: { floor: string | null; cap: string | null; ranges: { id: string; label: string; never: boolean }[] } }[] }) {
+  // Group the combinations by what rules them out.
+  const groups = new Map<string, { text: string; n: number }>();
+  for (const r of ruled) {
+    const never = r.band.ranges.find((x) => x.never);
+    const text = never
+      ? tr(`“${limitLabel(never, r.scenario)}” is exceeded at every size`, `« ${limitLabel(never, r.scenario)} » est dépassée à toutes les tailles`)
+      : tr(
+          `the floor set by ${limitLabel({ id: r.band.floor ?? "", label: r.band.floor ?? "" }, r.scenario)} is above the cap set by ${limitLabel({ id: r.band.cap ?? "", label: r.band.cap ?? "" }, r.scenario)}`,
+          `le plancher fixé par ${limitLabel({ id: r.band.floor ?? "", label: r.band.floor ?? "" }, r.scenario)} dépasse le plafond fixé par ${limitLabel({ id: r.band.cap ?? "", label: r.band.cap ?? "" }, r.scenario)}`,
+        );
+    const k = never ? `never:${never.id}:${r.scenario.satellite.radiator}` : `cross:${r.band.floor}:${r.band.cap}`;
+    const g = groups.get(k);
+    const rad = short(name(catalog.radiators, r.scenario.satellite.radiator));
+    if (g) g.n++; else groups.set(k, { text: never ? tr(`${rad}: ${text}`, `${rad} : ${text}`) : text, n: 1 });
+  }
+  return (
+    <ul className="rs-ruled">
+      {[...groups.values()].map((g) => (
+        <li key={g.text}>{tr(`${g.n} combination${g.n > 1 ? "s" : ""} ruled out: `, `${g.n} combinaison${g.n > 1 ? "s" : ""} écartée${g.n > 1 ? "s" : ""} : `)}{g.text}.</li>
+      ))}
+    </ul>
   );
 }

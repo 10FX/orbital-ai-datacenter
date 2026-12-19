@@ -6,7 +6,7 @@
 
 An open-source simulator that models every part of an AI satellite, rebuilds the projects announced so far, lets you design your own satellites and stations, fly them together in orbit, and searches every combination of today's technology for the best way to train a frontier model in space.
 
-[**Live demo →**](https://orbital-ai-datacenter.vercel.app) &nbsp;·&nbsp; [Components](https://orbital-ai-datacenter.vercel.app/components) · [Satellites](https://orbital-ai-datacenter.vercel.app/station) · [Orbit](https://orbital-ai-datacenter.vercel.app/orbit) · [Optimiser](https://orbital-ai-datacenter.vercel.app/optimiser) · [Validation](https://orbital-ai-datacenter.vercel.app/validation) &nbsp;·&nbsp; [Guide](docs/GUIDE.md) · [Model and equations](docs/MODEL.md) &nbsp;·&nbsp; [Français](#en-français)
+[**Live demo →**](https://orbital-ai-datacenter.vercel.app) &nbsp;·&nbsp; [Components](https://orbital-ai-datacenter.vercel.app/components) · [Satellites](https://orbital-ai-datacenter.vercel.app/station) · [Orbit](https://orbital-ai-datacenter.vercel.app/orbit) · [Rankings](https://orbital-ai-datacenter.vercel.app/optimiser) · [Validation](https://orbital-ai-datacenter.vercel.app/validation) &nbsp;·&nbsp; [Guide](docs/GUIDE.md) · [Model and equations](docs/MODEL.md) &nbsp;·&nbsp; [Français](#en-français)
 
 [![CI](https://github.com/10FX/orbital-ai-datacenter/actions/workflows/ci.yml/badge.svg)](https://github.com/10FX/orbital-ai-datacenter/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-React%20%C2%B7%20three.js-3178c6)
@@ -37,7 +37,7 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 | [**Components**](https://orbital-ai-datacenter.vercel.app/components) | Every part, its numbers, sources and readiness (TRL, what proves it). Add your own part. |
 | [**Satellites**](https://orbital-ai-datacenter.vercel.app/station) | Rebuilt projects and your own designs. Pick each part or leave it on Auto; past one Starship the same builder assembles the design in orbit from modules. Every limit opens its full calculation. |
 | [**Orbit**](https://orbital-ai-datacenter.vercel.app/orbit) | Send designs and constellations to orbit, check laser range between groups, and run their life on the globe up to 1 year per second. |
-| [**Optimiser**](https://orbital-ai-datacenter.vercel.app/optimiser) | Best design per case for one fleet power, your design among them, and NSGA-II running live. |
+| [**Rankings**](https://orbital-ai-datacenter.vercel.app/optimiser) | Satellites ranked by cost per kWh, with the range each limit allows; the fastest and cheapest training runs for a budget, and the largest model trainable in three months. NSGA-II live and the published study below. |
 | [**Validation**](https://orbital-ai-datacenter.vercel.app/validation) | The engine against the ISS, iROSA, Starcloud-1 and Suncatcher M1, gaps shown as they are. |
 
 ## What the model finds
@@ -229,7 +229,7 @@ MIT.
 
 **Jusqu'où peut grandir un data center d'IA en orbite avant qu'une limite physique ne l'arrête ?** [Démo en ligne](https://orbital-ai-datacenter.vercel.app).
 
-Le site tient en cinq pages. **Composants** : chaque pièce, ses chiffres, ses sources et sa maturité (TRL), et vos pièces sur mesure. **Satellites** : les projets annoncés reconstruits et vos designs ; au-delà d'un Starship, le même constructeur assemble le design en orbite. **Orbite** : on y envoie designs et constellations et on fait tourner leur vie sur le globe. **Optimiseur** : le meilleur design par cas, le vôtre parmi eux, et NSGA-II en direct. **Validation** : le moteur face à de vrais engins. C'est un bac à sable : hypothèses globales en curseurs, comparaison A/B, sensibilité de chaque mur, annuler, export JSON/CSV. Visite complète : [docs/GUIDE.md](docs/GUIDE.md).
+Le site tient en cinq pages. **Composants** : chaque pièce, ses chiffres, ses sources et sa maturité (TRL), et vos pièces sur mesure. **Satellites** : les projets annoncés reconstruits et vos designs ; au-delà d'un Starship, le même constructeur assemble le design en orbite. **Orbite** : on y envoie designs et constellations et on fait tourner leur vie sur le globe. **Classements** : les satellites classés en €/kWh avec la plage permise par chaque limite, le run le plus rapide et le moins cher pour un budget, le plus gros modèle entraînable en trois mois. **Validation** : le moteur face à de vrais engins. C'est un bac à sable : hypothèses globales en curseurs, comparaison A/B, sensibilité de chaque mur, annuler, export JSON/CSV. Visite complète : [docs/GUIDE.md](docs/GUIDE.md).
 
 <!--results-->
 
