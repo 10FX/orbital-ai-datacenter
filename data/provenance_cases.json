@@ -1,0 +1,185 @@
+{
+  "$comment": "Provenance both engines must give for these values (web/src/engine/provenance.ts, engine/src/orbitalsim/provenance.py). Written by hand from catalog.rules.provenance; update it when a status is meant to change.",
+  "cases": [
+    {
+      "path": "gpus.rubin.pflops_fp4",
+      "status": "announced",
+      "reason": "explicit",
+      "source": "nvidia_rubin",
+      "date": "2026-11"
+    },
+    {
+      "path": "gpus.rubin.see.sdc_rad_per_event",
+      "status": "extrapolated",
+      "reason": "explicit",
+      "source": "suncatcher",
+      "date": "2025-11"
+    },
+    {
+      "path": "gpus.rubin.pflops_fp8",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "gpus.rubin.gpus_per_rack",
+      "status": "announced",
+      "reason": "evidence"
+    },
+    {
+      "path": "gpus.h100.pflops_fp4",
+      "status": "measured",
+      "reason": "evidence"
+    },
+    {
+      "path": "gpus.tpu_v6e.see.chip_crash_rad_per_event",
+      "status": "measured",
+      "reason": "explicit",
+      "source": "suncatcher",
+      "date": "2025-11"
+    },
+    {
+      "path": "solar.si_rollout.ref_first_mode_hz",
+      "status": "measured",
+      "reason": "explicit",
+      "source": "rosa_modal_2018",
+      "date": "2020-04"
+    },
+    {
+      "path": "solar.si_rollout.packing",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "radiators.honeycomb_2s.kg_per_m2",
+      "status": "extrapolated",
+      "reason": "explicit",
+      "source": "turyshev",
+      "date": "2026-04"
+    },
+    {
+      "path": "radiators.honeycomb_2s.faces",
+      "status": "extrapolated",
+      "reason": "evidence"
+    },
+    {
+      "path": "radiators.lightweight_2s.kg_per_m2",
+      "status": "speculative",
+      "reason": "explicit",
+      "source": "turyshev",
+      "date": "2026-04"
+    },
+    {
+      "path": "launchers.future_200.usd_per_kg",
+      "status": "speculative",
+      "reason": "explicit",
+      "source": "bcg_2026",
+      "date": "2026-08"
+    },
+    {
+      "path": "launchers.falcon9.fairing_diameter_m",
+      "status": "measured",
+      "reason": "evidence"
+    },
+    {
+      "path": "isl_terminals.scot80.gbps",
+      "status": "measured",
+      "reason": "explicit",
+      "source": "tesat_scot80",
+      "date": "2026-12",
+      "checked": true
+    },
+    {
+      "path": "models.frontier_closed_2026.params_t",
+      "status": "speculative",
+      "reason": "explicit",
+      "source": "epoch_gpt6",
+      "date": "2026"
+    },
+    {
+      "path": "models.kimi_k31_pro.params_t",
+      "status": "announced",
+      "reason": "section"
+    },
+    {
+      "path": "models.kimi_k31_pro.mfu",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "physics.solar_constant_w_m2",
+      "status": "measured",
+      "reason": "section"
+    },
+    {
+      "path": "physics.atmosphere.points",
+      "status": "estimated",
+      "reason": "explicit",
+      "source": "nrlmsis_21",
+      "date": "2022"
+    },
+    {
+      "path": "physics.drag.frontal_area_fraction",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "networking.diloco_replica_penalty",
+      "status": "extrapolated",
+      "reason": "explicit",
+      "source": "diloco_scaling",
+      "date": "2025-03"
+    },
+    {
+      "path": "networking.grad_bits",
+      "status": "estimated",
+      "reason": "fallback"
+    },
+    {
+      "path": "assembly.trusses.iss_its.width_m",
+      "status": "measured",
+      "reason": "evidence"
+    },
+    {
+      "path": "assembly.trusses.cfrp_3m.usd_per_kg",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "radiation.environment.proton_rad_per_yr",
+      "status": "estimated",
+      "reason": "explicit",
+      "source": "irbem_ap8_ae8",
+      "date": "2026-12",
+      "checked": true
+    },
+    {
+      "path": "reliability.gpu.failures_per_year",
+      "status": "extrapolated",
+      "reason": "explicit",
+      "source": "llama3",
+      "date": "2024-07"
+    },
+    {
+      "path": "limits.min_first_mode_hz",
+      "status": "measured",
+      "reason": "explicit",
+      "source": "iss_saw_modal_2010",
+      "date": "2010"
+    },
+    {
+      "path": "economics.availability",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "thermal_loop.kg_per_kw_heat",
+      "status": "estimated",
+      "reason": "approx"
+    },
+    {
+      "path": "thrusters.xr5_xenon.thrust_mn",
+      "status": "measured",
+      "reason": "evidence"
+    }
+  ]
+}

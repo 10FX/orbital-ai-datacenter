@@ -1,6 +1,6 @@
 {
   "$comment": "Single source of truth for every component figure used by the Python engine and the web app. Each item lists its sources and which fields are approximate ('approx'). Edit here, both engines follow.",
-  "version": "2.0",
+  "version": "2.1",
   "sources": {
     "turyshev": {
       "title": "S. Turyshev, mass and power scaling of orbital AI compute (arXiv 2604.27197)",
@@ -519,6 +519,14 @@
       "approx": [
         "points"
       ],
+      "provenance": {
+        "points": {
+          "status": "estimated",
+          "source": "nrlmsis_21",
+          "date": "2022",
+          "note": "NRLMSIS 2.1 model output, year average at high solar activity (F10.7 = 200)."
+        }
+      },
       "sources": [
         "nrlmsis_21"
       ],
@@ -530,6 +538,13 @@
       "approx": [
         "frontal_area_fraction"
       ],
+      "provenance": {
+        "cd": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "Usual free-molecular value for flat plates."
+        }
+      },
       "sources": [
         "estimate"
       ],
@@ -569,6 +584,13 @@
       "approx": [
         "points"
       ],
+      "provenance": {
+        "points": {
+          "status": "estimated",
+          "source": "nasa_ordem_32",
+          "note": "Orders of magnitude read from ORDEM / MASTER (about x3 either way)."
+        }
+      },
       "sources": [
         "nasa_ordem_32",
         "esa_env_2026"
@@ -584,6 +606,13 @@
         "impact_velocity_km_s",
         "size_exponent"
       ],
+      "provenance": {
+        "specific_energy_j_per_g": {
+          "status": "measured",
+          "source": "nasa_breakup_40jg",
+          "note": "Empirical catastrophic-breakup threshold from hypervelocity tests."
+        }
+      },
       "sources": [
         "nasa_breakup_40jg",
         "nasa_ordem_32"
@@ -627,6 +656,45 @@
         "tid_tolerance_krad",
         "see"
       ],
+      "provenance": {
+        "power_kw": {
+          "status": "estimated",
+          "source": "nvidia_rubin",
+          "note": "Chip share of the announced NVL72 rack power (190-230 kW); no per-chip figure is published."
+        },
+        "mass_kg": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "Compute-tray share; no mass published for the space module."
+        },
+        "price_usd": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "No list price published."
+        },
+        "pflops_fp4": {
+          "status": "announced",
+          "source": "nvidia_rubin"
+        },
+        "pflops_fp4_train": {
+          "status": "announced",
+          "source": "nvidia_rubin"
+        },
+        "hbm_gb": {
+          "status": "announced",
+          "source": "nvidia_rubin"
+        },
+        "see": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to Rubin: no public radiation data for it."
+        },
+        "tid_tolerance_krad": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "HBM shows errors from ~2 krad in Google's TPU v6e tests; applied to this chip."
+        }
+      },
       "sources": [
         "nvidia_rubin",
         "nvidia_space",
@@ -676,6 +744,31 @@
         "tid_tolerance_krad",
         "see"
       ],
+      "provenance": {
+        "power_kw": {
+          "status": "measured",
+          "source": "ai_chips_2026",
+          "note": "1.4 kW TDP."
+        },
+        "pflops_fp4": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "hbm_gb": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "see": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to B300: no public radiation data for it."
+        },
+        "tid_tolerance_krad": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "HBM shows errors from ~2 krad in Google's TPU v6e tests; applied to this chip."
+        }
+      },
       "sources": [
         "ai_chips_2026",
         "supermicro_nvl72",
@@ -724,6 +817,40 @@
         "tid_tolerance_krad",
         "see"
       ],
+      "provenance": {
+        "power_kw": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "Not published: assumed Rubin-class."
+        },
+        "price_usd": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "Not published: assumed Rubin-class."
+        },
+        "pflops_fp8": {
+          "status": "announced",
+          "source": "amd_mi455x"
+        },
+        "pflops_fp4": {
+          "status": "announced",
+          "source": "amd_mi455x"
+        },
+        "hbm_gb": {
+          "status": "announced",
+          "source": "amd_mi455x"
+        },
+        "see": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to MI455X: no public radiation data for it."
+        },
+        "tid_tolerance_krad": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "HBM shows errors from ~2 krad in Google's TPU v6e tests; applied to this chip."
+        }
+      },
       "sources": [
         "amd_mi455x",
         "ai_chips_2026",
@@ -770,6 +897,31 @@
         "t_junction_max_k",
         "see"
       ],
+      "provenance": {
+        "pflops_fp8": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "hbm_gb": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "price_usd": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "Not sold: an internal cost estimate."
+        },
+        "see": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "Google's proton tests of the previous TPU generation (v6e)."
+        },
+        "tid_tolerance_krad": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "Google's proton tests of the previous TPU generation (v6e)."
+        }
+      },
       "sources": [
         "ai_chips_2026",
         "suncatcher"
@@ -816,6 +968,27 @@
         "tid_tolerance_krad",
         "see"
       ],
+      "provenance": {
+        "power_kw": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "Not published."
+        },
+        "pflops_fp8": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "see": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "Google's proton tests of a TPU v6e (4-5 nm logic + HBM), applied to Trainium3: no public radiation data for it."
+        },
+        "tid_tolerance_krad": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "HBM shows errors from ~2 krad in Google's TPU v6e tests; applied to this chip."
+        }
+      },
       "sources": [
         "ai_chips_2026",
         "suncatcher"
@@ -861,6 +1034,31 @@
         "tid_tolerance_krad",
         "see"
       ],
+      "provenance": {
+        "power_kw": {
+          "status": "measured",
+          "source": "ai_chips_2026",
+          "note": "700 W TDP."
+        },
+        "pflops_fp8": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "hbm_gb": {
+          "status": "measured",
+          "source": "ai_chips_2026"
+        },
+        "see": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "No public proton data for NVIDIA parts (Starcloud-1 flies one but published no error rates): Google's TPU v6e tests applied."
+        },
+        "tid_tolerance_krad": {
+          "status": "extrapolated",
+          "source": "suncatcher",
+          "note": "HBM shows errors from ~2 krad in Google's TPU v6e tests; applied to this chip."
+        }
+      },
       "sources": [
         "ai_chips_2026",
         "suncatcher",
@@ -905,6 +1103,23 @@
         "stowed_l",
         "price_usd"
       ],
+      "provenance": {
+        "pflops_fp8": {
+          "status": "extrapolated",
+          "source": "ai_chips_2026",
+          "note": "1.84 POPS INT8, used as its FP8 rate."
+        },
+        "see": {
+          "status": "measured",
+          "source": "suncatcher",
+          "note": "Proton-beam tests of the TPU v6e (Project Suncatcher)."
+        },
+        "tid_tolerance_krad": {
+          "status": "measured",
+          "source": "suncatcher",
+          "note": "HBM errors from ~2 krad in the same proton tests."
+        }
+      },
       "sources": [
         "suncatcher",
         "ai_chips_2026",
@@ -940,6 +1155,28 @@
         "packing",
         "mode_length_exponent"
       ],
+      "provenance": {
+        "w_per_kg": {
+          "status": "extrapolated",
+          "source": "nasa_saw",
+          "note": "Wing-level W/kg of roll-out wings with silicon cells: the pairing at this scale has not flown."
+        },
+        "ref_wing_length_m": {
+          "status": "measured",
+          "source": "rosa_modal_2018",
+          "note": "The engine's length for the ROSA flight blanket (4.67 m x 1.67 m): the aspect-ratio-3 rectangle of the same area."
+        },
+        "ref_first_mode_hz": {
+          "status": "measured",
+          "source": "rosa_modal_2018",
+          "note": "First bending mode of the ROSA flight experiment on the ISS."
+        },
+        "mode_length_exponent": {
+          "status": "estimated",
+          "source": "iss_saw_modal_2010",
+          "note": "Fitted on two flown wings: ROSA 0.40 Hz at 4.83 m and the ISS 2A wing 0.060 Hz at ~31 m."
+        }
+      },
       "sources": [
         "nasa_saw",
         "rosa",
@@ -978,6 +1215,27 @@
         "packing",
         "mode_length_exponent"
       ],
+      "provenance": {
+        "efficiency": {
+          "status": "measured",
+          "source": "nasa_irosa"
+        },
+        "ref_wing_length_m": {
+          "status": "measured",
+          "source": "rosa_modal_2018",
+          "note": "The engine's length for the ROSA flight blanket (4.67 m x 1.67 m): the aspect-ratio-3 rectangle of the same area."
+        },
+        "ref_first_mode_hz": {
+          "status": "measured",
+          "source": "rosa_modal_2018",
+          "note": "First bending mode of the ROSA flight experiment on the ISS."
+        },
+        "mode_length_exponent": {
+          "status": "estimated",
+          "source": "iss_saw_modal_2010",
+          "note": "Fitted on two flown wings: ROSA 0.40 Hz at 4.83 m and the ISS 2A wing 0.060 Hz at ~31 m."
+        }
+      },
       "sources": [
         "nasa_saw",
         "rosa",
@@ -1011,6 +1269,18 @@
         "thickness_m",
         "aspect_ratio"
       ],
+      "provenance": {
+        "kg_per_m2": {
+          "status": "extrapolated",
+          "source": "turyshev",
+          "note": "The mass recent studies assume; flown ISS panels weigh 14.2 kg/m2."
+        },
+        "emissivity": {
+          "status": "measured",
+          "source": "nasa_atcs",
+          "note": "Typical of flown white and silvered radiator coatings."
+        }
+      },
       "sources": [
         "turyshev",
         "spacex_ai1",
@@ -1038,6 +1308,18 @@
         "aspect_ratio",
         "absorbed_w_m2_per_face"
       ],
+      "provenance": {
+        "kg_per_m2": {
+          "status": "measured",
+          "source": "nasa_atcs",
+          "note": "1,123 kg per 23.3 m x 3.4 m panel, deployment mechanism included."
+        },
+        "emissivity": {
+          "status": "measured",
+          "source": "nasa_atcs",
+          "note": "Typical of flown white and silvered radiator coatings."
+        }
+      },
       "sources": [
         "nasa_atcs"
       ],
@@ -1064,6 +1346,18 @@
         "absorbed_w_m2_per_face",
         "aspect_ratio"
       ],
+      "provenance": {
+        "kg_per_m2": {
+          "status": "speculative",
+          "source": "turyshev",
+          "note": "A design target (2-5 kg/m2): nothing comparable has been built."
+        },
+        "emissivity": {
+          "status": "measured",
+          "source": "nasa_atcs",
+          "note": "Typical of flown white and silvered radiator coatings."
+        }
+      },
       "sources": [
         "turyshev"
       ],
@@ -1090,6 +1384,18 @@
         "aspect_ratio",
         "body_area_factor"
       ],
+      "provenance": {
+        "kg_per_m2": {
+          "status": "estimated",
+          "source": "turyshev",
+          "note": "Study figure for body-mounted panels."
+        },
+        "emissivity": {
+          "status": "measured",
+          "source": "nasa_atcs",
+          "note": "Typical of flown white and silvered radiator coatings."
+        }
+      },
       "sources": [
         "turyshev"
       ],
@@ -1361,6 +1667,20 @@
       "approx": [
         "range_km"
       ],
+      "provenance": {
+        "gbps": {
+          "status": "measured",
+          "source": "tesat_scot80"
+        },
+        "power_w": {
+          "status": "measured",
+          "source": "tesat_scot80"
+        },
+        "mass_kg": {
+          "status": "measured",
+          "source": "tesat_scot80"
+        }
+      },
       "sources": [
         "tesat_scot80"
       ],
@@ -1392,6 +1712,13 @@
         "volume_l",
         "range_km"
       ],
+      "provenance": {
+        "gbps": {
+          "status": "announced",
+          "source": "starlink_tech",
+          "note": "SpaceX quotes up to 200 Gbit/s per link; modelled at 100."
+        }
+      },
       "sources": [
         "estimate",
         "starlink_tech"
@@ -1424,6 +1751,13 @@
         "volume_l",
         "range_km"
       ],
+      "provenance": {
+        "gbps": {
+          "status": "measured",
+          "source": "suncatcher",
+          "note": "Bench demonstration (1.6 Tbit/s per transceiver pair), not flown."
+        }
+      },
       "sources": [
         "suncatcher"
       ],
@@ -1525,6 +1859,18 @@
         "launches_per_year",
         "usd_per_kg"
       ],
+      "provenance": {
+        "payload_t": {
+          "status": "estimated",
+          "source": "spacex_f9",
+          "note": "22.8 t advertised expendable; ~17.5 t with booster recovery."
+        },
+        "usd_per_kg": {
+          "status": "estimated",
+          "source": "spaceflightnow_f9_price",
+          "note": "74 M USD list price (2026) / 17.5 t."
+        }
+      },
       "sources": [
         "spacex_f9",
         "spaceflightnow_f9_price"
@@ -1551,6 +1897,18 @@
         "usd_per_kg",
         "launches_per_year"
       ],
+      "provenance": {
+        "payload_t": {
+          "status": "announced",
+          "source": "spacex_starship",
+          "note": "SpaceX's stated V3 payload to low orbit."
+        },
+        "usd_per_kg": {
+          "status": "estimated",
+          "source": "estimate",
+          "note": "No price published: a 2026 estimate."
+        }
+      },
       "sources": [
         "spacex_starship",
         "starship_flight14"
@@ -1578,6 +1936,18 @@
         "usd_per_kg",
         "launches_per_year"
       ],
+      "provenance": {
+        "payload_t": {
+          "status": "announced",
+          "source": "spacex_starship",
+          "note": "Full-reuse target."
+        },
+        "usd_per_kg": {
+          "status": "speculative",
+          "source": "estimate",
+          "note": "No price published for full reuse."
+        }
+      },
       "sources": [
         "spacex_starship"
       ],
@@ -1604,6 +1974,22 @@
         "usd_per_kg",
         "launches_per_year"
       ],
+      "provenance": {
+        "payload_t": {
+          "status": "speculative",
+          "source": "bcg_2026"
+        },
+        "usd_per_kg": {
+          "status": "speculative",
+          "source": "bcg_2026",
+          "note": "The price at which studies find orbital compute competitive, not a quoted price."
+        },
+        "launches_per_year": {
+          "status": "speculative",
+          "source": "bcg_2026",
+          "note": "~180 Starship flights a year, as the same studies assume."
+        }
+      },
       "sources": [
         "bcg_2026"
       ],
@@ -1635,6 +2021,23 @@
       "diloco_efficiency",
       "diloco_replica_penalty"
     ],
+    "provenance": {
+      "diloco_efficiency": {
+        "status": "extrapolated",
+        "source": "diloco",
+        "note": "Measured on models of a few billion parameters; applied unchanged at frontier scale."
+      },
+      "diloco_replica_penalty": {
+        "status": "extrapolated",
+        "source": "diloco_scaling",
+        "note": "Fit of Charles et al. (2025) on a few replicas, extended to dozens."
+      },
+      "diloco_bits": {
+        "status": "measured",
+        "source": "streaming_diloco",
+        "note": "FP4 outer gradients without loss of quality (Streaming DiLoCo)."
+      }
+    },
     "sources": [
       "diloco",
       "streaming_diloco",
@@ -1658,6 +2061,18 @@
       "availability",
       "economic_life_years"
     ],
+    "provenance": {
+      "ground_usd_per_mw_20y": {
+        "status": "estimated",
+        "source": "bcg_2026",
+        "note": "Study estimate (230-300 M USD per MW over 20 years)."
+      },
+      "space_bcg_usd_per_mw_20y": {
+        "status": "estimated",
+        "source": "bcg_2026",
+        "note": "Study estimate (660-750 M USD per MW over 20 years)."
+      }
+    },
     "sources": [
       "bcg_2026",
       "estimate"
@@ -1688,6 +2103,18 @@
       "training",
       "environment"
     ],
+    "provenance": {
+      "environment": {
+        "status": "estimated",
+        "source": "irbem_ap8_ae8",
+        "note": "AP8/AE8 trapped-particle models run through IRBEM, dose behind aluminium (NIST ranges)."
+      },
+      "training.uecc_restart_fraction": {
+        "status": "estimated",
+        "source": "suncatcher",
+        "note": "Every uncorrectable HBM error counted as a crash: the decisive assumption, no flight data."
+      }
+    },
     "sources": [
       "irbem_ap8_ae8",
       "nist_star",
@@ -4162,6 +4589,13 @@
       "atomic_oxygen.film_um",
       "radiator_coating.sun_view_fraction"
     ],
+    "provenance": {
+      "gpu.failures_per_year": {
+        "status": "extrapolated",
+        "source": "llama3",
+        "note": "Ground interruption rates (Meta, Delta) and design assumptions in orbit; no flight measurement yet."
+      }
+    },
     "sources": [
       "turyshev_ops",
       "llama3",
@@ -4203,6 +4637,18 @@
       "min_eol_capacity",
       "max_latchup_per_gpu_year"
     ],
+    "provenance": {
+      "min_first_mode_hz": {
+        "status": "measured",
+        "source": "iss_saw_modal_2010",
+        "note": "Floor set at the ISS 2A wing's first mode measured in flight."
+      },
+      "max_solar_wings": {
+        "status": "measured",
+        "source": "iss_eps",
+        "note": "The ISS flies eight solar array wings, the most of any spacecraft."
+      }
+    },
     "sources": [
       "estimate",
       "iss_saw_modal_2010"
@@ -4962,6 +5408,13 @@
         "mfu",
         "fp4_fraction"
       ],
+      "provenance": {
+        "*": {
+          "status": "speculative",
+          "source": "epoch_gpt6",
+          "note": "OpenAI publishes no sizes: sized to Epoch AI's compute estimate for GPT-6. A hypothetical scenario."
+        }
+      },
       "sources": [
         "epoch_gpt6",
         "model_tracker"
@@ -4994,6 +5447,13 @@
         "mfu",
         "fp4_fraction"
       ],
+      "provenance": {
+        "*": {
+          "status": "speculative",
+          "source": "lifearchitect_fable5",
+          "note": "Anthropic publishes no sizes: ~6T MoE is a third-party estimate, the rest our assumptions. A hypothetical scenario."
+        }
+      },
       "sources": [
         "lifearchitect_fable5",
         "fable5_card",
@@ -5027,6 +5487,13 @@
         "mfu",
         "fp4_fraction"
       ],
+      "provenance": {
+        "*": {
+          "status": "speculative",
+          "source": "estimate",
+          "note": "A scenario one order of magnitude above the 2026 frontier."
+        }
+      },
       "sources": [
         "estimate",
         "epoch_gpt6"
@@ -5035,6 +5502,283 @@
       "kind": "training"
     }
   ],
+  "uncertainty": {
+    "$comment": "The most uncertain figures of the catalogue, as multipliers on its values (1 = the catalogue). Each knob scales its targets: `path` walks the catalogue (`list[]` = every item of a list, `*_suffix` = every key ending so, a number = an index), `op` multiplies by the knob (`mul`) or by its inverse (`div`). `low`-`high` is the plausible range today (sensitivity chart, Monte-Carlo), `slider` the Assumptions sheet's range. Monte-Carlo (MODEL.md §24): each knob is drawn log-triangular on [low, high] with its mode at 1 (the catalogue value is the most likely, the range bounds it); a modelling choice, not a fitted distribution. Knobs in a group share a latent normal factor: z = λ·g + √(1 − λ²)·e, so two knobs of a group correlate by λ₁λ₂. Ranges and loadings are this project's estimates (provenance: estimated).",
+    "distribution": "log_triangular",
+    "knobs": [
+      {
+        "id": "launch_price",
+        "en": "Launch price",
+        "fr": "Prix du lancement",
+        "low": 0.5,
+        "high": 1.5,
+        "slider": [
+          0.2,
+          2
+        ],
+        "note": "$ per kg to low orbit, every launcher.",
+        "note_fr": "$ par kg en orbite basse, tous lanceurs.",
+        "targets": [
+          {
+            "path": "launchers[].usd_per_kg",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "solar_w_per_kg",
+        "en": "Solar wing W/kg",
+        "fr": "W/kg des ailes solaires",
+        "low": 0.8,
+        "high": 1.3,
+        "slider": [
+          0.5,
+          2
+        ],
+        "note": "Power per kg of every solar wing.",
+        "note_fr": "Puissance par kg de chaque aile solaire.",
+        "targets": [
+          {
+            "path": "solar[].w_per_kg",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "wing_stiffness",
+        "en": "Wing stiffness",
+        "fr": "Rigidité des ailes",
+        "low": 0.7,
+        "high": 1.4,
+        "slider": [
+          0.4,
+          2.5
+        ],
+        "note": "First bending mode of a reference wing (the wall of a single satellite).",
+        "note_fr": "Premier mode de flexion d'une aile de référence (le mur d'un satellite seul).",
+        "targets": [
+          {
+            "path": "solar[].ref_first_mode_hz",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "stiffness_floor",
+        "en": "Wing stiffness floor",
+        "fr": "Plancher de rigidité des ailes",
+        "low": 0.5,
+        "high": 1.67,
+        "slider": [
+          0.15,
+          2
+        ],
+        "note": "Lowest first mode the attitude control accepts: 0.06 Hz is the ISS wings in flight; 0.03 Hz needs a control slower than anything flown, 0.1 Hz is the upper end NASA studies ask for.",
+        "note_fr": "Premier mode le plus bas que le contrôle d'attitude accepte : 0,06 Hz pour les ailes de l'ISS en vol ; 0,03 Hz demande un contrôle plus lent que tout ce qui a volé, 0,1 Hz est le haut de ce que demandent les études de la NASA.",
+        "targets": [
+          {
+            "path": "limits.min_first_mode_hz",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "radiator_mass",
+        "en": "Radiator kg/m²",
+        "fr": "kg/m² des radiateurs",
+        "low": 0.7,
+        "high": 1.5,
+        "slider": [
+          0.4,
+          2
+        ],
+        "note": "Areal mass of every radiator.",
+        "note_fr": "Masse surfacique de chaque radiateur.",
+        "targets": [
+          {
+            "path": "radiators[].kg_per_m2",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "gpu_price",
+        "en": "Accelerator price",
+        "fr": "Prix des accélérateurs",
+        "low": 0.7,
+        "high": 1.5,
+        "slider": [
+          0.3,
+          2
+        ],
+        "note": "Price of every GPU or TPU.",
+        "note_fr": "Prix de chaque GPU ou TPU.",
+        "targets": [
+          {
+            "path": "gpus[].price_usd",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "radiation_errors",
+        "en": "Radiation error rate",
+        "fr": "Taux d'erreurs dues aux radiations",
+        "low": 0.33,
+        "high": 3,
+        "slider": [
+          0.1,
+          5
+        ],
+        "note": "Crashes and memory errors per unit of dose (beam tests vary ~3× either way).",
+        "note_fr": "Plantages et erreurs mémoire par unité de dose (les tests en faisceau varient de ~3× dans les deux sens).",
+        "targets": [
+          {
+            "path": "gpus[].see.*_rad_per_event",
+            "op": "div"
+          }
+        ]
+      },
+      {
+        "id": "laser_rate",
+        "en": "Laser link rate",
+        "fr": "Débit des liens laser",
+        "low": 0.5,
+        "high": 2,
+        "slider": [
+          0.25,
+          4
+        ],
+        "note": "Gbit/s of every laser terminal (200 Gbit/s has been shown in orbit).",
+        "note_fr": "Gbit/s de chaque terminal laser (200 Gbit/s ont été montrés en orbite).",
+        "targets": [
+          {
+            "path": "isl_terminals[].gbps",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "mfu",
+        "en": "Training efficiency (MFU)",
+        "fr": "Efficacité d'entraînement (MFU)",
+        "low": 0.6,
+        "high": 1.2,
+        "slider": [
+          0.4,
+          1.4
+        ],
+        "note": "Share of peak FLOPS a training run uses (best 2026 runs 30–40 %).",
+        "note_fr": "Part des FLOPS de pointe qu'un entraînement utilise (meilleurs runs 2026 : 30–40 %).",
+        "targets": [
+          {
+            "path": "models[].mfu",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "absorbed_flux",
+        "en": "Sun and Earth glow on radiators",
+        "fr": "Soleil et Terre sur les radiateurs",
+        "low": 0.4,
+        "high": 1.1,
+        "slider": [
+          0.2,
+          1.5
+        ],
+        "note": "250 W/m² per face is a face looking at the Earth; a panel flown edge-on sees ~60-120 W/m².",
+        "note_fr": "250 W/m² par face, c'est une face tournée vers la Terre ; un panneau vu de profil en reçoit ~60-120 W/m².",
+        "targets": [
+          {
+            "path": "radiators[].absorbed_w_m2_per_face",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "gpu_failures",
+        "en": "GPU failure rate",
+        "fr": "Taux de panne des GPU",
+        "low": 0.75,
+        "high": 3,
+        "slider": [
+          0.25,
+          4
+        ],
+        "note": "Base failures per GPU-year: 3-12 %/yr scenario, nothing measured in orbit yet.",
+        "note_fr": "Pannes de base par GPU et par an : scénario 3-12 %/an, rien de mesuré en orbite.",
+        "targets": [
+          {
+            "path": "reliability.gpu.failures_per_year",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "atmosphere",
+        "en": "Air density",
+        "fr": "Densité de l'air",
+        "low": 0.1,
+        "high": 1.7,
+        "slider": [
+          0.05,
+          3
+        ],
+        "note": "Drag atmosphere: solar minimum (×0.1) to an extreme maximum (NRLMSIS 2.1).",
+        "note_fr": "Atmosphère de traînée : minimum solaire (×0,1) à un maximum extrême (NRLMSIS 2.1).",
+        "targets": [
+          {
+            "path": "physics.atmosphere.points[].1",
+            "op": "mul"
+          }
+        ]
+      },
+      {
+        "id": "debris_flux",
+        "en": "Debris flux",
+        "fr": "Flux de débris",
+        "low": 0.33,
+        "high": 3,
+        "slider": [
+          0.2,
+          5
+        ],
+        "note": "Untracked debris per km² per year (models agree to ~3×).",
+        "note_fr": "Débris non suivis par km² et par an (les modèles concordent à ~3×).",
+        "targets": [
+          {
+            "path": "physics.debris_flux_1_10cm_per_km2_yr.points[].1",
+            "op": "mul"
+          }
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "orbit_hardware",
+        "en": "How electronics fare in orbit",
+        "fr": "Comment l'électronique tient en orbite",
+        "about": "Radiation error rates and base GPU failures are both unmeasured for data-centre GPUs in orbit; the same unknowns (parts quality, shielding, thermal stress) push both the same way.",
+        "about_fr": "Les taux d'erreurs dues aux radiations et les pannes de base des GPU ne sont mesurés ni l'un ni l'autre pour des GPU de data center en orbite ; les mêmes inconnues (qualité des pièces, blindage, contraintes thermiques) les poussent dans le même sens.",
+        "loadings": {
+          "radiation_errors": 0.7,
+          "gpu_failures": 0.7
+        }
+      },
+      {
+        "id": "solar_activity",
+        "en": "Solar activity",
+        "fr": "Activité solaire",
+        "about": "A strong solar cycle heats and inflates the upper atmosphere (more drag) and, by that drag, clears small debris faster (less flux).",
+        "about_fr": "Un cycle solaire fort chauffe et gonfle la haute atmosphère (plus de traînée) et, par cette traînée, nettoie plus vite les petits débris (moins de flux).",
+        "loadings": {
+          "atmosphere": 0.8,
+          "debris_flux": -0.4
+        }
+      }
+    ]
+  },
   "rules": {
     "$comment": "Rules shared by both engines and all three searches (grid, NSGA-II in TypeScript and in Python): which parts a readiness mode allows, and which limits block a design in each verdict mode. A limit marked `cap` is a count allowed up to its value (8 wings): reaching it is allowed and is not 'near a limit', so it sorts below the others until it is exceeded.",
     "readiness": {
@@ -5264,6 +6008,67 @@
         "why": "The cost is already spread over the economic life only: flying longer is allowed and shown as a marker.",
         "why_fr": "Le coût est déjà réparti sur la seule vie économique : voler plus longtemps est permis et affiché comme repère."
       }
+    },
+    "provenance": {
+      "$comment": "Where each value comes from (one status per value). Resolution, first match wins: (1) a value of a custom part: the visitor's own figure (`custom`); (2) an explicit entry in the `provenance` map of the value's part or of an enclosing block (exact field, else the longest dotted prefix, else '*'), innermost first; (3) a field (or prefix) in `approx`: estimated; (4) the part's evidence status (`by_evidence`); (5) the catalogue section (`by_section`); (6) `fallback`. Explicit entries give their source (a key of `sources`) and date; otherwise the part's own sources apply. Fields in `skip` are labels, not values.",
+      "order": [
+        "measured",
+        "announced",
+        "extrapolated",
+        "estimated",
+        "speculative"
+      ],
+      "statuses": {
+        "measured": {
+          "en": "Measured",
+          "fr": "Mesuré",
+          "about": "Read from a datasheet, a test or a flight of hardware that exists, or a measured physical constant.",
+          "about_fr": "Lu sur une fiche technique, un essai ou un vol d'un matériel qui existe, ou constante physique mesurée."
+        },
+        "announced": {
+          "en": "Announced",
+          "fr": "Annoncé",
+          "about": "Published by the maker for a product or a flight not yet delivered or checked by others.",
+          "about_fr": "Publié par le fabricant pour un produit ou un vol pas encore livré ni vérifié par d'autres."
+        },
+        "extrapolated": {
+          "en": "Extrapolated",
+          "fr": "Extrapolé",
+          "about": "Derived from measurements of a related item, or scaled beyond what was measured.",
+          "about_fr": "Tiré de mesures sur un objet voisin, ou étendu au-delà de ce qui a été mesuré."
+        },
+        "estimated": {
+          "en": "Estimated",
+          "fr": "Estimé",
+          "about": "An estimate or a model output when nothing better is published (see the note).",
+          "about_fr": "Une estimation ou une sortie de modèle quand rien de mieux n'est publié (voir la note)."
+        },
+        "speculative": {
+          "en": "Speculative",
+          "fr": "Spéculatif",
+          "about": "A scenario or a target with no product or measurement behind it.",
+          "about_fr": "Un scénario ou un objectif sans produit ni mesure derrière."
+        }
+      },
+      "approx": "estimated",
+      "custom": "estimated",
+      "by_evidence": {
+        "flown": "measured",
+        "qualified": "measured",
+        "ground": "measured",
+        "announced": "announced",
+        "concept": "extrapolated"
+      },
+      "by_section": {
+        "physics": "measured",
+        "models": "announced"
+      },
+      "fallback": "estimated",
+      "skip": [
+        "year",
+        "trl",
+        "slider"
+      ]
     }
   }
 }

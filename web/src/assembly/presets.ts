@@ -17,7 +17,7 @@ const preset = (id: string, name: [string, string], blurb: [string, string], rec
 
 export const ASSEMBLY_PRESETS: AssemblyPreset[] = [
   preset("distributed", ["Specialised modules, interleaved", "Modules spécialisés, alternés"],
-    ["Each compute module berths across from a radiator segment, next to a power segment, so cables and cooling lines stay short.", "Chaque module de calcul s'amarre en face d'un segment de radiateurs, à côté d'un segment d'énergie : câbles et tuyaux restent courts."],
+    ["Each compute module berths across from a radiator segment, next to its power segments, so cables and cooling lines stay short.", "Chaque module de calcul s'amarre en face d'un segment de radiateurs, à côté de ses segments d'énergie : câbles et tuyaux restent courts."],
     { layout: "interleaved", count: 4, gpus: 300, cell: "ref_100kw" }, "Interleaved"),
   preset("centralised", ["Specialised modules, grouped by kind", "Modules spécialisés, groupés par type"],
     ["All power at one end, radiators at the other: every megawatt and every kilowatt of heat crosses the station.", "Toute l'énergie à un bout, les radiateurs à l'autre : chaque mégawatt et chaque kilowatt de chaleur traverse la station."],

@@ -2,8 +2,9 @@
 // and `npm run figures` writes them into README.md and docs/MODEL.md so the text never drifts from the model.
 import { catalog, presets } from "../engine/catalog";
 import { evaluateScenario, firstHardWall, scalingWalls } from "../engine/scenario";
-import { designScenario, paretoMode, type ParetoData } from "../components/pareto";
-import type { ReadinessMode, VerdictMode } from "../engine/types";
+import { designScenario, paretoMode, robustDesign, type ParetoData, type RobustEntry } from "../components/pareto";
+import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
+import { MC_PROBS, monteCarlo } from "../engine/montecarlo";
 
 export const WALL_IDS = ["station_mass", "radiation_restarts", "station_debris", "station_span"] as const;
 export const LOW_KM = 420;
@@ -101,5 +102,46 @@ export function noteFigures(highKm = 800) {
     wasteLow: waste(LOW_KM),
     highKm,
     lowKm: LOW_KM,
+  };
+}
+
+// ---- Ranges under the documented uncertainties (Monte-Carlo, MODEL.md §24) -----------------------
+/** Draws and seed of every range quoted on the landing page and in the docs. */
+export const RANGE_N = 500;
+export const RANGE_SEED = 1;
+
+/** P5/P50/P95 of training days and cost, and the share of draws that pass and finish within `deadline`. */
+export function rangeOf(sc: Scenario, deadline: number | null = null, mode: VerdictMode = "beyond_heritage") {
+  const { summary: s } = monteCarlo(sc, catalog, { n: RANGE_N, seed: RANGE_SEED, deadline, mode });
+  const q = (k: "train_days" | "cost_usd", p: number) => s.quantiles[k][MC_PROBS.indexOf(p)];
+  return {
+    days: [q("train_days", 0.05), q("train_days", 0.5), q("train_days", 0.95)] as (number | null)[],
+    costB: [q("cost_usd", 0.05), q("cost_usd", 0.5), q("cost_usd", 0.95)].map((x) => (x === null ? null : x / 1e9)),
+    success: s.success,
+    daysDrivers: s.drivers.train_days,
+    costDrivers: s.drivers.cost_usd,
+    summary: s,
+  };
+}
+
+/** The robust pick for a deadline (robust.py, MODEL.md §25): the cheapest design that finishes in time in at least
+ *  `threshold` of the shared draws. `robust` is null when no design or margin variant gets there; `best` then says how close. */
+export function robustPick(d: ParetoData, days: number, readiness: ReadinessMode = d.default_readiness, mode: VerdictMode = "beyond_heritage") {
+  const m = paretoMode(d, mode, readiness);
+  const p = m.robust?.picks.find((x) => x.days === days);
+  if (!m.robust || !p) return null;
+  const at = (e: RobustEntry | null) => {
+    const des = e && robustDesign(m, e.index);
+    if (!e || !des) return null;
+    const sc = designScenario(d, des);
+    const r = evaluateScenario(sc, catalog);
+    return { sc, success: e.success, p50Days: e.p50_days, nodes: r.fleet.nodes, nodeMw: r.node.power_kw / 1000, days: r.workload.train_days ?? NaN, costB: r.cost_usd.total / 1e9 };
+  };
+  return {
+    threshold: m.robust.threshold,
+    n: m.robust.n,
+    centralSuccess: p.central.success,
+    robust: at(p.robust),
+    best: p.why_none?.best_success ?? null,
   };
 }

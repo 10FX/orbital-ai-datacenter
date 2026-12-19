@@ -39,8 +39,53 @@ export interface Mode {
   designs: Design[];
   highlights: { label: string; index: number }[];
   history: { generation: number; hypervolume: number }[];
+  /** How each design holds up under the documented uncertainties (engine/src/orbitalsim/robust.py, MODEL.md §25). */
+  robust?: Robust;
 }
+/** One design's outcome under the shared Monte-Carlo draws. */
+export interface RobustEntry {
+  /** Index in designs, or designs.length + i for variants[i]. */
+  index: number;
+  /** Share of draws feasible under the study's verdict and done within the deadline. */
+  success: number;
+  p50_days: number | null;
+  p90_days: number | null;
+  p50_cost_busd?: number | null;
+  p90_cost_busd?: number | null;
+}
+export interface RobustPick {
+  days: number;
+  central: RobustEntry;
+  /** Cheapest design reaching `threshold`, null when none does. */
+  robust: RobustEntry | null;
+  /** Cheapest design reaching `middle`. */
+  middle: RobustEntry | null;
+  why_none?: { best_success: number; late: number; blocked_by: { id: string; share: number }[] };
+}
+export interface Robust {
+  threshold: number;
+  middle: number;
+  n: number;
+  seed: number;
+  deadlines: number[];
+  picks: RobustPick[];
+  evaluated_variants: number;
+  /** Margin variants of the central picks (more spares, more nodes...), same shape as designs. */
+  variants: Design[];
+  /** Per design then variant: success per deadline. */
+  success: number[][];
+  /** Per design then variant: P50 and P90 training days. */
+  days: (number | null)[][];
+  cost_busd: (number | null)[][];
+}
+/** A design of a study by robust index (designs, then the margin variants). */
+export const robustDesign = (m: Mode, index: number): Design | undefined =>
+  index < m.designs.length ? m.designs[index] : m.robust?.variants[index - m.designs.length];
 export interface ParetoData {
+  /** What the study was computed with (orbitalsim/version.py); older files carry the version only. */
+  catalog_version?: string;
+  catalog_fingerprint?: string;
+  engine_version?: string;
   base_preset: string;
   workload: { id: string; name: string };
   budget_busd: number;

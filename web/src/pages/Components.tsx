@@ -9,6 +9,8 @@ import { noteOf } from "../i18n/notes";
 import { tr } from "../i18n/tr";
 import { CATEGORIES, GROUPS, SYSTEMS, type Category, type Group, type Item } from "./componentSpecs";
 import { heritageOf, MaturityBlock, MaturityTag, SourceList, STATUS_ORDER, statusLabel } from "./Maturity";
+import { ProvLegend, ProvSource, ProvTag, provLabel, valueProvenance } from "./ProvenanceTag";
+import { provenanceCounts } from "../engine/provenance";
 import type { Evidence } from "../engine/types";
 import "../app/app.css";
 import "./components.css";
@@ -16,12 +18,13 @@ import { BenchLines, COMPONENT_BENCH, benchesFor, gapText } from "../validation/
 
 type Open = { cat: Category; item: Item } | null;
 
-function Approx({ on }: { on: boolean }) {
-  return on ? <span className="approx" title={tr("Estimate", "Estimation")}>≈</span> : null;
+/** "≈" on a card value that is estimated or speculative; the sheet names the status of every value. */
+function Approx({ cat, item, k }: { cat: Category; item: Item; k: string }) {
+  const p = valueProvenance(`${cat.list}.${item.id}`, item, k);
+  return p && (p.status === "estimated" || p.status === "speculative") ? <span className="approx">≈</span> : null;
 }
 
 function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => void }) {
-  const ax = new Set(item.approx ?? []);
   return (
     <motion.button layout className="ccard" onClick={onOpen} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
       <div className="ccard-top">
@@ -29,7 +32,7 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
         {item.custom ? <span className="mtag s-custom"><i aria-hidden />{tr("Custom", "Sur mesure")}</span> : <MaturityTag e={item.evidence} />}
       </div>
       <div className="ccard-head num">
-        <Approx on={ax.has(cat.headline.key)} />
+        <Approx cat={cat} item={item} k={cat.headline.key} />
         {cat.headline.show(item)}
         <span className="ccard-head-l">{cat.headline.label()}</span>
       </div>
@@ -37,7 +40,7 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
         {cat.card.map((fd) => (
           <div key={fd.key}>
             <span className="num">
-              <Approx on={ax.has(fd.key)} />
+              <Approx cat={cat} item={item} k={fd.key} />
               {fd.show(item)}
             </span>
             <span className="l">{fd.label()}</span>
@@ -59,6 +62,8 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
 
 function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   const [sure, setSure] = useState(false);
+  // Provenance of each listed value (null for text and for fields the engine computes).
+  const prov = open ? open.cat.fields.map((fd) => valueProvenance(`${open.cat.list}.${open.item.id}`, open.item, fd.key)) : [];
   useEffect(() => setSure(false), [open]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -105,13 +110,14 @@ function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () =>
               </div>
             ) : null}
             <dl className="sheet-list">
-              {open.cat.fields.map((fd) => (
+              {open.cat.fields.map((fd, i) => (
                 <div key={fd.key}>
                   <dt>{fd.label()}</dt>
                   <dd className="num">
-                    <Approx on={(open.item.approx ?? []).includes(fd.key)} />
+                    {prov[i] ? <ProvTag s={prov[i].status} /> : null}
                     {fd.show(open.item)}
                   </dd>
+                  <ProvSource p={prov[i]} />
                 </div>
               ))}
               {(open.cat.derived ?? []).map((fd) => (
@@ -122,11 +128,7 @@ function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () =>
               ))}
             </dl>
             {noteOf(open.item) ? <p className="sheet-note">{noteOf(open.item)}</p> : null}
-            {(open.item.approx ?? []).length ? (
-              <p className="sheet-approx">
-                <span className="approx">≈</span> {tr("Estimated, not published by the maker.", "Estimation, non publiée par le fabricant.")}
-              </p>
-            ) : null}
+            <ProvLegend ps={prov} custom={!!open.item.custom} sourced={(open.item.sources ?? []).some((s) => catalog.sources[s])} />
             <SourceList ids={open.item.sources} />
           </motion.aside>
         </motion.div>
@@ -172,6 +174,7 @@ export default function Components() {
     const parts = [...CATEGORIES.flatMap((c) => c.items()), ...SYSTEMS().map((x) => x.data)].map((it) => it.evidence).filter((e): e is Evidence => !!e);
     return STATUS_ORDER.map((st) => ({ st, n: parts.filter((e) => e.status === st).length })).filter((x) => x.n > 0);
   }, [version]);
+  const valueCounts = useMemo(() => provenanceCounts(catalog).filter((x) => x.n > 0), [version]);
   const cats = CATEGORIES.filter((c) => group === "all" || c.group === group);
   const systems = SYSTEMS().filter((s) => group === "all" || s.group === group);
 
@@ -199,6 +202,19 @@ export default function Components() {
               {tr("How the engine compares with real spacecraft", "Le moteur face aux vrais engins")} →
             </a>
           </div>
+          <div className="readiness prov-row" aria-label={tr("Where the catalogue values come from", "D'où viennent les valeurs du catalogue")}>
+            <span className="prov-row-l">{tr("Every value in the catalogue", "Chaque valeur du catalogue")}</span>
+            {valueCounts.map(({ status, n }) => (
+              <span key={status} className={`mtag p-${status}`}>
+                <i aria-hidden />
+                {provLabel(status)}
+                <b className="num">{n}</b>
+              </span>
+            ))}
+          </div>
+          <p className="prov-hint">
+            <span className="approx">≈</span> {tr("on a card: an estimated or speculative value. Open a part for the status and source of each value.", "sur une carte : une valeur estimée ou spéculative. Ouvrez une pièce pour le statut et la source de chaque valeur.")}
+          </p>
         </div>
         <div ref={chipsAt} aria-hidden />
         <div className="chips" role="tablist">
@@ -245,12 +261,19 @@ export default function Components() {
                     <MaturityTag e={s.data.evidence} />
                   </div>
                   <dl className="sys-list">
-                    {s.fields.map((fd) => (
-                      <div key={fd.key}>
-                        <dt>{fd.label()}</dt>
-                        <dd className="num">{fd.show(s.data)}</dd>
-                      </div>
-                    ))}
+                    {s.fields.map((fd) => {
+                      const p = valueProvenance(s.id, s.data, fd.key);
+                      return (
+                        <div key={fd.key}>
+                          <dt>{fd.label()}</dt>
+                          <dd className="num">
+                            {p ? <ProvTag s={p.status} /> : null}
+                            {fd.show(s.data)}
+                          </dd>
+                          <ProvSource p={p} />
+                        </div>
+                      );
+                    })}
                   </dl>
                   {s.data.evidence ? <p className="sys-heritage">{heritageOf(s.data.evidence)}</p> : null}
                 </div>

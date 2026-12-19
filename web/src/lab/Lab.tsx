@@ -25,7 +25,9 @@ import { assemblyReason, MAX_WINGS, stationFromScenario, stiffnessAtMaxWings } f
 import { fmt, power } from "../format";
 import { flatten, LaunchBadge } from "../app/launch";
 import { useModel } from "../app/model";
-import { exportCsv, exportJson, importJson } from "../app/exportDesign";
+import { exportCsv, exportJson, readDesignFile } from "../app/exportDesign";
+import CatalogDrift from "../app/CatalogDrift";
+import { readShareHash, shareHash, sharePayload } from "../app/share";
 
 const Station3D = lazy(() => import("../assembly/Station3D"));
 
@@ -45,6 +47,9 @@ function hasWebGL(): boolean {
   }
 }
 
+/** Parallel trusses drawn in 3D at most (the rest are identical; the caption gives the count). */
+const MAX_DRAWN = 12;
+
 /** Old `?mode=assembly` / `#a=` links: open a design big enough to be assembled. */
 function bigStation(): Scenario {
   const sc = structuredClone(presets.find((p) => p.id === "ref_100kw") ?? presets[0]);
@@ -54,13 +59,7 @@ function bigStation(): Scenario {
 }
 
 function fromHash(): Scenario | null {
-  try {
-    const h = window.location.hash.slice(1);
-    if (!h.startsWith("s=")) return null;
-    return JSON.parse(decodeURIComponent(atob(h.slice(2)))) as Scenario;
-  } catch {
-    return null;
-  }
+  return readShareHash(window.location.hash)?.scenario ?? null;
 }
 
 
@@ -133,6 +132,8 @@ export default function Lab() {
   }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importErr, setImportErr] = useState(false);
+  // Fingerprint of the catalogue a shared link or an imported file was computed with (one line if it differs).
+  const [drift, setDrift] = useState<string | null>(() => readShareHash(window.location.hash)?.fingerprint ?? null);
 
   // The model to train is one choice for the whole site (header). A shared link brings its own.
   const [model, setModel] = useModel();
@@ -197,14 +198,13 @@ export default function Lab() {
       if (view === "pareto") history.replaceState(null, "", `/optimiser${window.location.search}`);
       return;
     }
-    const enc = btoa(encodeURIComponent(JSON.stringify(scenario)));
     const q = new URLSearchParams(window.location.search);
     q.delete("preset");
     q.delete("view");
     q.delete("mode");
     const qs = q.toString();
     const path = view === "globe" ? "/orbit" : "/station";
-    const hash = view === "satellite" && !building ? "" : `#s=${enc}`;
+    const hash = view === "satellite" && !building ? "" : shareHash(scenario);
     history.replaceState(null, "", `${path}${qs ? `?${qs}` : ""}${hash}`);
   };
   useEffect(() => {
@@ -230,7 +230,8 @@ export default function Lab() {
   const built = useMemo(() => (assemblyReason(deferredResult, deferred.satellite.solar_wings, deferred.satellite.solar) ? stationFromScenario(deferred, catalog) : null), [deferred, deferredResult]);
   const assembling = stationVisible && !!reason && !!built;
   // Stable between renders, so hovering the station does not rebuild its 3D tree.
-  const builtMore = useMemo(() => (built ? built.trusses.slice(1).map((a, i) => ({ a, r: built.results[i + 1] })) : []), [built]);
+  // Dozens of identical trusses would only slow the 3D down: draw the first MAX_DRAWN, the caption says how many.
+  const builtMore = useMemo(() => (built ? built.trusses.slice(1, MAX_DRAWN).map((a, i) => ({ a, r: built.results[i + 1] })) : []), [built]);
   const why = reason
     ? reason.id === "launch_mass" || reason.id === "launch_volume"
       ? tr(`Too big for one launch (${fmt(reason.ratio, 1)}× a ${launcherName(scenario)}): it is assembled in orbit.`, `Trop gros pour un seul lancement (${fmt(reason.ratio, 1)}× un ${launcherName(scenario)}) : il est assemblé en orbite.`)
@@ -240,11 +241,20 @@ export default function Lab() {
   const wingsNote = pw && built
     ? tr(` Each power segment opens ${built.wings} solar wings of ${fmt(pw.wing_len_m, 0)} m.`, ` Chaque segment énergie déploie ${built.wings} ailes solaires de ${fmt(pw.wing_len_m, 0)} m.`)
     : "";
+  const nT = built?.trusses.length ?? 0;
+  const drawn = nT > MAX_DRAWN ? tr(` (${MAX_DRAWN} drawn)`, ` (${MAX_DRAWN} dessinées)`) : "";
+  const segs = built && built.powerPerModule > 1
+    ? tr(`${built.powerPerModule} power segments and a radiator segment`, `${built.powerPerModule} segments énergie et un segment radiateurs`)
+    : tr("its power and radiator segments", "ses segments énergie et radiateurs");
+  const cooler = built && built.radiatorK < scenario.satellite.radiator_temp_k - 0.5
+    ? tr(` Radiators at ${fmt(built.radiatorK, 0)} K instead of ${fmt(scenario.satellite.radiator_temp_k, 0)} K: the fluid line to them warms by ${fmt(catalog.assembly.fluid_lines.delta_t_k, 0)} K.`,
+        ` Radiateurs à ${fmt(built.radiatorK, 0)} K au lieu de ${fmt(scenario.satellite.radiator_temp_k, 0)} K : la ligne de fluide qui y mène s'échauffe de ${fmt(catalog.assembly.fluid_lines.delta_t_k, 0)} K.`)
+    : "";
   const how = built
     ? tr(
-        `${built.computeModules} compute modules of ${built.gpusPerModule} GPUs, each with its power and radiator segments, on ${built.trusses.length === 1 ? "one truss" : `${built.trusses.length} parallel trusses`}.`,
-        `${built.computeModules} modules de calcul de ${built.gpusPerModule} GPU, chacun avec ses segments énergie et radiateurs, sur ${built.trusses.length === 1 ? "une poutre" : `${built.trusses.length} poutres parallèles`}.`,
-      ) + wingsNote
+        `${built.computeModules} compute modules of ${built.gpusPerModule} GPUs, each with ${segs}, on ${nT === 1 ? "one truss" : `${nT} parallel trusses${drawn}`}.`,
+        `${built.computeModules} modules de calcul de ${built.gpusPerModule} GPU, chacun avec ${segs}, sur ${nT === 1 ? "une poutre" : `${nT} poutres parallèles${drawn}`}.`,
+      ) + wingsNote + cooler
     : null;
 
   const builderTop = (
@@ -289,9 +299,11 @@ export default function Lab() {
           e.target.value = "";
           if (!f) return;
           try {
-            const sc = await importJson(f);
+            const file = await readDesignFile(f);
+            const sc = file.scenario;
             edit(flatten(sc));
             if (sc.workload) setModel(sc.workload);
+            setDrift(file.stamp?.catalog.fingerprint ?? null);
             setImportErr(false);
           } catch {
             setImportErr(true);
@@ -299,7 +311,8 @@ export default function Lab() {
         }} />
       </div>
       {importErr ? <p className="bld-err">{tr("That file is not a design exported from this site.", "Ce fichier n'est pas un design exporté depuis ce site.")}</p> : null}
-      <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${btoa(encodeURIComponent(JSON.stringify(scenario)))}`}
+      <CatalogDrift fingerprint={drift} className="muted bld-drift" />
+      <a className="btn btn-primary btn-sm bld-test" href={`/orbit#add=${sharePayload(scenario)}`}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();

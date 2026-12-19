@@ -11,7 +11,7 @@ import { editFields, getPath, setPath } from "./customFields";
 
 export type Editing = { cat: Category; item: Item | null } | null;
 
-const BOOK = ["approx", "sources", "notes", "evidence"];
+const BOOK = ["approx", "sources", "notes", "evidence", "provenance"];
 
 /** Rounds away float noise from the % conversion without losing precision the user typed. */
 const shown = (v: unknown, scale: number) => (typeof v === "number" ? String(Number((v * scale).toPrecision(10))) : String(v ?? ""));

@@ -30,6 +30,7 @@ import "./orbit.css";
 import { useModel } from "../app/model";
 import { loadPareto } from "../components/pareto";
 import { frontPick } from "../site/figures";
+import { readSharePayload, shareHash } from "../app/share";
 
 /** "Too many GPUs dead" -> "too many GPUs dead" (acronyms kept). */
 const lowerFirst = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
@@ -79,7 +80,7 @@ function load(seed: Scenario): { st: State; added: string | null; fresh?: boolea
   }
   if (h.startsWith("add=") || (send && st)) {
     try {
-      const sc = h.startsWith("add=") ? dec<Scenario>(h.slice(4)) : seed;
+      const sc = h.startsWith("add=") ? (readSharePayload(h.slice(4))?.scenario ?? dec<Scenario>(h.slice(4))) : seed;
       const base = st ?? { groups: [], model: sc.workload };
       const { name, auto } = nameFor(sc);
       const g: Group = { ...newGroup(sc, name, base.groups.length), auto };
@@ -231,7 +232,7 @@ function Settings({ g, r, onChange }: { g: Group; r?: ScenarioResult; onChange: 
       <div className="og-set-h">{tr("Position against the other groups", "Position face aux autres groupes")}</div>
       <Slider label={tr("Along the orbit", "Le long de l'orbite")} unit="°" value={g.phaseDeg} min={0} max={359} onChange={(v) => onChange({ ...g, phaseDeg: v })} />
       <Slider label={tr("Plane rotation", "Rotation du plan")} unit="°" value={g.raanOffsetDeg} min={-180} max={180} onChange={(v) => onChange({ ...g, raanOffsetDeg: v })} />
-      <a className="og-open" href={`/station#s=${enc(sc)}`}>{tr("Open in Satellites", "Ouvrir dans Satellites")} →</a>
+      <a className="og-open" href={`/station${shareHash(sc)}`}>{tr("Open in Satellites", "Ouvrir dans Satellites")} →</a>
     </div>
   );
 }

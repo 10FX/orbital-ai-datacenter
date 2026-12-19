@@ -3,8 +3,9 @@ import { catalog } from "../engine/catalog";
 import type { ReadinessMode, Scenario, VerdictMode } from "../engine/types";
 import { busd, fmt } from "../format";
 import Seg from "../ui/Seg";
-import { designScenario, loadPareto, noteFacts, paretoMode, paretoReadiness, type ParetoData } from "./pareto";
+import { designScenario, loadPareto, noteFacts, paretoMode, paretoReadiness, robustDesign, type ParetoData } from "./pareto";
 import { noteFigures } from "../site/figures";
+import CatalogDrift from "../app/CatalogDrift";
 import { getLang, rich, t } from "../i18n";
 import { archetype, highlightLabel, itemName, paretoLimit } from "../i18n/domain";
 
@@ -78,6 +79,7 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
           <h2>{t.pareto.title}</h2>
           <p className="muted">{t.pareto.intro(data.algorithm.name, fmt(m.evaluations, 0), busd(data.budget_busd, 0), data.deploy_years, readyLabel(ready).toLowerCase())}</p>
           <p className="muted">{fr ? catalog.rules.readiness.modes[ready].about_fr : catalog.rules.readiness.modes[ready].about}</p>
+          <CatalogDrift fingerprint={data.catalog_fingerprint} version={data.catalog_version} />
         </div>
         <div className="pareto-segs">
           <Seg<ReadinessMode>
@@ -213,6 +215,31 @@ export default function ParetoView({ onLoad }: { onLoad: (sc: Scenario) => void 
               );
             })}
           </div>
+
+          {m.robust ? (
+            <div className="pcard">
+              <h3>
+                <span>{t.pareto.robustTitle}</span>
+              </h3>
+              <div className="hint">{t.pareto.robustDraws(m.robust.n, fmt(100 * m.robust.threshold, 0))}</div>
+              {m.robust.picks.map((p) => {
+                const r = p.robust && robustDesign(m, p.robust.index);
+                return (
+                  <div key={p.days} className="robust-row">
+                    <div className="muted">{t.pareto.robustCentral(p.days, fmt(100 * p.central.success, 0))}</div>
+                    {r && p.robust ? (
+                      <button className="preset" onClick={() => onLoad(designScenario(data, r))}>
+                        {t.pareto.robustLine(r.nodes, fmt(r.node_mw, 1), fmt(100 * p.robust.success, 0), busd(r.cost_busd))}
+                      </button>
+                    ) : (
+                      <div>{t.pareto.robustNone(fmt(100 * (p.why_none?.best_success ?? 0), 0))}</div>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="hint">{t.pareto.robustNote}</div>
+            </div>
+          ) : null}
 
           <div className="pcard">
             <h3>

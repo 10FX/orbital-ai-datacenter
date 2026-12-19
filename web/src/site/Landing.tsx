@@ -4,7 +4,8 @@ import { catalog, presets, projects } from "../engine/catalog";
 import { evaluateScenario } from "../engine/scenario";
 import { scenarioReadiness, type PartReadiness } from "../engine/rules";
 import type { Scenario } from "../engine/types";
-import { LOW_KM, WALL_IDS, frontPick, keyFigures, wallsAt } from "./figures";
+import { LOW_KM, WALL_IDS, frontPick, keyFigures, rangeOf, robustPick, wallsAt } from "./figures";
+import { shareHash } from "../app/share";
 import { busd, fmt } from "../format";
 import { loadPareto, type ParetoData } from "../components/pareto";
 import Logo from "../ui/Logo";
@@ -71,7 +72,18 @@ function answerFigures(d: ParetoData) {
   const short = (x: PartReadiness) => itemName({ id: x.id, name: x.name }).replace(/\s*\(.*\)$/, "");
   const notFlown = [...new Set(ready.parts.filter((p) => p.mode !== "flown").map(short))];
   const names = notFlown.length > 3 ? `${notFlown.slice(0, 3).join(", ")}…` : notFlown.join(", ");
-  return { ...a, parts: t.answer.parts(ready.mode, names), href: `/station#s=${btoa(encodeURIComponent(JSON.stringify(a.sc)))}` };
+  return { ...a, parts: t.answer.parts(ready.mode, names), href: `/station${shareHash(a.sc)}`, robust: robustPick(d, 60) };
+}
+
+/** The plausible range of the 60-day pick under the documented uncertainties, computed after first paint. */
+function useRange(a: Answer) {
+  const [r, setR] = useState<ReturnType<typeof rangeOf> | null>(null);
+  useEffect(() => {
+    if (!a) return;
+    const id = setTimeout(() => setR(rangeOf(a.sc, 60)), 60);
+    return () => clearTimeout(id);
+  }, [a]);
+  return r;
 }
 type Answer = ReturnType<typeof answerFigures>;
 
@@ -466,7 +478,10 @@ function Findings({ f }: { f: Figures }) {
   );
 }
 
+const RANGE_LABEL = () => tr("500 draws, seed 1", "500 tirages, graine 1");
+
 function AnswerSection({ a }: { a: Answer }) {
+  const range = useRange(a);
   if (!a) return <section className="section answer" id="answer" style={{ minHeight: "80vh" }} />;
   const stats: [ReactNode, string][] = [
     [<><CountUp value={a.days} format={(v) => fmt(v, 0)} /> {t.hero.days}</>, t.answer.stats[0]],
@@ -501,6 +516,44 @@ function AnswerSection({ a }: { a: Answer }) {
             </div>
           </div>
         </Reveal>
+        <p className="answer-range">
+          {range ? (
+            <>
+              {tr("Under the documented uncertainties", "Sous les incertitudes documentées")} ({RANGE_LABEL()}):{" "}
+              <b className="num">
+                {fmt(range.days[0] ?? NaN, 0)}–{range.days[2] === null ? "∞" : fmt(range.days[2], 0)} {t.hero.days}
+              </b>{" "}
+              ({tr("median", "médiane")} {range.days[1] === null ? "∞" : fmt(range.days[1], 0)}),{" "}
+              <b className="num">
+                {busd(range.costB[0] ?? NaN)}–{busd(range.costB[2] ?? NaN)}
+              </b>
+              .{" "}
+              {tr(
+                `It finishes within 60 days in ${fmt(100 * range.success, 0)} % of the draws: the pick is sized on central values, so it sits right on the deadline.`,
+                `Il finit en 60 jours dans ${fmt(100 * range.success, 0)} % des tirages : le choix est dimensionné sur les valeurs centrales, il est donc pile sur l’échéance.`,
+              )}
+              {a.robust?.robust ? (
+                <>
+                  {" "}
+                  {tr(
+                    `The robust pick (${a.robust.robust.nodes} × ${fmt(a.robust.robust.nodeMw, 1)} MW) makes it in ${fmt(100 * a.robust.robust.success, 0)} % of the draws for ${busd(a.robust.robust.costB)}.`,
+                    `Le choix robuste (${a.robust.robust.nodes} × ${fmt(a.robust.robust.nodeMw, 1)} MW) y arrive dans ${fmt(100 * a.robust.robust.success, 0)} % des tirages pour ${busd(a.robust.robust.costB)}.`,
+                  )}
+                </>
+              ) : a.robust && a.robust.best !== null ? (
+                <>
+                  {" "}
+                  {tr(
+                    `No design on the front, even with added margin, reaches ${fmt(100 * a.robust.threshold, 0)} % within 60 days (best ${fmt(100 * a.robust.best, 0)} %): a 60-day run is a bet, not a plan.`,
+                    `Aucun design du front, même avec de la marge, n’atteint ${fmt(100 * a.robust.threshold, 0)} % en 60 jours (au mieux ${fmt(100 * a.robust.best, 0)} %) : 60 jours est un pari, pas un plan.`,
+                  )}
+                </>
+              ) : null}
+            </>
+          ) : (
+            "\u00a0"
+          )}
+        </p>
         <Reveal delay={0.15} className="cta-row center">
           <a className="btn btn-primary" href={a.href}>
             {t.answer.explore} <span className="arrow">→</span>
