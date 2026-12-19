@@ -17,8 +17,15 @@ import GraphicsHud from "../components/GraphicsHud";
 import KeyFly from "../components/KeyFly";
 import { BATTERY_ORU, RACK, rackBay, rackHeight } from "../components/hardware/dims";
 import { KitProvider, KitScope, useKit, useMat } from "../components/hardware/kit";
+import { Astronaut } from "../components/hardware/scene";
+import { Harness } from "../components/hardware/Harness";
+import type { Run } from "../components/hardware/cableGeometry";
+import { terminalPort } from "../components/hardware/satelliteRuns";
+import { palletRuns, wingRuns } from "./stationRuns";
+import { Install, PlaybackRoot, useAssemblyPlayback } from "../components/hardware/AssemblyMotion";
+import { docking } from "../components/hardware/motion";
 import { Batch } from "../components/hardware/batch";
-import { Avionics, BatteryOru, RodField, Box, Copv, Cyl, Plane, Unit, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
+import { Avionics, BatteryOru, Box, Copv, Cyl, Plane, Unit, Gyro, HallThruster, Hov, HoverProvider, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing, type HoverApi } from "../components/hardware/parts";
 import { SatelliteHardware, satLayout } from "../components/hardware/Satellite";
 import { ADAPTER, crossBays, gyroLayout, installationOrder, DRIVE_OFFSET, PALLET_GAP, palletLayout, serviceLayout, wingStation } from "./interfaces";
 import { BerthingPort, PalletRails, WingMount } from "./Mounts";
@@ -200,11 +207,18 @@ export function ComputeInside(props: ComputeProps) {
           a={[-r+0.2,height-0.11,side*0.045]} b={[r-0.2,height-0.11,side*0.045]}/>
       </group>)}
     </group>)}
-    {[-1,1].map(side => <RodField key={side} k="thermal_loop" look={side<0?"coldBlue":"hotRed"} r={0.018} extra={label}
-      rods={bay.slots.map(({x,side:f,deck})=>[
-        [x+side*f*0.23,deckY(deck)+0.12,side*0.05],
-        [x+side*f*0.23,deckY(deck)+0.2,f*0.18],
-      ])}/>)}
+    <Hov k="thermal_loop" extra={label}><Harness k="thermal_loop" runs={bay.slots.flatMap(({x,side:f,deck})=>
+      [-1,1].map((s):Run=>{
+        const tx=x+s*f*(RACK.w/2-0.07), y=deckY(deck);
+        return {service:s<0?"supply":"hot",radius:0.014,start:"tap",end:"plug",
+          points:[[tx,y+0.12,s*0.05],[tx,y+0.19,s*0.05],[tx,y+0.19,f*0.14]]};
+      }))}/></Hov>
+    <Hov k="pmad" extra={label}><Harness k="pmad" runs={bay.slots.map(({x,side,deck},i)=>{
+      const h=i===racks-1 && partial?rackHeight(partial,perRack):height;
+      const y=deckY(deck);
+      return {service:"power",radius:0.014,start:"tap",end:"plug",bend:0.038,
+        points:[[x,y+height-0.11,side*0.045],[x,y+h-0.18,side*0.045],[x,y+h-0.18,side*0.11]]};
+    })}/></Hov>
   </group>;
 }
 
@@ -241,20 +255,26 @@ function RadialRacks({ r, len, gpus, perRack }: ComputeProps) {
       <Box k="structure" look="aluminium" size={[chord, len, 0.16]} />
       {/* The rear of each radial rack faces +Y or -Y depending on its deck.
           Both lines drop through the service gap to their own side header. */}
-      {[-1,1].map(side => <RodField key={side} k="thermal_loop" look={side<0?"coldBlue":"hotRed"}
-        r={0.018} extra={extra} rods={pos.flatMap(({p:[x,y],up}) => {
-          const tap = x+side*(RACK.w/2-0.07);
-          const back = y+up*(RACK.d/2+0.035);
-          const branch = side*(chord/2+0.105);
-          return [
-            [[tap,back-up*0.095,up*0.16],[tap,back,up*0.16]],
-            [[tap,back,up*0.16],[branch,back,up*0.16]],
-            [[branch,back,up*0.16],[branch,back,0]],
-          ] as [V3,V3][];
-        })} />)}
-      {Array.from({length:Math.ceil(fit/perSlice)},(_,i) => [-1,1].map(edge =>
-        <Box key={i+"_"+edge} k="structure" look="steel" size={[chord,0.07,0.20]}
-          position={[0,(i-(Math.ceil(fit/perSlice)-1)/2)*(RACK.d+0.1)+edge*(RACK.d/2-0.04),0]}/>))}
+      <Hov k="thermal_loop" extra={extra}><Harness k="thermal_loop" runs={pos.flatMap(({p:[x,y],up})=>
+        [-1,1].map((s):Run=>{
+          const tx=x+s*(RACK.w/2-0.07), branch=s*(chord/2+0.105);
+          const back=y+up*(RACK.d/2+0.035);
+          return {service:s<0?"supply":"hot",radius:0.015,start:"plug",end:"tap",bend:0.042,
+            points:[[tx,back-up*0.055,up*0.18],[tx,back,up*0.18],[branch,back,up*0.18],[branch,back,0]]};
+        }))}/></Hov>
+      <Hov k="pmad" extra={extra}><Harness k="pmad" runs={pos.map(({p:[x,y],up})=>{
+        const back=y+up*(RACK.d/2+0.01);
+        return {service:"power",radius:0.013,start:"plug",end:"tap",bend:0.032,
+          points:[[x,back,up*0.236],[x,back+up*0.05,up*0.236],[x,back+up*0.05,up*0.118]]};
+      })}/></Hov>
+      {Array.from({length:Math.ceil(fit/perSlice)},(_,i) => [-1,1].map(edge => {
+        const y=(i-(Math.ceil(fit/perSlice)-1)/2)*(RACK.d+0.1);
+        return <group key={i+"_"+edge} position={[0,y,0]}>
+          <Box k="structure" look="steel" size={[chord,0.07,0.20]} position={[0,edge*(RACK.d/2-0.04),0]}/>
+          <Rod k="pmad" look="harnessOrange" r={0.016} a={[-chord/2,edge*(RACK.d/2+0.06),edge*0.118]}
+            b={[chord/2,edge*(RACK.d/2+0.06),edge*0.118]}/>
+        </group>;
+      }))}
       {[-1,1].map(s => <group key={s}>
         <Box k="structure" look="steel" size={[0.1,len,0.2]} position={[s*chord/2,0,0]}/>
         <Rod k="thermal_loop" look={s<0?"coldBlue":"hotRed"} r={0.053}
@@ -332,14 +352,9 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
               </group>
             );
           })}
-          {def.kind==="power" && [-1,1].map(side =>
-            <group key={side} position={[m.side*(depth/2+0.03),0,side*(width/2-0.09)]}>
-              <Rod k="pmad" look={side>0?"harnessOrange":"harness"} r={0.027} a={[0,-len/2+0.10,0]} b={[0,len/2-0.45,0]}/>
-              <Rod k="pmad" look="harness" r={0.028} a={[0,len/2-0.45,0]} b={[0,len/2-0.45,-side*(width/2-0.09)]}/>
-              {Array.from({length:Math.ceil(oruN/perRow)},(_,row) =>
-                <Rod key={row} k="pmad" look="harness" r={0.022} a={[0,bays.y(row*perRow)+0.33,0]}
-                  b={[0,bays.y(row*perRow)+0.33,-side*(width/2-0.09)]}/>)}
-            </group>)}
+          {def.kind==="power" && <Hov k="pmad" extra={kName}>
+            <Harness k="pmad" runs={palletRuns(m.side,depth,len,width,bays)}/>
+          </Hov>}
           {def.kind === "power" ? (
             <group position={[m.side * (depth / 2 + 0.30), len / 2 - 0.54, 0]} rotation={[0,m.side*Math.PI/2,0]}>
               <PowerBox size={[1.2, 0.8, 0.6]} extra={`${tr("power distribution", "distribution d'énergie")} · ${power(m.gen_kw)}`} />
@@ -347,30 +362,21 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
           ) : (
             <group position={[m.side * (depth / 2 + 0.06), 0, 0]} rotation={[0, 0, -m.side * Math.PI / 2]}>
               <PumpPackage extra={tr("pump package", "groupe de pompage")} />
-              {[-1,1].map(side => <group key={side} position={[side*0.75,0.16,side<0?0:-0.3]}>
-                <Rod k="thermal_loop" look={side<0?"coldBlue":"hotRed"} r={0.03} a={[0,0,0]} b={[side*0.10,0,0]}/>
-                <Rod k="thermal_loop" look="hoseGrey" r={0.03} a={[side*0.10,0,0]} b={[side*0.10,-0.23,0]}/>
-                <Cyl k="thermal_loop" look="steel" r={0.066} h={0.1} seg={8} position={[side*0.10,-0.185,0]}/>
-              </group>)}
+              <Hov k="thermal_loop" extra={kName}>
+                <Harness k="thermal_loop" runs={[-1,1].map(s=>{
+                  const z=s<0?0:-0.3;
+                  return {service:s<0?"supply":"hot",radius:0.03,start:"plug",end:"plug",
+                    points:[[s*0.75,0.16,z],[s*0.91,0.16,z],[s*0.91,-0.06,z]]};
+                })}/>
+              </Hov>
             </group>
           )}
         </group>
         {/* Distribution runs follow the inner faces of the two longitudinal
             beams. Both ends of every mast connect back to the pallet. */}
-        {[-1,1].map(s => <Hov key={s} k={def.kind==="power"?"pmad":"thermal_loop"} extra={kName}>
-          {[-1,1].map(t => {
-            const look = def.kind==="power" ? (t>0?"harnessOrange":"harness") : (t>0?"hotRed":"coldBlue");
-            const z = s*(width/2-0.18), x = t*0.19;
-            return <group key={t}>
-              <Rod k="lines" look={look} a={[x,yC+pairY(0)-0.25,z]} b={[x,yC+pairY(pairs-1)+0.25,z]} r={0.042}/>
-              <Rod k="lines" look={look} a={[x,yC+t*0.12,z]} b={[m.side*(width/2+PALLET_GAP),yC+t*0.12,z]} r={0.042}/>
-              <Cyl k="lines" look="steel" seg={8} h={0.13} r={0.067}
-                position={[m.side*(width/2+PALLET_GAP-0.045),yC+t*0.12,z]} rotation={[0,0,Math.PI/2]}/>
-              {Array.from({length:pairs},(_,j)=>
-                <Rod key={j} k="lines" look={look} a={[x,yC+pairY(j)+t*0.2,z]} b={[0,yC+pairY(j)+t*0.2,s*width/2]} r={0.038}/>)}
-            </group>;
-          })}
-        </Hov>)}
+        <Hov k={def.kind==="power"?"pmad":"thermal_loop"} extra={kName} position={[0,yC,0]}>
+          <Harness k="lines" runs={wingRuns(def.kind==="power",m.side,width,pairs,pairY)}/>
+        </Hov>
         {Array.from({ length: pairs }, (_, j) =>
           [1, -1].map((s) => (
             <group key={`${j}${s}`}>
@@ -469,15 +475,15 @@ export function ModuleModel({ def, m, a, yC, width, cutaway=true }: { cutaway?:b
         {def.kind === "comms" ? (
           Array.from({ length: islN }, (_, i) => {
             const ang = (i / islN) * Math.PI * 2;
+            const port=terminalPort(isl.dims_m?.[1]??0.29,isl.dims_m?.[2]??0.47);
             return (
               <group key={i} position={[Math.sin(ang) * r, 0, Math.cos(ang) * r]} rotation={[0, ang, 0]}>
                 <group rotation={[Math.PI / 2, 0, 0]}>
                   <Cyl k="structure" look="anodised" r={0.2} h={0.12} position={[0,0.04,0]}/>
                   {[-1,1].map(sign=><Cyl key={sign} k="structure" look="steel" seg={6} r={0.022} h={0.065} position={[sign*0.17,0.10,0]}/>)}
-                  <Rod k="isl" look="harness" r={0.019} a={[0,0.13,-0.12]} b={[0,0.06,-0.25]}/>
-                  <Rod k="isl" look="harness" r={0.019} a={[0,0.06,-0.25]} b={[0,0,-0.25]}/>
+                  <Harness k="isl" runs={[{service:"data",radius:0.013,start:"plug",end:"plug",
+                    points:[[0,0.1+port.y,port.z],[0,0.1+port.y,port.z+0.11],[0,0,port.z+0.11]]}]}/>
                   <group position={[0,0.1,0]}>
-                  <group name="isl-aperture" position={[0, (isl.dims_m?.[2] ?? 0.47) * 0.72, Math.min(isl.dims_m?.[0] ?? 0.31, isl.dims_m?.[1] ?? 0.29) * 0.88]} />
                   <LaserTerminal dims={(isl.dims_m ?? [0.31, 0.29, 0.47]) as [number, number, number]} extra={`${islN} × ${isl.name}`} />
                   </group>
                 </group>
@@ -523,6 +529,7 @@ const kindName = (k: string) => (isFr() ? KIND_FR : KIND_EN)[k];
 /** Power cables and ammonia lines along the truss, sized segment by segment by the model. */
 export function Lines({ r, comX, width, installed=r.modules.length }: { r: AssemblyResult; comX: number; width: number; installed?:number }) {
   const {h,pitch,segments} = serviceLayout(r,width);
+  const wirePitch = Math.max(0.115,...segments.map(s=>s.cable*Math.SQRT2+0.05));
   const mounted = new Set(installationOrder(r).slice(0,installed));
   const live = (i: number) => mounted.has(i) && mounted.has(i+1);
   return (
@@ -534,7 +541,10 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
         const lbl = `${power(s.power_kw)} · ${fmt(mm2, 0)} mm² · ${power(s.heat_kw)} ${tr("of heat", "de chaleur")} · ⌀ ${fmt(s.bore_mm, 0)} mm`;
         return (
           <Hov key={i} k="lines" extra={lbl}>
-            {s.power_kw > 0.5 ? <Rod k="lines" look="harnessOrange" a={[-h, y0, -h]} b={[-h, y1, -h]} r={rc} /> : null}
+            {s.power_kw > 0.5 && <>
+              <Rod k="lines" look="harnessOrange" a={[-h, y0, -h]} b={[-h, y1, -h]} r={rc/Math.SQRT2}/>
+              <Rod k="lines" look="harness" a={[-h, y0, -h+wirePitch]} b={[-h, y1, -h+wirePitch]} r={rc/Math.SQRT2}/>
+            </>}
             {s.heat_kw > 0.5 ? (
               <>
                 <Rod k="lines" look="coldBlue" a={[h, y0, -h]} b={[h, y1, -h]} r={rp} />
@@ -547,7 +557,11 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
                   <Box k="lines" look="aluminium" size={[0.34,0.06,0.36+pitch]} position={[h+0.11,0,-h+pitch/2-0.1]}/>
                   {[0,pitch].map(z => <Cyl key={z} k="lines" look="steel" r={rp+0.014} h={0.1} position={[h,0,-h+z]}/>)}
                 </>}
-                {s.power_kw>0.5 && <Rod k="lines" look="steel" a={[-width/2,0,-width/2]} b={[-h,0,-h]} r={0.045}/>}
+                {s.power_kw>0.5 && <>
+                  <Rod k="lines" look="steel" a={[-width/2,0,-width/2]} b={[-h,0,-h]} r={0.045}/>
+                  <Box k="lines" look="anodised" size={[rc*1.6+0.04,0.062,wirePitch+rc*1.6+0.04]}
+                    position={[-h,0,-h+wirePitch/2]}/>
+                </>}
               </group>)}
           </Hov>
         );
@@ -555,27 +569,30 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
       {r.modules.map((m,i) => {
         if (!mounted.has(i)) return null;
         const adjacent = [i-1,i].filter(live).map(j=>segments[j]);
+        const power=m.gen_kw+m.use_kw>0 && adjacent.some(s=>s.power_kw>0.5);
+        const heat=m.heat_kw+m.reject_kw>0 && adjacent.some(s=>s.heat_kw>0.5);
         const services = [
-          {look:"harnessOrange", x:-h, z:-h, port:-0.32, active: m.gen_kw+m.use_kw>0 && adjacent.some(s=>s.power_kw>0.5)},
-          {look:"coldBlue", x:h, z:-h, port:0.19, active: m.heat_kw+m.reject_kw>0 && adjacent.some(s=>s.heat_kw>0.5)},
-          {look:"hotRed", x:h, z:-h+pitch, port:0.42, active: m.heat_kw+m.reject_kw>0 && adjacent.some(s=>s.heat_kw>0.5)},
+          {service:"power", x:-h, z:-h, port:-0.42, active:power},
+          {service:"return", x:-h, z:-h+wirePitch, port:-0.23, active:power},
+          {service:"supply", x:h, z:-h, port:0.19, active:heat},
+          {service:"hot", x:h, z:-h+pitch, port:0.42, active:heat},
         ] as const;
-        const face = m.side * (width/2 + (m.mount==="truss"?PALLET_GAP:0));
+        const pallet = m.mount==="truss";
+        const face = m.side*(width/2+(pallet?PALLET_GAP:ADAPTER));
+        const neck = m.side*(width/2-0.085);
+        const panel = m.kind==="cell" ? 0.79 : 1.07;
+        const runs:Run[]=[];
+        services.forEach(({service,x,z,port,active},k)=>{
+          if(!active) return;
+          const y = (k-1.5)*0.158;
+          const portZ = pallet?port:panel;
+          runs.push({service,radius:k<2?0.027:0.032,start:"tap",end:"plug",bend:0.105,spacing:0.9,
+            points:[[x,0,z],[x+(neck-x)*0.42,y,z],[neck,y,z],[neck,y,portZ],[face,y,portZ]]});
+        });
+        if(!runs.length) return null;
         return <Hov key={m.uid} k="lines" extra={kindName(m.kind)} position={[0,comX-m.x_m,0]}>
-          {services.map(({look,x,z,port,active},k) => {
-            if (!active) return null;
-            const y = (k-1)*0.15;
-            const portZ = m.mount==="truss" ? port : (m.kind==="cell" ? 0.79 : 1.07);
-            const end = m.mount==="truss" ? face : face + m.side*ADAPTER;
-            const neck = m.side*(width/2-0.22);
-            return <group key={look}>
-              <Rod k="lines" look={look} a={[x,0,z]} b={[neck,y,z]} r={0.038}/>
-              <Rod k="lines" look={look} a={[neck,y,z]} b={[neck,y,portZ]} r={0.038}/>
-              <Rod k="lines" look={look} a={[neck,y,portZ]} b={[end,y,portZ]} r={0.038}/>
-              {[neck,end-m.side*0.045].map(xp =>
-                <Cyl key={xp} k="lines" look="steel" r={0.065} h={0.105} position={[xp,y,portZ]} rotation={[0,0,Math.PI/2]} seg={8}/>)}
-            </group>;
-          })}
+          {!pallet && <Box k="lines" look="anodised" size={[0.14,0.68,0.27]} position={[face+m.side*0.07,0,panel]}/>}
+          <Harness k="lines" runs={runs}/>
         </Hov>;
       })}
     </group>
@@ -666,27 +683,29 @@ function useTrussDetail(r: AssemblyResult, enabled: boolean) {
 }
 
 /** One truss with its lines and modules, in the truss frame (core at the origin). */
-export function TrussBody({ a, r, cutaway=false, installed=r.modules.length, adaptive=false }: { adaptive?:boolean; a: Assembly; r: AssemblyResult; cutaway?:boolean; installed?:number }) {
+export function TrussBody({ a, r, cutaway=false, installed=r.modules.length, adaptive=false, showEva=false }: { showEva?:boolean; adaptive?:boolean; a: Assembly; r: AssemblyResult; cutaway?:boolean; installed?:number }) {
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
   const comX = r.com.x;
   const { root, detail } = useTrussDetail(r, adaptive);
   const Spine = adaptive ? AdaptiveTruss : Truss;
-  const mounted = useMemo(() => new Set(installationOrder(r).slice(0,installed)), [r,installed]);
+  const mounted=useMemo(()=>new Map(installationOrder(r).slice(0,installed).map((id,i)=>[id,i])),[r,installed]);
   return (
     <group ref={root}>
+      {cutaway && showEva && <Astronaut position={[truss.width_m/2,coreYOf(r),truss.width_m/2]}/>}
       {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
       <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`} position={[0, comX - r.length_m / 2, 0]}>
         <Spine length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
       </Hov>
-      {(!adaptive || detail.length > 0) && <DetailLines r={r} comX={comX} width={truss.width_m} installed={installed}/>}
+      {(!adaptive || detail.length > 0) && <Install start={0.92} end={0.95} offset={[0,0,0]}><DetailLines r={r} comX={comX} width={truss.width_m} installed={installed}/></Install>}
       {r.modules.map((m, i) => !mounted.has(i) ? null :
-        adaptive && !detail.includes(i) && m.kind === "cell" ? (
+        <Install key={m.uid} {...docking(mounted.get(i)!,mounted.size,m.side,m.body_len_m)}>
+        {adaptive && !detail.includes(i) && m.kind === "cell" ? (
           <CellOverview key={m.uid} a={a} def={a.modules[i]} m={m} width={truss.width_m} yC={comX-m.x_m}/>
         ) : adaptive && !detail.includes(i) && m.kind !== "comms" ? (
           <OverviewModule cutaway={cutaway} key={m.uid} m={m} width={truss.width_m} yC={comX - m.x_m} />
         ) : (
           <DetailModule cutaway={cutaway} key={m.uid} def={a.modules[i]} m={m} a={a} yC={comX - m.x_m} width={truss.width_m} />
-      ))}
+        )}</Install>)}
     </group>
   );
 }
@@ -709,7 +728,7 @@ export function StationHardware({items,pitch,cutaway=false}: {
   return <group name="StationHardware" rotation={inertial ? [Math.PI/2,0,0] : [0,0,0]}>
     {items.map((it,i) => (
       <group key={i} position={[0,-coreYOf(it.r),(i-(n-1)/2)*pitch]}>
-        <TrussBody adaptive cutaway={cutaway} a={it.a} r={it.r}/>
+        <TrussBody adaptive showEva={i===n-1} cutaway={cutaway} a={it.a} r={it.r}/>
       </group>
     ))}
     {crossBays(n,pitch,2*h).map(({z,length,shoe},i) =>
@@ -741,6 +760,7 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
   const kit = useKit(hover);
   const [tip, setTip] = useState<Hover | null>(null);
   const [reset, setReset] = useState(0);
+  const assembly=useAssemblyPlayback();
   const [cutaway,setCutaway] = useState(false);
   const [spin, setSpin] = useState(true);
   const truss = catalog.assembly.trusses.find((t) => t.id === a.truss) ?? catalog.assembly.trusses[0];
@@ -773,11 +793,11 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
         <KitProvider value={kit}>
           <HoverProvider value={api}>
             <Batch enter={api.enter} leave={api.leave}>
-            {body}
+            <PlaybackRoot timeline={assembly.timeline}>{body}</PlaybackRoot>
             </Batch>
           </HoverProvider>
         </KitProvider>
-        {scenario && <FleetBeams scenario={scenario} size={size} />}
+        <FleetBeams scenario={scenario} size={size} />
         {!flight && <KeyFly scale={size} />}
       </ShipLayer>
       {tip ? (
@@ -788,7 +808,7 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
       {fill ? (
         <>
           <div className="overlay tr">
-            {cutButton} <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
+            {cutButton} {assembly.button} <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
             <GraphicsHud fly />
           </div>
           <div className="overlay">
@@ -803,7 +823,7 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
         </>
       ) : (
         <div className="as-3d-bar">
-          {cutButton} <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
+          {cutButton} {assembly.button} <button className="btn btn-ghost btn-sm" onClick={() => setReset((n) => n + 1)}>{tr("Recenter", "Recentrer")}</button>
           <div className="as-3d-hud"><GraphicsHud fly /></div>
           <span>{tr("Real size. Sun from the right, Earth below. Drag to turn, scroll to zoom: editing the satellite keeps your view.", "Taille réelle. Soleil à droite, Terre en dessous. Glissez pour tourner, molette pour zoomer : modifier la station garde votre vue.")}</span>
         </div>

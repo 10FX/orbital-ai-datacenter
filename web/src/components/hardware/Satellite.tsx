@@ -9,7 +9,13 @@ import { fmt, mass } from "../../format";
 import { t } from "../../i18n";
 import { itemName } from "../../i18n/domain";
 import { BATTERY_ORU, DISH, RACK, boxesFor, packWall, rackHeight, tankSet, type WallItem } from "./dims";
-import { Avionics, BatteryOru, Box, Copv, Cyl, Dish, Gyro, HallThruster, Hov, LaserTerminal, Pipe, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, RodField, Sada, SolarWing } from "./parts";
+import { Avionics, BatteryOru, Box, Copv, Cyl, Dish, Gyro, HallThruster, Hov, LaserTerminal, PowerBox, PumpPackage, RackField, RadiatorWing, Rack, Rod, Sada, SolarWing } from "./parts";
+
+import { Install } from "./AssemblyMotion";
+import { Harness } from "./Harness";
+import { Astronaut } from "./scene";
+import type { Run } from "./cableGeometry";
+import { arrayFeeds, coolantRuns, groundDrop, groundOptic, linkRuns, rackFeeds, wallLeads } from "./satelliteRuns";
 
 type V3 = [number, number, number];
 
@@ -35,7 +41,7 @@ export function satLayout(s: SatelliteResult, d: SatelliteDesign): SatLayout & {
 
 export type SatelliteSection = "bus" | "compute" | "coolant" | "wings" | "harness" | "radiators" | "wall" | "propulsion" | "links";
 
-export function SatelliteHardware({ s, design, section, cutaway = false, reversed = false }: { cutaway?: boolean; reversed?: boolean; section?: SatelliteSection; s: SatelliteResult; design: SatelliteDesign }) {
+export function SatelliteHardware({ s, design, section, cutaway = false, reversed = false, showEva = false }: { showEva?: boolean; cutaway?: boolean; reversed?: boolean; section?: SatelliteSection; s: SatelliteResult; design: SatelliteDesign }) {
   const L = useMemo(() => satLayout(s, design), [s, design]);
   const { hx, hy, hz, cols, rows, perRack } = L;
   const g = s.geometry;
@@ -117,31 +123,44 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
 
   // ---- coolant: per row, supply and return headers over the racks, then trunks to the radiator roots
   const headerY = floor + L.maxH + 0.18;
-  const rowZs = Array.from({ length: rows }, (_, r) => ((rows - 1) / 2 - r) * pitchZ - 0.25 - RACK.d / 2 + 0.06);
-  const xL = -hx + 0.25;
-  const xR = (cols - 1) / 2 * pitchX + RACK.w / 2 - 0.07;
+  const roots:V3[]=Array.from({length:wings},(_,i)=>[radX(Math.floor(i/2)),(i%2?-1:1)*(hy+0.12),0]);
+  const feedRuns = () => [
+    ...arrayFeeds(hz,wings,wingY,feedX,pmad),
+    ...wallLeads(hx,hy,hz,items,placed,layers,layerAt,adcsKind==="small"?0.055/0.21:1),
+    ...((cutaway || section) ? rackFeeds(feedX,trayY,pmad,rackPos,cols) : []),
+    {service:"power",radius:0.022,start:"plug",end:"tap",points:[
+      [feedX,pmad.v+0.104,pmad.u],[feedX,hy-0.073,pmad.u],[feedX,hy-0.073,-hz+0.073],
+    ]} satisfies Run,
+  ];
+  const propulsion:Run[]=[];
+  if(engines.length){
+    const panel=-hz-0.07;
+    const cols=[...new Set(engines.map(e=>e.x))];
+    propulsion.push({service:"power",radius:0.016,start:"tap",end:"tap",
+      points:[[Math.min(-hx,...cols)-0.083,hy-0.134,panel],[Math.max(...cols)-0.083,hy-0.134,panel]]});
+    for(const x of cols){
+      const ys=engines.filter(e=>e.x===x).map(e=>e.y);
+      propulsion.push({service:"power",radius:0.014,start:"tap",end:"tap",
+        points:[[x-0.083,hy-0.134,panel],[x-0.083,Math.min(...ys),panel]]});
+      for(const y of ys){
+        propulsion.push({service:"power",radius:0.012,start:"tap",end:"plug",
+          points:[[x-0.083,y,panel],[x-0.25,y,panel],[x-0.25,y,-hz-0.13],[x-0.2,y,-hz-0.13]]},
+          {service:"gas",radius:0.012,start:"tap",end:"plug",
+          points:[[x+0.085,y,-hz-0.045],[x+0.25,y,-hz-0.045],[x+0.25,y,-hz-0.13],[x+0.2,y,-hz-0.13]]});
+      }
+    }
+  }
 
   const { fieldRacks, fieldIdx } = useMemo(() => {
     const idx = rackPos.map((_, i) => i).filter((i) => i !== 0 && rackGpus(i) === perRack);
     return { fieldIdx: idx, fieldRacks: idx.map((i) => ({ p: rackPos[i] })) };
   }, [rackPos.length, perRack, gpus]); // eslint-disable-line react-hooks/exhaustive-deps
-  const risers = useMemo(() => {
-    const cold: [V3, V3][] = [], hot: [V3, V3][] = [];
-    rowZs.forEach((z, row) => {
-      for (let c = 0; c < cols && row*cols+c<racks; c++) {
-        const x = (c - (cols - 1) / 2) * pitchX;
-        cold.push([[x - RACK.w / 2 + 0.07, floor + rackHeight(rackGpus(row*cols+c),perRack) - 0.08, z - 0.02], [x - RACK.w / 2 + 0.07, headerY, z - 0.12]]);
-        hot.push([[x + RACK.w / 2 - 0.07, floor + rackHeight(rackGpus(row*cols+c),perRack) - 0.08, z - 0.02], [x + RACK.w / 2 - 0.07, headerY + 0.12, z - 0.2]]);
-      }
-    });
-    return { cold, hot };
-  }, [rows, cols, floor, L.maxH, headerY, gpus, perRack, racks]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const extraWing = (k: number) => t.views.wing(k + 1, wings, `${fmt(g.wing_length_m, 1)} × ${fmt(g.wing_width_m, 1)}`, fmt(g.wing_mode_hz, 3));
   const extraRad = (k: number) => t.views.panel(k + 1, wings, `${fmt(g.rad_length_m, 1)} × ${fmt(g.rad_width_m, 1)}`, fmt(s.thermal.junction_k - catalog.thermal_loop.chip_to_radiator_dt_k, 0));
 
   return (
     <group>
+      {cutaway && showEva && <Astronaut position={[hx,Math.max(0,1.22-hy),hz]}/>}
       {(!section || section === "bus") && <>
       {/* ---------- bus ---------- */}
       <Hov k="structure" extra={t.views.bus(busDims)}>
@@ -205,41 +224,18 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
       </>}
       {(!section || section === "coolant") && <>
       {/* ---------- coolant loop ---------- */}
+      <Install offset={[0,0,0]} start={0.62} end={0.66}>
       <Hov k="thermal_loop" extra={t.views.manifold}>
-        {(cutaway || section) && rowZs.map((z, r) => (
-          <group key={r}>
-            <Pipe k="thermal_loop" look="coldBlue" r={0.035} points={[[xR + 0.1, headerY, z - 0.12], [xL, headerY, z - 0.12], [xL, hy - 0.15, z - 0.12], [xL, hy - 0.15, -0.15]]} />
-            <Pipe k="thermal_loop" look="hotRed" r={0.035} points={[[xR + 0.1, headerY + 0.12, z - 0.2], [xL + 0.14, headerY + 0.12, z - 0.2], [xL + 0.14, hy - 0.28, z - 0.2], [xL + 0.14, hy - 0.28, 0.15]]} />
-          </group>
-        ))}
-        {/* risers from every rack to its row's headers, instanced */}
-        {(cutaway || section) && <>
-        <RodField k="thermal_loop" look="coldBlue" r={0.02} extra={t.views.manifold} rods={risers.cold} />
-        <RodField k="thermal_loop" look="hotRed" r={0.02} extra={t.views.manifold} rods={risers.hot} />
-        </>}
-        {/* trunks to the radiators below the floor */}
-        <Pipe k="thermal_loop" look="coldBlue" r={0.035} points={[[xL,hy+0.12,-0.15],[xL,-hy-0.12,-0.15]]} />
-        <Pipe k="thermal_loop" look="hotRed" r={0.035} points={[[xL+0.14,hy+0.12,0.15],[xL+0.14,-hy-0.12,0.15]]} />
-        {/* supply/return lines along the radiator root beams, top and bottom */}
-        {[1, -1].map((sd) => (
-          <group key={sd}>
-            <Rod k="thermal_loop" look="hoseGrey" a={[Math.min(xL, radX(0)), sd * (hy + 0.12), -0.15]} b={[Math.max(-xL, radX(pairs - 1)), sd * (hy + 0.12), -0.15]} r={0.035} />
-            <Rod k="thermal_loop" look="hoseGrey" a={[Math.min(xL, radX(0)), sd * (hy + 0.12), 0.15]} b={[Math.max(-xL, radX(pairs - 1)), sd * (hy + 0.12), 0.15]} r={0.035} />
-          </group>
-        ))}
+        <Harness k="thermal_loop" runs={coolantRuns(hx,hy,pump,headerY,rackPos,cols,
+          i=>floor+rackHeight(rackGpus(i),perRack),roots,cutaway||!!section)}/>
       </Hov>
+      </Install>
       {/* The pump is on the first cold plate, directly against the service wall. */}
+      <Install offset={[-1.85,0,0]} start={0} end={0.23}>
       <group position={[-hx-0.08,pump.v,pump.u]} rotation={[0,0,Math.PI/2]}>
         <PumpPackage extra={t.views.manifold} />
       </group>
-      {[-1,1].map(side => {
-        const x = side < 0 ? xL : xL+0.14;
-        const y = pump.v + side*0.75;
-        const z = pump.u + (side < 0 ? 0 : -0.3);
-        return <Pipe key={side} k="thermal_loop" look={side<0?"coldBlue":"hotRed"} r={0.027} bend={0.055}
-          points={[[-hx-0.24,y,z],[-hx-0.24,y+side*0.11,z],[x,y+side*0.11,z],[x,y+side*0.11,side*0.15]]}/>;
-      })}
-
+      </Install>
       </>}
       {(!section || section === "wings") && <>
       {/* The entire stack shares one braced mast per end face. */}
@@ -261,7 +257,7 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
         const side = k % 2 === 0 ? 1 : -1;
         const y = wingY(Math.floor(k / 2));
         return (
-          <group key={k}>
+          <Install key={k} start={0.44+0.12*k/wings} end={0.72+0.12*k/wings} offset={[0,0,side*Math.min(10,g.wing_length_m*0.35)]}>
             <Box k="structure" look="steel" size={[0.55,0.34,0.12]} position={[0,y,side*(hz+0.14)]}/>
             <group position={[0,y,side*(hz+SOLAR_ROOT)]} rotation={side > 0 ? [0,0,0] : [Math.PI,0,0]}>
               <Sada />
@@ -269,43 +265,30 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
                 <SolarWing length={g.wing_length_m} width={g.wing_width_m} extra={extraWing(k)} />
               </group>
             </group>
-          </group>
+          </Install>
         );
       })}
       </>}
-      {(!section || section === "harness") && <>
+      {(!section || section === "harness") && <Install offset={[0,0,0]} start={0.85} end={0.87}>
       <Hov k="pmad" extra={t.views.harness}>
-        {/* Paired feeder and return on the mast, then a protected wall tray. */}
-        {[1,-1].map(side => <group key={side}>
-          {[-1,1].map(sign => <group key={sign}>
-            <Rod k="pmad" look={sign<0?"harnessOrange":"harness"} r={0.023}
-              a={[sign*0.18,-mastHalf,side*(hz+0.19)]} b={[sign*0.18,mastHalf,side*(hz+0.19)]}/>
-            <Pipe k="pmad" look={sign<0?"harnessOrange":"harness"} r={0.023} bend={0.055}
-              points={[[sign*0.18,sign*0.08,side*(hz+0.19)],[sign*0.18,sign*0.08,side*(hz-0.09)],
-                [feedX,sign*0.08,side*(hz-0.09)],[feedX,sign*0.08,pmad.u],[feedX,pmad.v,pmad.u]]}/>
-          </group>)}
-        </group>)}
-        {Array.from({length:wings}, (_, k) => [-1,1].map(sign =>
-          <Rod key={k+"-"+sign} k="pmad" look={sign<0?"harnessOrange":"harness"} r={0.023}
-            a={[sign*0.18,wingY(Math.floor(k/2)),(k%2?-1:1)*(hz+0.19)]}
-            b={[sign*0.15,wingY(Math.floor(k/2)),(k%2?-1:1)*(hz+0.29)]}/>))}
-        <Rod k="pmad" look="harnessOrange" r={0.037} a={[feedX,pmad.v,pmad.u]} b={[-hx-0.03-layerAt(firstPmad),pmad.v,pmad.u]}/>
-        <Rod k="pmad" look="harness" r={0.027} a={[-hx,pmad.v,pmad.u]} b={[-hx,hy-0.075,pmad.u]}/>
-        <Rod k="pmad" look="harnessOrange" r={0.024} a={[-hx,hy-0.075,pmad.u]} b={[-hx-layers.at(-1)!,hy-0.075,pmad.u]}/>
-        {layers.map(layer => <Rod key={layer} k="pmad" look="harness" r={0.024}
-          a={[-hx-layer,hy-0.075,-hz+0.09]} b={[-hx-layer,hy-0.075,hz-0.09]}/>)}
-        {placed.map(({v,u},i) => <Rod key={"lead"+i} k="pmad" look="harness" r={0.017}
-          a={[-hx-layerAt(i),hy-0.075,u]} b={[-hx-0.025-layerAt(i),v,u]}/>)}
-        {(cutaway || section) && <>
-          <Rod k="pmad" look="harness" r={0.03} a={[feedX,trayY,-hz]} b={[feedX,trayY,hz]}/>
-          <Rod k="pmad" look="harness" r={0.03} a={[feedX,trayY,pmad.u]} b={[feedX,pmad.v,pmad.u]}/>
-          {rowZs.map((z,r) => <Rod key={r} k="pmad" look="harness" r={0.027} a={[feedX,trayY,z-0.24]} b={[xR,trayY,z-0.24]}/>)}
-          {rackPos.map(([x,,z],i) => <Rod key={"tap"+i} k="pmad" look="harnessOrange" r={0.018}
-            a={[x,trayY,z-RACK.d/2-0.18]} b={[x,trayY,z-RACK.d/2+0.04]}/>)}
-        </>}
+        <Box k="pmad" look="anodised" size={[0.18,0.208,0.236]} position={[feedX,pmad.v,pmad.u]}/>
+        <Harness k="pmad" runs={feedRuns()}/>
+        {[1,-1].map(side=>{
+          const count=side>0?Math.ceil(wings/2):Math.floor(wings/2);
+          if(!count) return null;
+          const from=Math.min(0,wingY(0)), to=Math.max(0,wingY(count-1));
+          const steps=Math.ceil((to-from)/1.5);
+          return [-1,1].map(sign=><group key={side+"_"+sign}>
+            <Cyl k="pmad" look="darkMetal" r={0.044} h={0.069} rotation={[Math.PI/2,0,0]}
+              position={[sign*0.296,sign*0.074,side*hz]}/>
+            {Array.from({length:steps},(_,i)=>
+              <Box key={i} k="pmad" look="steel" size={[0.096,0.041,0.06]}
+                position={[sign*0.278,from+(i+0.5)*(to-from)/steps,side*(hz+0.123)]}/>)}
+          </group>);
+        })}
       </Hov>
 
-      </>}
+      </Install>}
       {(!section || section === "radiators") && <>
       {/* ---------- radiators and their root beams ---------- */}
       {[1, -1].map((sd) => (
@@ -321,16 +304,16 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
       {Array.from({ length: wings }, (_, k) => {
         const side = k % 2 === 0 ? 1 : -1;
         return (
-          <group key={k} position={[radX(Math.floor(k / 2)), side * (hy + 0.05), 0]} rotation={side > 0 ? [0, 0, 0] : [Math.PI, 0, 0]}>
-            {[-1,1].map(sign => <Rod key={sign} k="thermal_loop" look={sign>0?"hotRed":"coldBlue"}
-              a={[0,0.07,side*sign*0.15]} b={[0,0.22,side*sign*0.1]} r={0.03}/>)}
+          <Install key={k} start={0.24+0.1*k/wings} end={0.51+0.10*k/wings} offset={[0,side*Math.min(9,g.rad_length_m*0.32),0]}>
+          <group position={[radX(Math.floor(k / 2)), side * (hy + 0.05), 0]} rotation={side > 0 ? [0, 0, 0] : [Math.PI, 0, 0]}>
             <RadiatorWing length={g.rad_length_m} width={g.rad_width_m} extra={extraRad(k)} />
           </group>
+          </Install>
         );
       })}
 
       </>}
-      {(!section || section === "wall") && <>
+      {(!section || section === "wall") && <Install offset={[-1.85,0,0]} start={0} end={0.23}>
       {/* ---------- equipment wall (-X) ---------- */}
       {layers.map((layer,i) => <group key={i} position={[-hx-layer,0,0]}>
         {i>0 && <Box k="structure" look="anodised" size={[0.04,2*hy-0.1,2*hz-0.1]}/>}
@@ -361,7 +344,7 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
         if (it.kind === "adcs") {
           return (
             <group key={n} position={[-hx - 0.02 - p.out + it.d / 2, p.v, p.u]} rotation={[0, 0, Math.PI / 2]}>
-              <Gyro kind={adcsKind} extra={`${s.adcs.units} × ${itemName(catalog.adcs.find((a) => a.id === s.parts.adcs)!)}`} />
+              <group rotation={[0,Math.PI,0]}><Gyro kind={adcsKind} extra={`${s.adcs.units} × ${itemName(catalog.adcs.find((a) => a.id === s.parts.adcs)!)}`} /></group>
             </group>
           );
         }
@@ -372,8 +355,8 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
         );
       })}
 
-      </>}
-      {(!section || section === "propulsion") && <>
+      </Install>}
+      {(!section || section === "propulsion") && <Install offset={[0,0,0]} start={0.18} end={0.2}>
       {/* ---------- propulsion ---------- */}
       {cradle.seats.length > 0 && <>
         {[-1,1].map(side => <group key={side} position={[0,-hy-0.032,side*cradle.z]}>
@@ -392,6 +375,7 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
         </group>
       ))}
       {engines.length>0 && <>
+        <Hov k="propulsion" extra={t.views.hall(thrN)}><Harness k="propulsion" runs={propulsion}/></Hov>
         {[-1,1].map(side => <Box key={side} k="structure" look="aluminium" size={[2*railHalf,0.10,0.09]} position={[0,side*(hy-0.06),-hz-0.04]}/>)}
         <Rod k="propellant" look="steel" r={0.018} a={[-railHalf,-hy,-hz-0.045]} b={[railHalf,-hy,-hz-0.045]}/>
         {[...new Set(engines.map(e=>e.x))].map(x => <group key={x} position={[x,0,-hz]}>
@@ -408,31 +392,39 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
         </group>
       ))}
 
-      </>}
-      {(!section || section === "links") && <>
+      </Install>}
+      {(!section || section === "links") && <Install offset={[0,0,0]} start={0.77} end={0.8}>
       {/* ---------- links ---------- */}
+      <Hov k="isl" extra={t.views.harness}><Harness k="isl" runs={linkRuns(hx,hy,hz,islPos,islDims[1],islDims[2])}/></Hov>
       {islPos.map(({ x, z, side }, i) => (
         <group key={i} position={[x,hy+0.066,z]} rotation={[0, side > 0 ? 0 : Math.PI, 0]}>
           <Box k="structure" look="aluminium" size={[islDims[0]+0.05,0.04,islDims[1]+0.05]} position={[0,-0.02,0]}/>
-          <Rod k="isl" look="harness" r={0.015} a={[0,0.03,-islDims[1]/2]} b={[0,-0.055,0]}/>
-          <group name="isl-aperture" position={[0, islDims[2] * 0.72, Math.min(islDims[0], islDims[1]) * 0.88]} />
           <LaserTerminal dims={islDims} extra={t.views.islTotal(islN, itemName(islTerm), fmt(s.perf.isl_gbps, 0))} />
         </group>
       ))}
       {groundN>0 && <group position={[hx,-hy,hz-0.42]}>
         <Box k="structure" look="aluminium" size={[groundN*1.1,0.11,0.17]} position={[groundN*0.55,0,0]}/>
         <Rod k="structure" look="steel" a={[0,0.55,0.42]} b={[groundN*1.1,0,0]} r={0.045}/>
-        <Rod k="downlink" look="harness" a={[0,0,0.10]} b={[groundN*1.1,0,0.10]} r={0.023}/>
-        {Array.from({length:groundN}, (_,i) => <group key={i} position={[i*1.1+0.58,-0.06,0]}>
-          <Cyl k="structure" look="anodised" r={0.2} h={0.1}/>
-          {optical ? (
-            <group rotation={[Math.PI,0,0]}>
-              <LaserTerminal dims={[0.35,0.35,0.5]} extra={itemName(catalog.downlinks.find(x=>x.id===s.parts.downlink)!)} />
+        <Hov k="downlink" extra={t.views.harness}><Harness k="downlink" runs={[
+          {service:"data",radius:0.02,start:"plug",end:"tap",
+            points:[[-0.09,0,0],[-0.09,0,0.129],[(groundN-1)*1.1+0.58,0,0.129]]},
+          ...Array.from({length:groundN},(_,i)=>groundDrop(i*1.1+0.58,optical)),
+        ]}/></Hov>
+        {Array.from({length:groundN}, (_,i) => <group key={i} position={[i*1.1+0.58,0,0]}>
+          {optical ? <>
+            <Box k="structure" look="aluminium" size={[0.32,0.38,0.026]} position={[0,-0.19,groundOptic.z-0.013]}/>
+            {[-1,1].map(s=><Rod key={s} k="structure" look="steel" r={0.014}
+              a={[s*0.15,-0.24,groundOptic.z]} b={[s*0.15,-0.04,0.055]}/>)}
+            <group position={[0,groundOptic.y,groundOptic.z]} rotation={[Math.PI/2,0,0]}>
+              <LaserTerminal ground dims={groundOptic.dims} extra={itemName(catalog.downlinks.find(x=>x.id===s.parts.downlink)!)} />
             </group>
-          ) : <Dish d={DISH.d} extra={itemName(catalog.downlinks.find(x=>x.id===s.parts.downlink)!)} />}
+          </> : <group position={[0,-0.06,0]}>
+            <Cyl k="structure" look="anodised" r={0.2} h={0.1}/>
+            <Dish d={DISH.d} extra={itemName(catalog.downlinks.find(x=>x.id===s.parts.downlink)!)} />
+          </group>}
         </group>)}
       </group>}
-      </>}
+      </Install>}
     </group>
   );
 }

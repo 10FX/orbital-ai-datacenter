@@ -16,7 +16,7 @@ import { BatchedPiece, useBatch } from "./batch";
 import { ALL_PARTS, type PartName } from "./partNames";
 export { ALL_PARTS, type PartName } from "./partNames";
 
-interface Piece { geometry: THREE.BufferGeometry; k: string; look: string; own: THREE.Material; lo?: THREE.BufferGeometry | null }
+interface Piece { joint?:string; geometry: THREE.BufferGeometry; k: string; look: string; own: THREE.Material; lo?: THREE.BufferGeometry | null }
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<Piece[]>>();
@@ -34,8 +34,8 @@ function load(url: string): Promise<Piece[]> {
         // Bake the node transform so every piece shares the part's origin.
         const geometry = bakePart(mesh.geometry, mesh.matrixWorld);
         const own = mesh.material as THREE.Material;
-        const [k, look] = (own.name || "_|").split("|");
-        out.push({ geometry, k, look, own });
+        const [k, look, joint] = (own.name || "_|").split("|");
+        out.push({ geometry, k, look, own, joint });
       });
       ready.set(url, out);
       return out;
@@ -86,8 +86,8 @@ export function usePart(name: PartName): Piece[] | null {
   const key = `${url}+lo`;
   let out = paired.get(key);
   if (!out) {
-    const byMat = new Map(low.map((p) => [`${p.k}|${p.look}`, p.geometry]));
-    out = main.map((p) => ({ ...p, lo: byMat.get(`${p.k}|${p.look}`) ?? null }));
+    const byMat = new Map(low.map((p) => [p.own.name, p.geometry]));
+    out = main.map((p) => ({ ...p, lo: byMat.get(p.own.name) ?? null }));
     paired.set(key, out);
   }
   return out;
@@ -95,7 +95,7 @@ export function usePart(name: PartName): Piece[] | null {
 
 const grouped = new WeakMap<Piece[], Map<string, Piece[]>>();
 
-function KitPiece({ p }: { p: Piece }) {
+export function KitPiece({ p }: { p: Piece }) {
   const m = useMat(p.k, (p.look in LOOKS ? p.look : "aluminium") as keyof typeof LOOKS);
   const batch = useBatch();
   if (batch) return <BatchedPiece store={batch} geo={p.geometry} lo={p.lo} mat={m} />;

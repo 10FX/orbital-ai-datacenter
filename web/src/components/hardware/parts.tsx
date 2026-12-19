@@ -1,14 +1,16 @@
 // Flight and datacenter hardware at real size, built from primitives so that every
 // dimension follows the engine live (no downloaded meshes to rescale).
 // Local frames are documented per part; all sizes in metres.
-import type { ThreeEvent } from "@react-three/fiber";
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CMG, CPU_PLATE, GPU_PLATE, GPUS_PER_TRAY, HALL, RACK, RAD_SEGMENT, TRAY, U, rackHeight, rackSlots, type Slot } from "./dims";
+import { CMG, CPU_PLATE, GPU_PLATE, GPUS_PER_TRAY, HALL, OPTICAL, RACK, RAD_SEGMENT, TRAY, U, rackRows, type Slot } from "./dims";
 import { useMat, useScope, type LOOKS } from "./kit";
 import { BatchedPiece, HovInfoContext, unitGeometry, useBatch, type HovInfo } from "./batch";
-import { Model } from "./models";
+import { Model, KitPiece, usePart } from "./models";
+import { Install } from "./AssemblyMotion";
+import { mounts } from "./pointing";
 
 type V3 = [number, number, number];
 
@@ -206,134 +208,108 @@ export function Pipe({ k, look, points, r, bend = 0.25 }: { k: string; look: Loo
 const SLOT_LOOK: Record<Exclude<Slot, "gap">, Look> = { compute: "trayCompute", switch: "traySwitch", power: "trayPower" };
 const SLOT_KEY: Record<Exclude<Slot, "gap">, string> = { compute: "compute", switch: "host", power: "pmad" };
 
-function TrayStack({ slot, ys, depth }: { slot: Exclude<Slot, "gap">; ys: number[]; depth: number }) {
-  const m = useMat(SLOT_KEY[slot], SLOT_LOOK[slot]);
-  const geo = useMemo(() => new THREE.BoxGeometry(TRAY.w, U * 0.94, depth), [depth]);
-  const ref = (mesh: THREE.InstancedMesh | null) => {
-    if (!mesh) return;
-    const mat = new THREE.Matrix4();
-    ys.forEach((y, i) => mesh.setMatrixAt(i, mat.makeTranslation(0, y, 0)));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  };
-  if (!ys.length) return null;
-  return <instancedMesh key={ys.length} ref={ref} args={[geo, m, ys.length]} />;
+/** The same instance list drives a single rack and whole banks of racks. */
+const SINGLE=[{p:[0,0,0] as V3}];
+export function Rack({gpus,perRack,pull=false,extra}:{gpus:number;perRack:number;pull?:boolean;extra:string}){
+  const drawer=rackRows(gpus,perRack).rows.find(s=>s.drawer);
+  return <group name="GPU rack">
+    <RackField racks={SINGLE} gpus={gpus} perRack={perRack} pull={pull} extra={()=>extra}/>
+    {pull && drawer && <PulledTray y={drawer.y}/>}
+  </group>;
 }
 
-/**
- * NVL72-style rack. Origin at the centre of its footprint on the floor; front faces +Z.
- * Trays at 1U pitch, coolant manifolds and the copper busbar at the rear, NVLink spine
- * cartridges behind the switch trays. `pull` slides the top compute tray out to show the
- * GPUs at their real size.
- */
-export function Rack({ gpus, perRack, pull = false, extra }: { gpus: number; perRack: number; pull?: boolean; extra: string }) {
-  const slots = useMemo(() => rackSlots(gpus, perRack), [gpus, perRack]);
-  const H = rackHeight(gpus, perRack);
-  const pitch = (H - 0.12) / slots.length;
-  const y0 = 0.06 + pitch / 2;
-  const ys: Record<Exclude<Slot, "gap">, number[]> = { compute: [], switch: [], power: [] };
-  slots.forEach((s, i) => { if (s !== "gap") ys[s].push(y0 + i * pitch); });
-  const pulled = pull ? ys.compute.pop() : undefined;
-  const sw = ys.switch;
-  const swMid = sw.length ? (sw[0] + sw[sw.length - 1]) / 2 : 0;
-  const swH = sw.length ? sw[sw.length - 1] - sw[0] + pitch : 0;
-  const hw = RACK.w / 2, hd = RACK.d / 2;
-  const back = -hd + 0.06;
-  return (
-    <group>
-      <Hov k="structure" extra={extra}>
-        {/* posts, top and bottom frames, side covers */}
-        {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
-          <Box key={`${sx}${sz}`} k="structure" look="anodised" size={[0.035, H, 0.035]} position={[sx * (hw - 0.018), H / 2, sz * (hd - 0.018)]} />
-        ))}
-        <Box k="structure" look="darkMetal" size={[RACK.w, 0.05, RACK.d]} position={[0, 0.025, 0]} />
-        <Box k="structure" look="darkMetal" size={[RACK.w, 0.05, RACK.d]} position={[0, H - 0.025, 0]} />
-        <Box k="structure" look="darkMetal" size={[0.012, H - 0.1, RACK.d - 0.04]} position={[-hw + 0.006, H / 2, 0]} />
-        <Box k="structure" look="darkMetal" size={[0.012, H - 0.1, RACK.d - 0.04]} position={[hw - 0.006, H / 2, 0]} />
-      </Hov>
-      <Hov k="structure" extra={extra}>
-        {[-1,1].map(s => <group key={s}>
-          <Box k="structure" look="aluminium" size={[0.023,H-0.1,0.035]} position={[s*(hw-0.025),H/2,hd]}/>
-          {[-1,1].map(t => <Box key={t} k="structure" look="steel" size={[0.065,0.07,0.08]} position={[s*(hw-0.035),H/2+t*(H/2-0.04),hd-0.03]}/>)}
-        </group>)}
-      </Hov>
-      <Hov k="compute" extra={extra}>
-        <group position={[0, 0, 0.04]}>
-          <TrayStack slot="compute" ys={ys.compute} depth={TRAY.d} />
-        </group>
-      </Hov>
-      <Hov k="host" extra={extra}>
-        <group position={[0, 0, 0.04]}>
-          <TrayStack slot="switch" ys={ys.switch} depth={TRAY.d} />
-        </group>
-        {sw.length ? (
-          // NVLink spine: ~5,000 copper cables in four cartridges at the back of the rack.
-          [-0.2, -0.07, 0.07, 0.2].map((x) => <Box key={x} k="host" look="harness" size={[0.1, swH + 0.5, 0.06]} position={[x, swMid, back + 0.02]} />)
-        ) : null}
-      </Hov>
-      <Hov k="pmad" extra={extra}>
-        <group position={[0, 0, 0.04]}>
-          <TrayStack slot="power" ys={ys.power} depth={TRAY.d * 0.8} />
-        </group>
-        {/* 50 V copper busbar down the back */}
-        <Box k="pmad" look="copper" size={[0.025, H - 0.2, 0.08]} position={[0, H / 2, back - 0.03]} />
-      </Hov>
-      <Hov k="thermal_loop" extra={extra}>
-        {/* Supply (cold) and return (hot) manifolds with a quick-disconnect per tray. */}
-        <Cyl k="thermal_loop" look="coldBlue" r={0.022} h={H - 0.16} position={[-hw + 0.07, H / 2, back - 0.02]} />
-        <Cyl k="thermal_loop" look="hotRed" r={0.022} h={H - 0.16} position={[hw - 0.07, H / 2, back - 0.02]} />
-      </Hov>
-      {pulled !== undefined ? <PulledTray y={pulled} /> : null}
-    </group>
-  );
-}
-
-// ---------- many racks at once ----------
-
-type RackPiece = { k: string; look: Look; kind: "box" | "cyl"; size: V3; pos: V3 };
-
-/** The pieces of one rack, in its own frame (same layout as <Rack>, without the pulled tray). */
-function rackPieces(gpus: number, perRack: number): RackPiece[] {
-  const slots = rackSlots(gpus, perRack);
-  const H = rackHeight(gpus, perRack);
-  const pitch = (H - 0.12) / slots.length;
-  const y0 = 0.06 + pitch / 2;
-  const hw = RACK.w / 2, hd = RACK.d / 2;
-  const back = -hd + 0.06;
-  const out: RackPiece[] = [];
-  const box = (k: string, look: Look, size: V3, pos: V3) => out.push({ k, look, kind: "box", size, pos });
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box("structure", "anodised", [0.035, H, 0.035], [sx * (hw - 0.018), H / 2, sz * (hd - 0.018)]);
-  box("structure", "darkMetal", [RACK.w, 0.05, RACK.d], [0, 0.025, 0]);
-  box("structure", "darkMetal", [RACK.w, 0.05, RACK.d], [0, H - 0.025, 0]);
-  box("structure", "darkMetal", [0.012, H - 0.1, RACK.d - 0.04], [-hw + 0.006, H / 2, 0]);
-  box("structure", "darkMetal", [0.012, H - 0.1, RACK.d - 0.04], [hw - 0.006, H / 2, 0]);
-  for (const s of [-1,1]) {
-    box("structure","aluminium",[0.023,H-0.1,0.035],[s*(hw-0.025),H/2,hd]);
-    for (const t of [-1,1]) box("structure","steel",[0.065,0.07,0.08],[s*(hw-0.035),H/2+t*(H/2-0.04),hd-0.03]);
+type RackPiece={k:string;look:Look;kind:"box"|"cyl"|"face"|"steelwork"|"couplings";size:V3;pos:V3};
+function rackPieces(gpus:number,perRack:number,pull:boolean):RackPiece[]{
+  const {H,rows,pitch,pad}=rackRows(gpus,perRack);
+  const hw=RACK.w/2,hd=RACK.d/2,face=0.04+TRAY.d/2,back=-hd+0.06;
+  const out:RackPiece[]=[];
+  const box=(k:string,look:Look,size:V3,pos:V3)=>out.push({k,look,kind:"box",size,pos});
+  for(const s of [-1,1]){
+    for(const z of [-1,1]){
+      box("structure","anodised",[0.035,H,0.035],[s*(hw-0.018),H/2,z*(hd-0.018)]);
+      for(const b of [0.034,H-0.034]){
+        box("structure","steel",[0.058,0.065,0.08],[s*(hw-0.029),b,z*(hd-0.03)]);
+      }
+    }
+    const panels=Math.max(1,Math.round(H/0.75));
+    const dy=(H-0.1)/panels;
+    for(let i=0;i<panels;i++)box("structure","rackSide",[0.013,dy-0.003,RACK.d-0.065],[s*(hw-0.0065),0.05+dy*(i+0.5),0]);
+    box("structure","aluminium",[0.014,H-0.1,0.032],[s*(hw-0.021),H/2,hd-0.001]);
+    box("structure","steel",[0.008,H-0.1,0.03],[s*(hw-0.007),H/2,hd-0.015]);
+    box("structure","darkMetal",[RACK.w,0.05,RACK.d],[0,s<0?0.025:H-0.025,0]);
+    if(pad>0.065){
+      const cover=pad-0.054;
+      box("structure","anodised",[0.532,cover,0.024],[0,s<0?0.052+cover/2:H-0.052-cover/2,face-0.012]);
+      for(let j=1;j<Math.floor(cover/0.02);j++){
+        box("structure","darkMetal",[0.476,0.009,0.009],[0,s<0?0.05+j*0.02:H-0.05-j*0.02,face+0.003]);
+      }
+    }
+    out.push({k:"thermal_loop",look:s<0?"coldBlue":"hotRed",kind:"cyl",
+      size:[0.022,H-0.08,0.022],pos:[s*(hw-0.07),H/2,back-0.02]});
+    for(const y of [0.09,H-0.09]){
+      out.push({k:"thermal_loop",look:"aluminium",kind:"cyl",size:[0.028,0.047,0.028],pos:[s*0.23,y,back-0.02]});
+    }
   }
-  const sw: number[] = [];
-  slots.forEach((sl, i) => {
-    if (sl === "gap") return;
-    const y = y0 + i * pitch;
-    if (sl === "switch") sw.push(y);
-    box(SLOT_KEY[sl], SLOT_LOOK[sl], [TRAY.w, U * 0.94, sl === "power" ? TRAY.d * 0.8 : TRAY.d], [0, y, 0.04]);
+  const compute=rows.filter(s=>s.kind==="compute" || s.kind==="switch");
+  const bottom=compute[0].y, top=compute.at(-1)!.y;
+  if(rows.some(r=>r.kind==="switch")){
+    for(const x of [-0.156,-0.064,0.064,0.156]){
+      box("host","harness",[0.075,top-bottom+pitch,0.058],[x,(top+bottom)/2,back+0.009]);
+      for(const sign of [-1,1]){
+        box("host","steel",[0.004,top-bottom+pitch,0.006],[x+sign*0.033,(top+bottom)/2,back-0.022]);
+      }
+    }
+  }
+  box("pmad","copper",[0.025,H-0.2,0.08],[0,H/2,back-0.03]);
+  rows.forEach(({kind,y,drawer})=>{
+    if(kind==="gap"){
+      box("structure","anodised",[TRAY.w,pitch*0.93,0.035],[0,y,face-0.02]);
+      return;
+    }
+    if(kind!=="power") out.push({k:"thermal_loop",look:"steel",kind:"couplings",size:[1,1,1],pos:[0,y,0]});
+    if(pull && drawer) return;
+    const k=SLOT_KEY[kind],depth=TRAY.d;
+    out.push({k,look:SLOT_LOOK[kind],kind:"face",size:[TRAY.w,pitch*0.94,depth],pos:[0,y,face-depth/2]});
+    out.push({k,look:"aluminium",kind:"steelwork",size:[1,1,1],pos:[0,y,face]});
+    if(kind==="power")box("pmad","copper",[0.034,0.014,0.045],[0,y,back+0.02]);
   });
-  if (sw.length) {
-    const swMid = (sw[0] + sw[sw.length - 1]) / 2, swH = sw[sw.length - 1] - sw[0] + pitch;
-    for (const x of [-0.2, -0.07, 0.07, 0.2]) box("host", "harness", [0.1, swH + 0.5, 0.06], [x, swMid, back + 0.02]);
-  }
-  box("pmad", "copper", [0.025, H - 0.2, 0.08], [0, H / 2, back - 0.03]);
-  out.push({ k: "thermal_loop", look: "coldBlue", kind: "cyl", size: [0.022, H - 0.16, 0.022], pos: [-hw + 0.07, H / 2, back - 0.02] });
-  out.push({ k: "thermal_loop", look: "hotRed", kind: "cyl", size: [0.022, H - 0.16, 0.022], pos: [hw - 0.07, H / 2, back - 0.02] });
   return out;
 }
+
+// Front-only UVs keep the LEDs and port labels off the lid and sidewalls.
+const FACE=new THREE.BoxGeometry(1,1,1);
+for(let i=0;i<FACE.attributes.uv.count;i++){
+  if(FACE.attributes.normal.getZ(i)<0.99) FACE.attributes.uv.setXY(i,0.002,0.54);
+}
+function rowHardware(){
+  const handles:THREE.BufferGeometry[]=[],couplers:THREE.BufferGeometry[]=[];
+  for(const s of [-1,1]){
+    handles.push(new THREE.BoxGeometry(0.009,0.028,0.006).translate(s*0.254,0,0.02));
+    for(const t of [-1,1])handles.push(new THREE.BoxGeometry(0.009,0.005,0.021).translate(s*0.254,t*0.012,0.009));
+    const barrel=new THREE.CylinderGeometry(0.008,0.008,0.06,8).rotateX(Math.PI/2);
+    couplers.push(barrel.translate(s*0.23,0,-0.462));
+    couplers.push(new THREE.CylinderGeometry(0.013,0.013,0.012,6).rotateX(Math.PI/2).translate(s*0.23,0,-0.456));
+    couplers.push(new THREE.BoxGeometry(0.076,0.012,0.013).translate(s*0.058,0,-0.507));
+  }
+  return {steelwork:mergeGeometries(handles),couplings:mergeGeometries(couplers)};
+}
+const fittings=rowHardware();
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
 const UNIT_CYL = new THREE.CylinderGeometry(1, 1, 1, 16);
 
 function PieceInstances({ k, look, geo, matrices, extra }: { k: string; look: Look; geo: THREE.BufferGeometry; matrices: THREE.Matrix4[]; extra: (id?: number) => string }) {
   const m = useMat(k, look);
+  const detail=useRef<THREE.InstancedMesh|null>(null);
+  const sphere=useMemo(()=>new THREE.Sphere(),[]);
+  useFrame(({camera})=>{
+    const mesh=detail.current;
+    if(!mesh?.boundingSphere) return;
+    sphere.copy(mesh.boundingSphere).applyMatrix4(mesh.matrixWorld);
+    mesh.visible=sphere.distanceToPoint(camera.position)<(mesh.visible?13:10);
+  });
   const ref = (mesh: THREE.InstancedMesh | null) => {
+    if(geo===fittings.steelwork || geo===fittings.couplings)detail.current=mesh;
     if (!mesh) return;
     matrices.forEach((x, i) => mesh.setMatrixAt(i, x));
     mesh.instanceMatrix.needsUpdate = true;
@@ -348,12 +324,12 @@ function PieceInstances({ k, look, geo, matrices, extra }: { k: string; look: Lo
 
 /**
  * Many identical racks drawn as instanced meshes: one draw call per kind of piece (~15),
- * whatever the number of racks. Looks exactly like <Rack>; hover text per rack.
+ * whatever the number of racks. Hover text per rack.
  */
-export function RackField({ racks, gpus, perRack, extra }: { racks: { p: V3; r?: V3 }[]; gpus: number; perRack: number; extra: (i: number) => string }) {
+export function RackField({ racks, gpus, perRack, extra, pull=false }: { pull?:boolean; racks: { p: V3; r?: V3 }[]; gpus: number; perRack: number; extra: (i: number) => string }) {
   const groups = useMemo(() => {
-    const pieces = rackPieces(gpus, perRack);
-    const map = new Map<string, { k: string; look: Look; kind: "box" | "cyl"; locals: THREE.Matrix4[] }>();
+    const pieces = rackPieces(gpus, perRack, pull);
+    const map = new Map<string, { k: string; look: Look; kind: RackPiece["kind"]; locals: THREE.Matrix4[] }>();
     for (const pc of pieces) {
       const key = `${pc.k}|${pc.look}|${pc.kind}`;
       if (!map.has(key)) map.set(key, { k: pc.k, look: pc.look, kind: pc.kind, locals: [] });
@@ -365,12 +341,12 @@ export function RackField({ racks, gpus, perRack, extra }: { racks: { p: V3; r?:
       per: g.locals.length,
       matrices: rackM.flatMap((R) => g.locals.map((l) => R.clone().multiply(l))),
     }));
-  }, [racks, gpus, perRack]);
+  }, [racks, gpus, perRack,pull]);
   if (!racks.length) return null;
   return (
     <group>
       {groups.map((g) => (
-        <PieceInstances key={`${g.k}|${g.look}|${g.kind}`} k={g.k} look={g.look} geo={g.kind === "box" ? UNIT_BOX : UNIT_CYL} matrices={g.matrices} extra={(id) => extra(Math.floor((id ?? 0) / g.per))} />
+        <PieceInstances key={`${g.k}|${g.look}|${g.kind}`} k={g.k} look={g.look} geo={g.kind==="box"?UNIT_BOX:g.kind==="cyl"?UNIT_CYL:g.kind==="face"?FACE:fittings[g.kind]} matrices={g.matrices} extra={(id) => extra(Math.floor((id ?? 0) / g.per))} />
       ))}
     </group>
   );
@@ -394,13 +370,16 @@ export function RodField({ k, look, rods, r, extra = "" }: { k: string; look: Lo
 function PulledTray({ y }: { y: number }) {
   const z0 = 0.6 + 0.04;
   return (
+    <Install offset={[0,0,-0.6]} start={0.85} end={1} attached>
     <group position={[0, y, z0]}>
+      {[-1,1].map(s=><Box key={s} k="structure" look="steel" size={[0.008,0.017,0.86]} position={[s*0.273,-0.009,-0.23]}/>)}
       <Model
         name="gputray"
         extra={{ compute: "1U compute tray, 4 GPUs at real size", host: "Host CPUs", thermal_loop: "Cold-plate loop", pmad: "Busbar clip" }}
         fallback={<PulledTrayPrim />}
       />
     </group>
+    </Install>
   );
 }
 
@@ -541,6 +520,8 @@ function BatteryOruPrim({ size, extra }: { size: V3; extra: string }) {
       {[-1, 1].map((s) => (
         <Rod key={s} k="battery" look="steel" a={[s * w * 0.3, h * 0.25, d / 2 + 0.06]} b={[s * w * 0.3, -h * 0.25, d / 2 + 0.06]} r={0.012} />
       ))}
+      {[-1,1].map(s=><Cyl key={"port"+s} k="battery" look="steel" r={0.034} h={d*0.053/1.04}
+        position={[s*0.084,-0.105,d*0.5465/1.04]} rotation={[Math.PI/2,0,0]}/>)}
       <Box k="battery" look="gold" size={[0.12, 0.05, 0.05]} position={[0, h / 2 + 0.025, 0]} />
     </Hov>
   );
@@ -722,36 +703,58 @@ export function Copv({ d, l, extra }: { d: number; l: number; extra: string }) {
 
 // ---------- links, attitude, avionics ----------
 
-/** LaserTerminal modelled in Blender (see models.tsx); primitives on Low and while loading. */
-export function LaserTerminal({ dims, extra }: { dims: [number, number, number]; extra: string }) {
-  return <Model name="laser" extra={{ isl: extra }} scale={[dims[0] / 0.31, dims[2] / 0.47, dims[1] / 0.29]} fallback={<LaserTerminalPrim dims={dims} extra={extra} />} />;
-}
-
-/**
- * Optical terminal (Tesat SCOT80 class): base, two-axis gimbal, telescope with sunshade.
- * dims = [w, d, h] from the catalogue; telescope points along +Z.
- */
-function LaserTerminalPrim({ dims, extra }: { dims: [number, number, number]; extra: string }) {
-  const [w, d, h] = dims;
-  const baseH = h * 0.35;
-  const tr = Math.min(w, d) * 0.27;
-  const glow = useMat("isl", "laser");
-  return (
+/** Physical pivots are in metres. Scale each mesh inside its joint, so
+ * catalogue aspect ratios never shear the barrel as the yoke turns. */
+export function LaserTerminal({ dims, extra, ground=false }: { dims: V3; extra: string; ground?:boolean }) {
+  const [w,d,h]=dims;
+  const scale:V3=[w/OPTICAL.w,h/OPTICAL.h,d/OPTICAL.d];
+  const y=OPTICAL.pivot*scale[1];
+  const pieces=usePart("laser");
+  const detailed=pieces?.some(p=>p.joint==="elevation");
+  const stage=(joint?:string)=><group scale={scale}>
+    {pieces?.filter(p=>p.joint===joint).map((p,i)=><KitPiece key={i} p={p}/>)}
+  </group>;
+  const base=useRef<THREE.Group>(null!), yaw=useRef<THREE.Group>(null!);
+  const tilt=useRef<THREE.Group>(null!), aperture=useRef<THREE.Group>(null!);
+  const scene=useThree(s=>s.scene);
+  useLayoutEffect(()=>{
+    // Ground stations require a separate target and never consume an ISL.
+    if(ground) return;
+    let list=mounts.get(scene);
+    if(!list) mounts.set(scene,list=new Set());
+    const terminal={base:base.current,yaw:yaw.current,tilt:tilt.current,aperture:aperture.current,azRate:0,elRate:0};
+    list.add(terminal);
+    return ()=>{list.delete(terminal);};
+  },[scene,ground]);
+  return <group name={ground?"ground-optical":"isl-mount"} ref={base}>
     <Hov k="isl" extra={extra}>
-      <Box k="isl" look="whitePaint" size={[w, baseH, d]} position={[0, baseH / 2, 0]} />
-      <Cyl k="isl" look="aluminium" r={Math.min(w, d) * 0.3} h={h * 0.12} position={[0, baseH + h * 0.06, 0]} />
-      {[-1, 1].map((s) => (
-        <Box key={s} k="isl" look="aluminium" size={[0.02, h * 0.35, tr * 1.4]} position={[s * (tr + 0.02), baseH + h * 0.12 + h * 0.17, 0]} />
-      ))}
-      <group position={[0, baseH + h * 0.12 + h * 0.25, 0]}>
-        <Cyl k="isl" look="mli" r={tr} h={Math.min(w, d) * 1.1} rotation={[Math.PI / 2, 0, 0]} />
-        <Cyl k="isl" look="darkMetal" r={tr * 1.06} r2={tr * 1.15} h={tr * 1.2} position={[0, 0, Math.min(w, d) * 0.55 + tr * 0.6]} rotation={[Math.PI / 2, 0, 0]} open />
-        <mesh position={[0, 0, Math.min(w, d) * 0.55 + 0.002]} material={glow}>
-          <circleGeometry args={[tr * 0.7, 24]} />
-        </mesh>
+      {detailed?stage():<group scale={scale}>
+        <Cyl k="isl" look="aluminium" r={0.104} h={0.049} position={[0,0.0245,0]}/>
+        <Cyl k="isl" look="darkMetal" r={0.088} h={0.008} position={[0,0.053,0]}/>
+        <Box k="isl" look="steel" size={[0.064,0.032,0.016]} position={[0,OPTICAL.socketY,0.104]}/>
+      </group>}
+      <group ref={yaw} name="isl-azimuth">
+        {detailed?stage("azimuth"):<group scale={scale}>
+          <Cyl k="isl" look="satin" r={0.09} h={0.024} position={[0,0.068,0]}/>
+          <Box k="isl" look="aluminium" size={[0.242,0.023,0.12]} position={[-0.008,0.091,0]}/>
+          {[-0.1445,0.1165].map(x=><group key={x}>
+            <Box k="isl" look="satin" size={[0.037,0.164,0.102]} position={[x,0.155,0]}/>
+            <Cyl k="isl" look="satin" r={0.051} h={0.037} position={[x,OPTICAL.pivot,0]} rotation={[0,0,Math.PI/2]}/>
+            <Cyl k="isl" look="aluminium" r={0.018} h={0.102} position={[x,OPTICAL.pivot,0]} rotation={[0,0,Math.PI/2]}/>
+          </group>)}
+        </group>}
+        <group ref={tilt} name="isl-elevation" position={[0,y,0]}>
+          {detailed?<group position={[0,-y,0]}>{stage("elevation")}</group>:<group scale={scale}>
+            <Box k="isl" look="satin" size={[0.187,0.112,0.224]} position={[-0.0165,0,0.007]}/>
+            <Box k="isl" look="satin" size={[0.108,0.145,0.224]} position={[0,0,0.007]}/>
+            <Cyl k="isl" look="darkMetal" r={0.064} h={0.008} position={[0,0,0.12]} rotation={[Math.PI/2,0,0]}/>
+            <Cyl k="isl" look="opticalWindow" r={0.056} h={0.003} position={[0,0,0.1235]} rotation={[Math.PI/2,0,0]}/>
+          </group>}
+          <group name={ground?"ground-aperture":"isl-aperture"} ref={aperture} position={[0,0,OPTICAL.aperture*scale[2]]}/>
+        </group>
       </group>
     </Hov>
-  );
+  </group>;
 }
 
 /** Control moment gyroscope (ISS class) or reaction wheel, on a base plate, axis +Y. */
@@ -780,6 +783,7 @@ function GyroPrim({ kind, extra }: { kind: "cmg" | "wheel" | "small"; extra: str
   const r = kind === "wheel" ? 0.21 : 0.055;
   return (
     <Hov k="adcs" extra={extra}>
+      <Box k="adcs" look="gold" size={[0.085*r/0.21,0.05*r/0.21,0.05*r/0.21]} position={[0.24*r/0.21,0.05*r/0.21,0]}/>
       <Cyl k="adcs" look="anodised" r={r} h={r * 0.85} position={[0, r * 0.43, 0]} seg={28} />
       <Cyl k="adcs" look="aluminium" r={r * 0.4} h={r * 0.9} position={[0, r * 0.45, 0]} />
     </Hov>

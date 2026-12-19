@@ -1,3 +1,4 @@
+import { Harness } from "../components/hardware/Harness";
 import { Box, Cyl, Rod } from "../components/hardware/parts";
 import { WING_MAST } from "./model";
 import { ADAPTER, PALLET_GAP } from "./interfaces";
@@ -45,10 +46,11 @@ export function WingMount({width, solar, length=WING_MAST}:{width:number; solar:
     {[0.12,end-0.08].map(z => <Cyl key={z} k="structure" look="aluminium" r={0.25} h={0.16} position={[0,0,z]} rotation={axial}/>)}
     {[-1,1].map(s => <group key={s}>
       <Rod k="structure" look="steel" a={[s*width/2,0,0]} b={[s*0.14,0,end-0.08]} r={0.055}/>
-      <Rod k={solar?"solar":"thermal_loop"} look={solar?"harnessOrange":s>0?"hotRed":"coldBlue"}
-        a={[0,s*0.2,0]} b={[0,s*0.2,end-0.05]} r={solar?0.022:0.034}/>
-      <Cyl k="structure" look="steel" r={0.053} h={0.09} position={[0,s*0.2,end-0.17]} rotation={axial} seg={8}/>
     </group>)}
+    <Harness k={solar?"solar":"thermal_loop"} runs={[-1,1].map(s=>({
+      service:solar?(s>0?"power":"return"):(s>0?"hot":"supply"),radius:solar?0.022:0.03,
+      start:"sleeve",end:"plug",points:[[0,s*0.2,0],[0,s*0.2,end-0.16]],
+    }))}/>
   </group>;
 }
 

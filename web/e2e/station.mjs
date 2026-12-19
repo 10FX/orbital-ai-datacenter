@@ -20,7 +20,7 @@ try {
     });
     await page.goto(base + "/station?gfx=low");
     const dialog = page.locator(".st-dialog");
-    await page.locator(".st-card:has(.ccard-tag):not(:has(.ccard-head))").first().click();
+    await page.locator(".st-unmodelled button.chip").first().click();
     await dialog.waitFor();
     assert.equal(await dialog.locator(".st-open").count(), 0);
     await page.keyboard.press("Escape");

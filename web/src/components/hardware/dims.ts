@@ -6,6 +6,12 @@
 /** One rack unit, 1.75 in. */
 export const U = 0.04445;
 
+/** Optical mount in the nominal terminal envelope. The moving head is smaller
+ * than the installation clearance. All coordinates refer to the fixed base. */
+export const OPTICAL = {
+  w:0.31, d:0.29, h:0.47, pivot:0.235, aperture:0.125, socketY:0.023, socketZ:0.112,
+};
+
 /** NVIDIA Oberon rack (GB200/GB300/Vera Rubin NVL72): 600 x 2236 x 1068 mm, 48U. */
 export const RACK = { w: 0.6, h: 2.236, d: 1.068, units: 48 };
 
@@ -49,6 +55,17 @@ export function rackSlots(gpus: number, perRack: number): Slot[] {
 /** Height of a rack holding `gpus` accelerators (frame top and bottom included). */
 export const rackHeight = (gpus: number, perRack: number) =>
   gpus >= perRack && perRack >= 32 ? RACK.h : rackSlots(gpus, perRack).length * U + 0.12;
+
+/** Slot centre lines shared by isolated, cutaway and instanced racks.
+ * A full-height cabinet keeps the 1U pitch. Blank panels take up spare units. */
+export function rackRows(gpus:number,perRack:number) {
+  const H=rackHeight(gpus,perRack);
+  const slots=rackSlots(gpus,perRack);
+  const pitch=Math.min(U,(H-0.12)/slots.length);
+  const pad=(H-pitch*slots.length)/2;
+  const last=slots.lastIndexOf("compute");
+  return {H,pitch,pad,rows:slots.map((kind,i)=>({kind,y:pad+(i+0.5)*pitch,drawer:i===last}))};
+}
 
 /** Hall thruster, BHT-6000 class: ~36 cm across the magnetic circuit (approx.). */
 export const HALL = { r: 0.18, l: 0.16, channelIn: 0.075, channelOut: 0.125 };

@@ -21,7 +21,14 @@ const parts = process.argv.slice(2);
 const files = parts.length ? parts.flatMap(name => [0, 1].map(lod => `${name}.lod${lod}.glb`)) : readdirSync(raw).filter(x => x.endsWith(".glb")).sort();
 for (const f of files) {
   const doc = await io.read(pjoin(raw, f));
-  await doc.transform(flatten(), join(), weld(), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: "high" }), prune());
+  // The app attaches the bezel and PCB maps at runtime. Ordinary GLTF
+  // pruning sees no embedded textures and would discard the authored UVs.
+  const mapped = f.startsWith("gputray.") || f.startsWith("laser.");
+  if(mapped) for(const mesh of doc.getRoot().listMeshes()) for(const p of mesh.listPrimitives()){
+    const look=p.getMaterial()?.getName().split("|")[1];
+    if(!["trayCompute","pcb","opticalWindow","opticalLabel"].includes(look))p.setAttribute("TEXCOORD_0",null);
+  }
+  await doc.transform(flatten(), join(), weld(), reorder({ encoder: MeshoptEncoder }), meshopt({ encoder: MeshoptEncoder, level: "high" }), prune({keepAttributes:mapped}));
   const dst = pjoin(out, f);
   await io.write(dst, doc);
   const mats = doc.getRoot().listMaterials().length;

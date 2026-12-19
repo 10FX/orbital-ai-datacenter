@@ -3,9 +3,10 @@
 // pieces at once, and dims the rest, without rebuilding any geometry.
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { shieldTexture, carbonWeave, brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, trayTexture } from "../textures";
+import { shieldTexture, carbonWeave, brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, pcbTexture, rackSide, trayTexture, opticalLabel, opticalWindow } from "../textures";
 
 export interface MatDef {
+  vertexColors?: boolean;
   color?: string;
   metalness?: number;
   roughness?: number;
@@ -69,6 +70,7 @@ export class Kit {
       });
     } else {
       const params: THREE.MeshStandardMaterialParameters = {
+        vertexColors: d.vertexColors ?? false,
         color: d.color ?? "#cccccc",
         map: tex(d.map),
         roughnessMap: tex(d.roughnessMap),
@@ -152,7 +154,18 @@ export function useMat(k: string, id: keyof typeof LOOKS, repeat?: [number, numb
 }
 
 /** Looks of real flight and datacenter hardware. */
+function rackFace(kind:"compute"|"switch"|"power"):MatDef {
+  return {map:()=>trayTexture(kind),emissiveMap:()=>trayTexture(kind,"led"),emissive:"#ffffff",
+    emissiveIntensity:1.55,bumpMap:()=>trayTexture(kind,"height"),bumpScale:0.22,
+    metalness:0.44,roughness:0.39,color:"#ffffff"};
+}
+
 export const LOOKS = {
+  loom: { vertexColors:true, color:"#ffffff", metalness:0.29, roughness:0.47 },
+  satin: { color:"#c5cbd1",metalness:0.51,roughness:0.41 },
+  opticalWindow: { color:"#ffffff",map:opticalWindow,metalness:0.27,roughness:0.13,
+    clearcoat:0.88,clearcoatRoughness:0.085,envMapIntensity:1.15 },
+  opticalLabel: { color:"#ffffff",map:opticalLabel,metalness:0.08,roughness:0.65 },
   aluminium: { color: "#b9bfc8", metalness: 0.85, roughness: 0.42, roughnessMap: brushedRoughness },
   anodised: { color: "#3a3f48", metalness: 0.6, roughness: 0.58, roughnessMap: brushedRoughness },
   darkMetal: { color: "#1d2026", metalness: 0.7, roughness: 0.52, roughnessMap: brushedRoughness },
@@ -163,7 +176,7 @@ export const LOOKS = {
   carbon: { map: carbonWeave, color: "#f5f6fb", metalness: 0.16, roughness: 0.41, repeat:[3,6] },
   shield: { map: shieldTexture, metalness: 0.24, roughness: 0.52 },
   ceramic: { color: "#f3efe6", metalness: 0, roughness: 0.85 },
-  pcb: { color: "#1e5a3a", metalness: 0.2, roughness: 0.55 },
+  pcb: { map:pcbTexture, color:"#ffffff", metalness:0.23, roughness:0.47 },
   coldBlue: { color: "#3f86d8", metalness: 0.3, roughness: 0.45 },
   hotRed: { color: "#d4553c", metalness: 0.3, roughness: 0.45 },
   hoseGrey: { color: "#7a808a", metalness: 0.2, roughness: 0.7 },
@@ -183,11 +196,11 @@ export const LOOKS = {
   radiatorPanel: { map: radiatorTexture, bumpMap: radiatorHeight, bumpScale: 2, metalness: 0, roughness: 0.82, color: "#ffffff", front: true },
   mli: { map: mliTexture, bumpMap: mliHeight, bumpScale: 0.64, metalness: 0.9, roughness: 0.35, color: "#ffffff" },
   mliSilver: { map: () => mliTexture(true), bumpMap: mliHeight, bumpScale: 0.64, metalness: 0.87, roughness: 0.34, color: "#f7f9ff" },
-  trayCompute: { map: () => trayTexture("compute"), emissiveMap: () => trayTexture("compute", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
-  traySwitch: { map: () => trayTexture("switch"), emissiveMap: () => trayTexture("switch", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
-  trayPower: { map: () => trayTexture("power"), emissiveMap: () => trayTexture("power", true), emissive: "#ffffff", emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.45, color: "#ffffff", repeat: [1, 1 / 12] },
+  trayCompute:rackFace("compute"),
+  traySwitch:rackFace("switch"),
+  trayPower:rackFace("power"),
+  rackSide:{map:rackSide,metalness:0.52,roughness:0.48,color:"#ffffff"},
   ledBlue: { basic: true, emissive: [0.3, 1.4, 3] },
   ledGreen: { basic: true, emissive: [0.3, 2.4, 1.1] },
-  laser: { basic: true, emissive: [0.12, 0.26, 0.48] },
   plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.22, alphaMap: plumeFalloff },
 } satisfies Record<string, MatDef & { repeat?: [number, number] }>;

@@ -4,6 +4,10 @@
 
 Dans Station, choisir **Vue en coupe** pour examiner les équipements internes, puis **Extérieur** pour retrouver la configuration de vol. Dans l’atelier local, choisir **Satellite complet** pour cette même inspection. Sur **Station assemblée**, ramener **Modules installés** à zéro puis avancer d’un cran à la fois. La poutre apparaît d’abord, puis le cœur et les modules par distance croissante au cœur. Les tronçons de distribution apparaissent quand leurs deux extrémités sont en place.
 
+Le bouton **Montage** lance la séquence. **Terminer** replace immédiatement les pièces dans leur position finale. Sur la poutre, les modules approchent par le côté de leur adaptateur, puis les liaisons de service apparaissent. La vue en coupe du satellite fait coulisser un tiroir GPU. La composition de la baie complète reprend les 18 tiroirs de calcul, 9 commutateurs et 8 blocs d’alimentation du [guide matériel NVIDIA](https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html). Le circuit des plaques froides et le dessin de façade sont illustratifs.
+
+Les terminaux orientent leur fourche en azimut et leur télescope en élévation. Les voisins sont recalculés pendant le mouvement orbital. L’émission attend le pointage et respecte le nombre de terminaux, la portée et l’horizon terrestre. Les têtes en attente peuvent balayer lentement le ciel sans émettre. Le trait rouge fugitif rend visible une transmission [infrarouge](https://www.nasa.gov/technology/laser-communications-empowering-more-data-than-ever-before/). La vitesse des moteurs et la cadence visuelle sont des conventions d’animation. Le modèle ne vérifie pas les occultations par chaque appendice du satellite.
+
 La scène montre des états d’assemblage. Les modules arrivent équipés, leurs appendices apparaissent déployés et les interfaces sont représentées verrouillées. Les mouvements du bras robotisé, la chronologie de mise sous tension et la cinématique de déploiement restent hors du modèle.
 
 ## Satellite autonome
@@ -31,6 +35,21 @@ La scène montre des états d’assemblage. Les modules arrivent équipés, leur
 | Palettes | Les batteries, convertisseurs et pompes sont sur la face de service. Les mâts prennent appui sur les deux longerons. Les départs électriques et thermiques restent distincts. |
 | Cellules autonomes | La face de service est orientée vers l’extérieur de la poutre. Dans la grille de cellules, les raccords déportés relient des angles de châssis et possèdent des colliers aux jonctions. |
 | Passage en orbite | La loupe réutilise la conception d’origine pour les stations automatiquement réparties en plusieurs lancements. Les conceptions explicitement enregistrées en grille gardent leur grille. |
+
+## Astronaute et raccordements
+
+En **Vue en coupe**, l’astronaute mesure 1,80 m. La main gauche saisit une poignée fixée au montant. Une longe relie l’anneau de ceinture à un autre point d’ancrage, sous la poignée. Sur une station à plusieurs poutres, un seul astronaute apparaît sur la poutre extérieure. La visière, le plastron et le sac de survie s’inspirent de [la combinaison extravéhiculaire présentée par la NASA](https://www.nasa.gov/centers-and-facilities/johnson/spacewalk-spacesuit-basics/). Le choix de la longe suit [le principe d’attache en sortie spatiale](https://www.nasa.gov/learning-resources/for-kids-and-students/what-is-a-spacewalk/).
+
+| Repère visuel | Contrôle en gros plan |
+| --- | --- |
+| Orange et gris foncé | Suivre les deux prises en façade de chaque batterie, puis la courbe sous le boîtier. Sur la palette, les deux voies longent les bords opposés et desservent les deux bornes du convertisseur. |
+| Bleu et rouge | Repérer les raccords du circuit froid et du retour chaud au-dessus des baies, les collecteurs et les sorties de pompe. |
+| Bleu grisé | Vérifier le départ des données sur la prise centrale en façade du terminal optique et le raccord au rail. |
+| Ivoire | Suivre la longe de sécurité jusqu’aux mousquetons. Les deux tuyaux courts du plastron reviennent au sac dorsal. |
+
+Les coudes, les colliers et les sorties de prise s’inspirent des principes de maintien des faisceaux de la [NASA-STD-8739.4](https://standards.nasa.gov/standard/NASA/NASA-STD-87394). Chaque tracé représente une liaison ou un faisceau. Les couleurs servent à la lecture de la scène. Les rayons sont limités par l’espace disponible. Cette représentation ne valide ni le brochage électrique, ni le rayon minimal d’un câble de vol.
+
+Pour modifier les points de raccordement, ajuster `satelliteRuns.ts` ou `stationRuns.ts` en même temps que les dimensions des pièces. Les coordonnées sont en mètres dans le repère du sous-ensemble. Les tests de `cableGeometry.test.ts` vérifient les trajets, les deux sens de montage des batteries, les rangées incomplètes et le nombre de départs par aile.
 
 ## Hypothèses et limites
 

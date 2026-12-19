@@ -19,8 +19,9 @@ import { HoverProvider, type HoverApi } from "./hardware/parts";
 import { SatelliteHardware, satLayout } from "./hardware/Satellite";
 import { StationCells, stationGrid } from "./hardware/Station";
 import { RACK } from "./hardware/dims";
+import { PlaybackRoot, useAssemblyPlayback } from "./hardware/AssemblyMotion";
 import { Batch } from "./hardware/batch";
-import { Astronaut, ScaleRefs } from "./hardware/scene";
+import { ScaleRefs } from "./hardware/scene";
 
 interface Props {
   flight?: boolean;
@@ -34,6 +35,7 @@ interface Hover { key: string; extra: string; x: number; y: number }
 
 export default function SatelliteView({ scenario, result, highlight, onHover, flight, bare = false }: Props & { bare?: boolean }) {
   const [hover, setHover] = useState<Hover | null>(null);
+  const assembly=useAssemblyPlayback();
   const [cutaway, setCutaway] = useState(false);
   const [grid, setGrid] = useState(false);
   const [spin, setSpin] = useState(true);
@@ -54,16 +56,10 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
   const packedL = gpu && host ? (gpu.stowed_l + host.l_per_gpu) * gpu.gpus_per_rack : 0;
   const rackRatio = packedL > 0 ? (RACK.w * RACK.h * RACK.d * 1000) / packedL : 1;
   // Built once per design: the tooltip and highlight must not re-render every piece on each move.
-  const body = useMemo(() => (
-    <>
-            {station ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} /> : (
-              <>
-                <SatelliteHardware cutaway={cutaway} s={s} design={scenario.satellite} />
-                {cutaway && <Astronaut position={[lay.hx + 1.1, 0, -lay.hz * 0.4]} />}
-              </>
-            )}
-    </>
-  ), [cutaway, station, s, scenario.satellite, result.node.cells, lay.hx, lay.hz]);
+  const body = useMemo(() => station
+    ? <StationCells s={s} design={scenario.satellite} cells={result.node.cells} />
+    : <SatelliteHardware showEva cutaway={cutaway} s={s} design={scenario.satellite} />,
+    [cutaway,station,s,scenario.satellite,result.node.cells]);
 
   return (
     <>
@@ -71,7 +67,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
         <KitProvider value={kit}>
           <HoverProvider value={hoverApi}>
             <Batch enter={hoverApi.enter} leave={hoverApi.leave}>
-            {body}
+            <PlaybackRoot timeline={assembly.timeline}>{body}</PlaybackRoot>
             </Batch>
           </HoverProvider>
         </KitProvider>
@@ -96,6 +92,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
         {!station && <button className="btn btn-ghost btn-sm" aria-pressed={cutaway} onClick={() => setCutaway(v=>!v)}>
           {getLang()==="fr" ? (cutaway ? "Extérieur" : "Vue en coupe") : (cutaway ? "Exterior" : "Cutaway")}
         </button>}
+        {assembly.button}
         <GraphicsHud fly>
           <label className="check">
             <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}

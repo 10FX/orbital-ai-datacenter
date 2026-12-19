@@ -21,7 +21,9 @@ Le premier menu contient 10 modèles Blender et 35 vues générées à partir de
 - [Poutre carbone](http://localhost:5183/?part=cfrp_3m) et [poutre aluminium](http://localhost:5183/?part=iss_its) — changer le nombre de travées ou le diamètre des longerons. Le second menu donne accès aux longerons, diagonales, traverses et nœuds.
 - [Radiateur](http://localhost:5183/?part=radiator), [baie](http://localhost:5183/?part=rack), [satellite](http://localhost:5183/?part=satellite) et [station](http://localhost:5183/?part=station) — double-cliquer sur un maillage pour l’isoler. Pour les ensembles répétés, choisir un exemplaire (0 pour tous). Le menu supplémentaire sépare les éléments géométriquement disjoints. Échap réaffiche l’ensemble.
 
-**Exporter GLB** enregistre la sélection visible, centrée, à l’échelle réelle. Dans Blender, passer par Fichier → Importer → glTF 2.0. Les détails peints dans une texture et les éléments soudés ne disposent pas nécessairement d’une géométrie indépendante.
+**Montage** anime le satellite et la station. Pour voir la glissière de la baie, lancer **Tiroir**. Pour examiner les axes du [terminal laser](http://localhost:5183/?part=laser), lancer **Pointage**. Le curseur permet de suspendre la lecture et de choisir une position. Isoler une pièce rétablit la pose finale. La démonstration de pointage dans l’atelier balaie deux axes. Dans Station, la direction dépend des voisins de la constellation.
+
+**Exporter GLB** enregistre la sélection visible, centrée, à l’échelle réelle, dans la pose affichée. Le fichier contient une image 3D fixe de cette étape. Dans Blender, passer par Fichier → Importer → glTF 2.0. Les détails peints dans une texture et les éléments soudés ne disposent pas nécessairement d’une géométrie indépendante.
 
 Les paramètres d’inspection restent locaux à la vue. Pour changer le modèle généré dans le simulateur, modifier le composant correspondant dans `src/components/hardware/parts.tsx`, `Satellite.tsx` ou `src/assembly/Station3D.tsx`. Les fichiers Blender exportés de ces vues servent à la retouche hors ligne. La procédure de réimportation ci-dessous concerne les dix modèles du groupe **Modèles Blender**.
 
@@ -41,6 +43,8 @@ Plusieurs noms sont acceptés, par exemple `npm run 3d:build -- hall pump`. Une 
 
 - Unités en mètres, axe vertical +Y, origine au point de montage défini par le générateur. Conserver les axes même si Blender affiche Z vers le haut.
 - Garder uniquement les maillages visibles de la pièce dans la scène. Les modificateurs sont appliqués à l’export. Convertir les courbes en maillages avant enregistrement. Conserver les UV et les noms de matériaux `poste|finition`. Les finitions communes se règlent dans `src/components/hardware/kit.tsx`. Le préfixe `_|` conserve le matériau embarqué.
+- Sur le terminal, le suffixe de matériau `|azimuth` désigne la fourche et `|elevation` le télescope. Les matériaux du socle restent sans suffixe. La fourche pivote autour de l’axe vertical Y. L’optique bascule autour de l’axe horizontal X, à 235 mm au-dessus du socle. Le hublot et le témoin jaune doivent conserver des UV distincts sur toute leur surface. Conserver les suffixes aux deux niveaux de détail pour éviter que la compression réunisse les pièces mobiles et fixes.
+- Sur le tiroir GPU, conserver les UV de la façade et des circuits imprimés. Contrôler les prises et les voyants de face puis les conduites en plongée.
 - Réserver les petits détails et chanfreins au LOD 0. Le LOD 1 garde les contours et les interfaces. Le mode bas utilise les primitives de `src/components/hardware/parts.tsx`.
 - Les placements du satellite sont dans `src/components/hardware/Satellite.tsx`, ceux de la station dans `src/assembly/Station3D.tsx`. Vérifier séparément les dimensions du moteur avant tout changement physique.
 

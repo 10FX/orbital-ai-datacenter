@@ -18,8 +18,10 @@ interface Entry {
   obj: Placeholder; hov: HovInfo | null; /** 0 hidden, 1 detailed, 2 light: kept between refreshes for hysteresis */ level: number;
   /** Matrix in the <Batch> root's frame, so the whole batch can move (the Orbit page flies it) without a refresh. */
   local?: THREE.Matrix4;
+  dirty?: boolean;
+  hidden?: boolean;
 }
-interface Group { key: string; geo: THREE.BufferGeometry; lo: THREE.BufferGeometry | null; mat: THREE.Material; entries: Entry[] }
+interface Group { moved?: boolean; key: string; geo: THREE.BufferGeometry; lo: THREE.BufferGeometry | null; mat: THREE.Material; entries: Entry[] }
 
 type Enter = (k: string, extra: string, e: ThreeEvent<PointerEvent>, scope: string | null) => void;
 
@@ -37,9 +39,13 @@ class Store {
     const key = `${geo.uuid}|${lo?.uuid ?? ""}|${mat.uuid}`;
     let g = this.groups.get(key);
     if (!g) this.groups.set(key, (g = { key, geo, lo, mat, entries: [] }));
+    e.obj.batch=g;
+    e.obj.entry=e;
     g.entries.push(e);
     this.changed();
     return () => {
+      e.obj.batch=undefined;
+      e.obj.entry=undefined;
       const i = g!.entries.indexOf(e);
       if (i >= 0) g!.entries.splice(i, 1);
       this.changed();
@@ -77,7 +83,20 @@ export function unitGeometry(key: string, make: () => THREE.BufferGeometry) {
  * updates world matrices (overridden to no-ops) and when it collects things to draw (invisible).
  * <Batch> computes its world matrix itself, only when something changed.
  */
+// Animated hardware can move independently of the frozen structural tree.
+// Refresh just the moving subtree and signal the affected instance buffers.
+export function refreshMotion(node:THREE.Object3D) {
+  node.updateWorldMatrix(true,true);
+  node.traverse(obj=>{
+    if(!(obj instanceof Placeholder) || !obj.entry || !obj.batch) return;
+    obj.entry.dirty = true;
+    obj.batch.moved = true;
+  });
+}
+
 class Placeholder extends THREE.Object3D {
+  batch?: Group;
+  entry?: Entry;
   constructor() {
     super();
     this.visible = false;
@@ -149,7 +168,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     L.frame++;
     // Placeholders moved: refresh now. Camera moved: re-pick levels a few times a second.
     const moved = L.frame % 8 === 0 && camera.position.distanceToSquared(L.cam) > 1e-4;
-    if (L.stamp === store.stamp && !moved) return;
+    if (L.stamp === store.stamp && !moved && !g.moved) return;
     const r = root.current;
     if (!r || r.parent?.visible === false) return;
     const fresh = L.stamp !== store.stamp;
@@ -159,7 +178,13 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     }
     inv.copy(r.matrixWorld).invert();
     const es = g.entries;
-    if (fresh) for (let i = 0; i < es.length; i++) {
+    if (fresh || g.moved) for (let i = 0; i < es.length; i++) {
+      if (!fresh && !es[i].dirty) continue;
+      es[i].dirty=false;
+      es[i].hidden=false;
+      for(let p=es[i].obj.parent;p && p!==r;p=p.parent){
+        if(!p.visible) { es[i].hidden=true; break; }
+      }
       es[i].obj.refresh();
       (es[i].local ??= new THREE.Matrix4()).multiplyMatrices(inv, es[i].obj.matrixWorld);
     }
@@ -167,7 +192,9 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
     camL.copy(camera.position).applyMatrix4(inv);
     const { hi: ih, lo: il } = idx.current;
     ih.length = il.length = 0;
-    let changed = fresh;
+    let changed = fresh || !!g.moved;
+    const animated = g.moved;
+    g.moved = false;
     for (let i = 0; i < es.length && i < n; i++) {
       const w = es[i].local ?? es[i].obj.matrixWorld;
       wp.setFromMatrixPosition(w);
@@ -179,7 +206,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
       const h = 0.15;
       const cull = en.level === 0 ? CULL * (1 - h) : CULL * (1 + h);
       const far = en.level === 2 ? LOD_FAR * (1 - h) : LOD_FAR * (1 + h);
-      if (rel > cull) {
+      if (en.hidden || rel > cull) {
         if (en.level !== 0) changed = true;
         en.level = 0;
         continue;
@@ -195,7 +222,7 @@ function BatchMesh({ g, root, store, enter, leave }: { g: Group; root: React.Ref
         ih.push(i);
       }
     }
-    if (changed) gl.shadowMap.needsUpdate = true;
+    if (changed && (!animated || fresh)) gl.shadowMap.needsUpdate = true;
     if (changed) for (const [m, list] of [[hi, ih], [lo, il]] as const) {
       if (!m) continue;
       m.count = list.length;

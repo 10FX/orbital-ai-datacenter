@@ -1,3 +1,4 @@
+import { captureStep } from "./studioMotion";
 import { createRoot, extend } from "@react-three/fiber";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import * as T from "three";
@@ -61,7 +62,7 @@ const sections: Record<SatelliteSection, string> = {
 for (const [id,label] of Object.entries(sections)) {
   add("Satellite · 100 kW", id, label, () => <SatelliteHardware s={satellite} design={design} section={id as SatelliteSection}/>);
 }
-add("Satellite · 100 kW", "satellite", "Satellite complet", cut => <SatelliteHardware s={satellite} design={design} cutaway={!!cut}/>,
+add("Satellite · 100 kW", "satellite", "Satellite complet", cut => <SatelliteHardware showEva s={satellite} design={design} cutaway={!!cut}/>,
   ["Vue en coupe",0,0,1,1]);
 
 const station = "Station et modules";
@@ -81,7 +82,7 @@ for (const [kind,label] of Object.entries(kinds)) {
 }
 add(station,"lines","Câbles et conduites de poutre", () => <Lines r={result} comX={result.com.x} width={beam.width_m}/>);
 add(station,"station","Station assemblée", (installed,cutaway) =>
-  <TrussBody a={assembly} r={result} installed={installed} cutaway={!!cutaway}/>,
+  <TrussBody showEva a={assembly} r={result} installed={installed} cutaway={!!cutaway}/>,
   ["Modules installés",result.modules.length,0,result.modules.length,1],["Vue en coupe",0,0,1,1]);
 
 class WorkshopKit extends Kit {
@@ -107,6 +108,7 @@ function Capture({ children, done }: { children: ReactNode; done: (g:T.Group) =>
       if (!(o instanceof T.Mesh) || (o instanceof T.InstancedMesh && !o.count)) return;
       const mesh = o.clone(false);
       o.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale);
+      captureStep(o,mesh);
       group.add(mesh);
     });
     done(group);
@@ -118,6 +120,10 @@ export async function makeBuilder(renderer: T.WebGLRenderer, camera: T.Perspecti
   extend({ Group:T.Group, Mesh:T.Mesh, InstancedMesh:T.InstancedMesh, LOD:T.LOD, BoxGeometry:T.BoxGeometry, SphereGeometry:T.SphereGeometry, CylinderGeometry:T.CylinderGeometry, PlaneGeometry:T.PlaneGeometry, TorusGeometry:T.TorusGeometry, RingGeometry:T.RingGeometry, CircleGeometry:T.CircleGeometry, CapsuleGeometry:T.CapsuleGeometry });
   const root = createRoot(renderer.domElement);
   await root.configure({gl:renderer, camera, frameloop:"never", dpr:renderer.getPixelRatio()});
+  // Fiber initializes the canvas with a fixed inline size. Hand sizing back to
+  // the flex layout and the studio's ResizeObserver when the toolbar wraps.
+  renderer.domElement.style.removeProperty("width");
+  renderer.domElement.style.removeProperty("height");
   const kit = new WorkshopKit();
   let key = 0;
   return async (element: ReactNode) => {

@@ -1,3 +1,5 @@
+import { previewMotions } from "./studioMotion";
+import { duration } from "./components/hardware/motion";
 import { islands, extract } from "./studioGeometry";
 import { library, makeBuilder } from "./studioParts";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
@@ -81,6 +83,27 @@ const kit = new Kit();
 let model: T.Group | undefined;
 let radius = 1;
 let request = 0;
+const play=button("animate"), cursor=document.querySelector<HTMLInputElement>("#timeline")!;
+let tracks:ReturnType<typeof previewMotions>=[];
+let playing=false, phase=1, lastTick=0;
+function playState(value:boolean){
+  playing=value;
+  play.ariaPressed=String(playing);
+  play.textContent=value?"Ⅱ Pause":part.value==="laser"?"▶ Pointage":part.value==="rack"?"▶ Tiroir":"▶ Montage";
+}
+function seek(p:number){
+  phase=p;
+  cursor.value=String(Math.round(p*1000));
+  for(const sample of tracks)sample(p);
+  dirty=true;
+  renderer.shadowMap.needsUpdate=true;
+}
+cursor.oninput=()=>{playState(false);seek(cursor.valueAsNumber/1000);};
+play.onclick=()=>{
+  if(phase===1)seek(0);
+  lastTick=performance.now();
+  playState(!playing);
+};
 
 function frame() {
   const half = T.MathUtils.degToRad(camera.fov / 2);
@@ -90,7 +113,7 @@ function frame() {
   camera.updateProjectionMatrix();
   controls.target.set(0, 0, 0);
   const wide = ["solar","wings","satellite"].includes(part.value);
-  const direction = wide ? new T.Vector3(1,0.28,0.5) : part.value==="station" ? new T.Vector3(1,0.38,0.56) : new T.Vector3(1,0.76,1.4);
+  const direction = wide ? new T.Vector3(1,0.28,0.5) : part.value==="station" ? new T.Vector3(1,0.38,0.56) : part.value==="laser" ? new T.Vector3(1,0.49,1.38) : new T.Vector3(1,0.76,1.4);
   dirty = true;
   camera.position.copy(direction).setLength(radius * (wide && camera.aspect>1.55 && piece.value==="-1" ? 0.8 : 1.03) / Math.sin(angle));
   controls.update();
@@ -133,6 +156,9 @@ function clearFragment() {
 }
 function inspect(reset = true) {
   if (!model) return;
+  playState(false);
+  seek(1);
+  play.hidden=cursor.hidden=piece.value!=="-1" || !tracks.length;
   clearFragment();
   if (isolated) model.remove(isolated);
   isolated = undefined;
@@ -207,6 +233,9 @@ window.addEventListener("keydown", e => {
 
 async function load(reset = false) {
   const id = ++request;
+  playState(false);
+  tracks=[];
+  play.hidden=cursor.hidden=true;
   const item = library.get(part.value);
   const file = `${part.value}.lod${lod.value}.glb`;
   const draft = enabled("draft");
@@ -241,11 +270,12 @@ async function load(reset = false) {
       group.traverse(o => {
         if (!(o instanceof T.Mesh)) return;
         const name = o.material.name;
-        const [line, look] = name.split("|");
+        const [line, look, drive] = name.split("|");
+        if(drive) o.userData.drive=drive;
         if (line !== "_") {
           o.material.dispose();
           o.material = kit.get(line, look, LOOKS[look as keyof typeof LOOKS]);
-          o.material.name = name;
+          o.material.name = line+"|"+look;
         }
       });
       caption = [draft ? "BROUILLON" : "RÉFÉRENCE", file, (bytes.byteLength / 1024).toFixed(1) + " Kio"].join(" · ");
@@ -288,6 +318,7 @@ async function load(reset = false) {
       const label = (item && mesh.name) || materials(mesh).map(m => m.name).join(" + ");
       piece.add(new Option((i+1)+" · "+label+count, String(i)));
     });
+    tracks=previewMotions(meshes,part.value);
     instance.value = "0";
     inspect(reset);
   } catch (err) {
@@ -341,6 +372,13 @@ button("save").onclick = () => {
   a.click();
 };
 renderer.setAnimationLoop(() => {
+  if(playing){
+    const now=performance.now();
+    const length=part.value==="rack"?2.3:duration;
+    seek(Math.min(1,phase+Math.min(0.15,(now-lastTick)*0.001)/length));
+    lastTick=now;
+    if(phase===1)playState(false);
+  }
   controls.update();
   if (!dirty) return;
   dirty = false;
@@ -348,6 +386,7 @@ renderer.setAnimationLoop(() => {
 });
 button("export").onclick = async () => {
   if (!model) return;
+  playState(false);
   const a = document.createElement("a");
   const data = await new GLTFExporter().parseAsync(model, {binary:true, onlyVisible:true, maxTextureSize:1024});
   a.href = URL.createObjectURL(new Blob([data as ArrayBuffer], {type:"model/gltf-binary"}));

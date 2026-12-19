@@ -10,6 +10,9 @@ import { orbitalEarth } from "../orbitalEarth";
 import { useCompiled, useEarthTextures, useGlowTexture } from "../earth";
 import { useGraphics } from "../graphics";
 import { Model } from "./models";
+import { Box, Cyl, Rod, Unit } from "./parts";
+import { Harness } from "./Harness";
+import type { Run } from "./cableGeometry";
 
 
 // Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
@@ -129,43 +132,85 @@ export function ScaleRefs({ y, x = 0, z = 0, upright = false }: { y: number; x?:
   );
 }
 
-/** 1.8 m astronaut for scale: suit, backpack, gold visor. */
+// Position is the centre of the +X/+Z corner post. The rail meets the left
+// palm. A separate snap hook runs from the waist eye to the lower hardpoint.
+const lifeline: Run[] = [{
+  service:"tether",start:"sleeve",end:"sleeve",radius:0.009,bend:0.135,spacing:0,
+  points:[[0.49,-0.165,-0.166],[0.44,-0.239,-0.135],[0.411,-0.344,-0.048],
+    [0.431,-0.49,0.11],[0.4,-0.626,0.229],[0.279,-0.668,0.261],
+    [0.156,-0.625,0.212],[0.111,-0.507,0.12]],
+}];
+
 export function Astronaut({ position }: { position: [number, number, number] }) {
   return (
-    <group position={position} rotation={[0, -0.6, 0.15]}>
-      {/* The suited mesh spans 2.07 m from boot to helmet before scaling. */}
-      <Model name="astronaut" scale={[1.8/2.07,1.8/2.07,1.8/2.07]} fallback={<AstronautPrim />} />
+    <group position={position} name="EVA">
+      <group position={[0.76,0,-0.235]} rotation={[0,-0.28,0]}>
+        <Model name="astronaut" fallback={<AstronautPrim />} />
+      </group>
+      <Rod k="structure" look="gold" a={[0.19,0.078,0.114]} b={[0.19,0.411,0.114]} r={0.018}/>
+      {[0.086,0.403,-0.46].map(y=><group key={y} position={[0,y,0]}>
+        <Box k="structure" look="anodised" size={[0.148,0.072,0.148]}/>
+        {y>0 && <>
+          <Rod k="structure" look="steel" a={[0.04,0,0.024]} b={[0.19,0,0.114]} r={0.025}/>
+          <Cyl k="structure" look="aluminium" r={0.025} h={0.036} position={[0.19,0,0.114]}/>
+        </>}
+      </group>)}
+      <Rod k="structure" look="aluminium" r={0.011} a={[0.043,-0.452,0.038]} b={[0.078,-0.452,0.081]}/>
+      <Harness k="structure" runs={lifeline}/>
+      {([[0.51,-0.147,-0.175],[0.088,-0.478,0.092]] as [number,number,number][]).map((p,i)=>
+        <group key={i} position={p} rotation={[i?-0.85:0,0,i?-0.55:-0.74]}>
+          <Unit k="structure" look="steel" geoKey="snapHook" make={()=>new THREE.TorusGeometry(1,0.22,6,16)}
+            scale={[0.019,0.044,0.021]}/>
+          <Cyl k="structure" look="gold" r={0.007} h={0.038} position={[0.018,0,0]}/>
+        </group>)}
     </group>
   );
 }
 
+// The download-free version uses the same joints and reaches the same rail.
 function AstronautPrim() {
-  return (
-    <group>
-      <mesh position={[0, 0.05, 0]}>
-        <capsuleGeometry args={[0.2, 0.75, 4, 12]} />
-        <meshStandardMaterial color="#f2f2f0" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.1, -0.22]}>
-        <boxGeometry args={[0.38, 0.55, 0.18]} />
-        <meshStandardMaterial color="#e6e6e2" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.72, 0]}>
-        <sphereGeometry args={[0.16, 20, 14]} />
-        <meshStandardMaterial color="#f2f2f0" roughness={0.6} />
-      </mesh>
-      <mesh position={[0, 0.72, 0.07]}>
-        <sphereGeometry args={[0.12, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2.2]} />
-        <meshStandardMaterial color="#d9a441" metalness={1} roughness={0.12} />
-      </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 0.12, -0.62, 0]}>
-          <capsuleGeometry args={[0.08, 0.5, 4, 8]} />
-          <meshStandardMaterial color="#f2f2f0" roughness={0.8} />
-        </mesh>
-      ))}
-    </group>
-  );
+  type V = [number,number,number];
+  const between = (a:V,b:V,t:number):V=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]),a[2]+t*(b[2]-a[2])];
+  const ball = (p:V, scale:V, look:"whitePaint"|"gold"|"ceramic"="whitePaint") =>
+    <Unit k="structure" look={look} geoKey="evaSphere" make={()=>new THREE.SphereGeometry(1,12,8)} position={p} scale={scale}/>;
+  return <group>
+    <Box k="structure" look="whitePaint" size={[0.44,0.57,0.23]} position={[0,0.16,-0.26]}/>
+    {ball([0,0.078,0],[0.236,0.37,0.18])}
+    <Cyl k="structure" look="steel" h={0.04} r={0.15} position={[0,0.405,0]}/>
+    {ball([0,0.58,0],[0.19,0.195,0.19])}
+    {ball([0,0.58,0.13],[0.166,0.139,0.114],"gold")}
+    <Box k="structure" look="whitePaint" size={[0.27,0.16,0.1]} position={[0,0.19,0.185]}/>
+    <Box k="structure" look="anodised" size={[0.2,0.08,0.022]} position={[0,0.19,0.239]}/>
+    <Box k="structure" look="aluminium" size={[0.088,0.026,0.018]} position={[-0.037,0.19,0.251]}/>
+    <Box k="structure" look="steel" size={[0.425,0.05,0.231]} position={[0,-0.115,0]}/>
+    {[-1,1].map(s=>{
+      const shoulder:V=[s*0.215,0.303,0];
+      const hip:V=[s*0.092,-0.156,0];
+      const elbow:V=s<0?[-0.418,0.132,0.144]:[0.339,0.048,0.041];
+      const palm:V=s<0?[-0.485,0.25,0.45]:[0.268,-0.1,0.346];
+      const knee:V=[s*0.146,s<0?-0.507:-0.553,s<0?0.184:0.07];
+      const ankle:V=[s*0.179,s<0?-0.855:-0.925,s<0?0.012:-0.032];
+      return <group key={s}>
+        {ball(shoulder,[0.113,0.115,0.114])}
+        <Box k="structure" look="ceramic" size={[0.067,0.113,0.101]} position={[s*0.172,0.602,0.034]}/>
+        <Cyl k="structure" look={s>0?"hotRed":"coldBlue"} h={0.077} r={0.036}
+          position={[s*0.109,0.031,0.157]} rotation={[Math.PI/2,0,0]}/>
+        <Rod k="structure" look="whitePaint" a={shoulder} b={elbow} r={0.101}/>
+        <Rod k="structure" look="hotRed" a={between(shoulder,elbow,0.37)} b={between(shoulder,elbow,0.52)} r={0.105}/>
+        {ball(elbow,[0.095,0.094,0.093])}
+        <Rod k="structure" look="ceramic" a={elbow} b={palm} r={0.078}/>
+        <Rod k="structure" look="anodised" a={between(elbow,palm,0.66)} b={between(elbow,palm,0.79)} r={0.081}/>
+        {ball(palm,[0.071,0.069,0.096],"ceramic")}
+        {ball([palm[0]-s*0.054,palm[1],palm[2]+0.035],[0.036,0.032,0.054],"ceramic")}
+        <Rod k="structure" look="whitePaint" a={hip} b={knee} r={0.11}/>
+        <Rod k="structure" look="hotRed" a={between(hip,knee,0.39)} b={between(hip,knee,0.49)} r={0.114}/>
+        {ball(knee,[0.111,0.108,0.109],"ceramic")}
+        <Rod k="structure" look="ceramic" a={knee} b={ankle} r={0.093}/>
+        {ball([ankle[0],ankle[1]-0.016,ankle[2]+0.052],[0.101,0.093,0.168])}
+        <Box k="structure" look="anodised" size={[0.17,0.029,0.278]} position={[ankle[0],ankle[1]-0.087,ankle[2]+0.047]}/>
+      </group>;
+    })}
+  </group>;
 }
 
 /**

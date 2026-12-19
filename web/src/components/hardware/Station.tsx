@@ -2,7 +2,9 @@
 // that faces the sun (Y-Z). Far cells are instanced boxes (bus, wings, radiators); the cells
 // nearest the camera are swapped for the full hardware model.
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef, useState } from "react";
+import { Install, Playback } from "./AssemblyMotion";
+import { travel, type Stage } from "./motion";
+import { useContext, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { SatelliteResult } from "../../engine/satellite";
 import type { SatelliteDesign } from "../../engine/types";
@@ -28,10 +30,35 @@ export function stationGrid(s: SatelliteResult, d: SatelliteDesign, cells: numbe
   return { L, pitchY, pitchZ, cols, rows, pos, spanY: rows * pitchY, spanZ: cols * pitchZ };
 }
 
-function Instances({ items, geo, k, look, repeat }: { items: THREE.Matrix4[]; geo: THREE.BufferGeometry; k: string; look: "mli" | "solarCells" | "radiatorPanel" | "aluminium"; repeat?: [number, number] }) {
+function Instances({ items, geo, k, look, repeat, stages }: { stages?:Stage[]; items: THREE.Matrix4[]; geo: THREE.BufferGeometry; k: string; look: "mli" | "solarCells" | "radiatorPanel" | "aluminium"; repeat?: [number, number] }) {
   const m = useMat(k, look, repeat);
+  const timeline=useContext(Playback);
+  const instance=useRef<THREE.InstancedMesh|null>(null);
+  const last=useRef(1);
+  const scratch=useMemo(()=>new THREE.Matrix4(),[]);
+  const reduced=useMemo(()=>matchMedia("(prefers-reduced-motion: reduce)").matches,[]);
+  useFrame(()=>{
+    const mesh=instance.current;
+    if(!timeline || !stages?.length || !mesh || last.current===timeline.phase) return;
+    last.current=timeline.phase;
+    const per=items.length/stages.length;
+    let count=0;
+    for(let i=0;i<items.length;i++){
+      const stage=stages[Math.floor(i/per)];
+      if(timeline.phase<stage.start)continue;
+      scratch.copy(items[i]);
+      if(!reduced)scratch.elements[12]+=stage.offset[0]*travel(timeline.phase,stage.start,stage.end);
+      mesh.setMatrixAt(count++,scratch);
+    }
+    mesh.count=count;
+    mesh.instanceMatrix.needsUpdate=true;
+    mesh.computeBoundingSphere();
+  },-3);
   const ref = (mesh: THREE.InstancedMesh | null) => {
+    instance.current=mesh;
     if (!mesh) return;
+    last.current=1;
+    mesh.count=items.length;
     items.forEach((x, i) => mesh.setMatrixAt(i, x));
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
@@ -79,6 +106,12 @@ export function StationCells({ s, design, cells, near = 3 }: { s: SatelliteResul
     link: new THREE.CylinderGeometry(1,1,1,10),
   }), [hx, hy, hz, g.wing_width_m, g.wing_length_m, g.rad_width_m, g.rad_length_m]);
 
+  // Approach perpendicular to the grid, one diagonal at a time. Full and
+  // distant instances share their original cell's phase through LOD swaps.
+  const steps=useMemo(()=>G.pos.map((_,i):Stage=>{
+    const start=0.66*(i%G.cols+Math.floor(i/G.cols))/Math.max(1,G.cols+G.rows-2);
+    return {start,end:start+0.32,offset:[-Math.max(4,G.L.radius*0.52),0,0]};
+  }),[G]);
   const mats = useMemo(() => {
     const hide = new Set(detail);
     const bus: THREE.Matrix4[] = [], wing: THREE.Matrix4[] = [], rad: THREE.Matrix4[] = [], link: THREE.Matrix4[] = [];
@@ -118,19 +151,19 @@ export function StationCells({ s, design, cells, near = 3 }: { s: SatelliteResul
         rad.push(m(radX(Math.floor(k / 2)), y + side * (hy + RADIATOR_START + g.rad_length_m / 2), z));
       }
     });
-    return { bus, wing, rad, link };
-  }, [G, detail, cells, wings, hx, hy, hz, g.wing_length_m, g.rad_length_m]); // eslint-disable-line react-hooks/exhaustive-deps
+    return {bus,wing,rad,link,stages:steps.filter((_,i)=>!hide.has(i))};
+  }, [G, steps, detail, cells, wings, hx, hy, hz, g.wing_length_m, g.rad_length_m]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <group ref={root}>
-      <Instances items={mats.bus} geo={geos.bus} k="structure" look="mli" repeat={[hz * 2, hy * 2]} />
-      <Instances items={mats.wing} geo={geos.wing} k="solar" look="solarCells" repeat={[g.wing_length_m, g.wing_width_m]} />
-      <Instances items={mats.rad} geo={geos.rad} k="radiators" look="radiatorPanel" repeat={[g.rad_width_m, g.rad_length_m]} />
+      <Instances stages={mats.stages} items={mats.bus} geo={geos.bus} k="structure" look="mli" repeat={[hz * 2, hy * 2]} />
+      <Instances stages={mats.stages} items={mats.wing} geo={geos.wing} k="solar" look="solarCells" repeat={[g.wing_length_m, g.wing_width_m]} />
+      <Instances stages={mats.stages} items={mats.rad} geo={geos.rad} k="radiators" look="radiatorPanel" repeat={[g.rad_width_m, g.rad_length_m]} />
       <Instances items={mats.link} geo={geos.link} k="structure" look="aluminium" />
       {detail.map((i) => (
-        <group key={i} position={G.pos[i]}>
-          <SatelliteHardware s={s} design={design} />
-        </group>
+        <Install key={i} {...steps[i]}>
+          <group position={G.pos[i]}><SatelliteHardware s={s} design={design}/></group>
+        </Install>
       ))}
     </group>
   );

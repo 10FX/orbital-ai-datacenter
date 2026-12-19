@@ -5,11 +5,12 @@ import * as THREE from "three";
 
 const cache = new Map<string, THREE.CanvasTexture>();
 
-function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, srgb = true) {
+function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, srgb = true, height = size) {
   const hit = cache.get(key);
   if (hit) return hit;
   const c = document.createElement("canvas");
-  c.width = c.height = size;
+  c.width = size;
+  c.height = height;
   draw(c.getContext("2d")!, size);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -18,6 +19,36 @@ function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: 
   cache.set(key, t);
   return t;
 }
+
+// Coating tint only. Specular highlights follow the lighting and curved glass.
+export const opticalWindow = () => make("opticalWindow",256,(g,s)=>{
+  const grad=g.createLinearGradient(0,0,s*.45,s);
+  grad.addColorStop(0,"#367fa7");
+  grad.addColorStop(.48,"#65e4ed");
+  grad.addColorStop(1,"#b8f7fd");
+  g.fillStyle=grad;
+  g.fillRect(0,0,s,s);
+  const edge=g.createRadialGradient(s/2,s/2,s*.31,s/2,s/2,s*.51);
+  edge.addColorStop(0,"#024d7a00");
+  edge.addColorStop(.77,"#06457c20");
+  edge.addColorStop(1,"#011426db");
+  g.fillStyle=edge;
+  g.fillRect(0,0,s,s);
+});
+
+export const opticalLabel = () => make("opticalLabel",320,g=>{
+  g.fillStyle="#26282c"; g.fillRect(0,0,320,128);
+  g.fillStyle="#ffd64b"; g.fillRect(126,6,188,116);
+  g.beginPath(); g.moveTo(61,6); g.lineTo(117,116); g.lineTo(6,116); g.fill();
+  g.strokeStyle=g.fillStyle="#131722"; g.lineWidth=4;
+  for(let i=0;i<12;i++){
+    const a=2*Math.PI*i/12;
+    g.beginPath(); g.moveTo(52,83); g.lineTo(52+23*Math.cos(a),83+23*Math.sin(a)); g.stroke();
+  }
+  g.fillRect(50,81,42,5);
+  g.font="bold 25px sans-serif"; g.fillText("LASER",141,40);
+  for(let i=0;i<4;i++) g.fillRect(142,55+i*15,i===3?116:154,6);
+},true,128);
 
 function rand(seed: number) {
   let s = seed;
@@ -245,57 +276,142 @@ export const rackTexture = (emissive = false) =>
     }
   });
 
-/**
- * Front bezel of one 1U tray (53.7 cm x 4.4 cm), drawn on a 12:1 canvas.
- * kind: compute (vents, NIC cages, LEDs), switch (port cages), power (PSU slots with fans).
- */
-export const trayTexture = (kind: "compute" | "switch" | "power", emissive = false) =>
-  make(`tray-${kind}-${emissive ? "e" : "c"}`, 768, (g, s) => {
-    const h = s / 12;
-    g.fillStyle = emissive ? "#000" : "#2b2f37";
-    g.fillRect(0, 0, s, s);
-    const r = rand(kind === "compute" ? 5 : kind === "switch" ? 9 : 13);
-    for (let row = 0; row < 12; row++) {
-      const y = row * h;
-      if (!emissive) {
-        g.fillStyle = "#353a44";
-        g.fillRect(2, y + 2, s - 4, h - 4);
-        // handles
-        g.fillStyle = "#9aa1ad";
-        g.fillRect(6, y + 10, 10, h - 20);
-        g.fillRect(s - 16, y + 10, 10, h - 20);
-        if (kind === "compute") {
-          g.fillStyle = "#14161a";
-          for (let v = 0; v < 40; v++) for (let w = 0; w < 4; w++) g.fillRect(30 + v * 9, y + 12 + w * 9, 5, 5);
-          g.fillStyle = "#0e0f12";
-          for (let p = 0; p < 4; p++) g.fillRect(420 + p * 72, y + 14, 60, h - 28);
-          g.fillStyle = "#6c7380";
-          for (let p = 0; p < 4; p++) g.fillRect(424 + p * 72, y + 18, 52, 3);
-        } else if (kind === "switch") {
-          g.fillStyle = "#0e0f12";
-          for (let p = 0; p < 16; p++) g.fillRect(40 + p * 42, y + 14, 34, h - 28);
-          g.fillStyle = "#6c7380";
-          for (let p = 0; p < 16; p++) g.fillRect(43 + p * 42, y + 17, 28, 2);
-        } else {
-          for (let p = 0; p < 6; p++) {
-            const x = 40 + p * 118;
-            g.fillStyle = "#1c1f24";
-            g.fillRect(x, y + 8, 106, h - 16);
-            g.fillStyle = "#0a0b0d";
-            g.beginPath();
-            g.arc(x + 30, y + h / 2, h / 2 - 14, 0, Math.PI * 2);
-            g.fill();
-          }
-        }
-      }
-      for (let l = 0; l < 3; l++) {
-        const on = r() > 0.2;
-        const col = kind === "power" ? "#3ecf8e" : l === 0 ? "#3ecf8e" : r() > 0.5 ? "#39c6ff" : "#3ecf8e";
-        g.fillStyle = on ? col : emissive ? "#000" : "#111";
-        g.fillRect(22 + l * 0, y + 12 + l * 12, 5, 5);
+/** One 1U fascia in the physical front-face aspect ratio. The three
+ * channels share the same tooling, so recessed ports and LEDs line up. */
+export function trayTexture(kind:"compute"|"switch"|"power",channel:"paint"|"led"|"height"="paint") {
+  return make("face-"+kind+channel,1536,(g,w)=>{
+    const glow=channel==="led", bump=channel==="height";
+    const paint=(c:string,depth=140)=>glow?"#000":bump?"rgb("+depth+","+depth+","+depth+")":c;
+    function rect(x:number,y:number,b:number,h:number,c:string,d=140){
+      g.fillStyle=paint(c,d);g.fillRect(x,y,b,h);
+    }
+    function lamp(x:number,y:number,c:string){
+      rect(x-3,y-3,13,16,"#080a0b",70);
+      g.fillStyle=bump?"#999":c;g.fillRect(x,y,7,10);
+    }
+    const finish=g.createLinearGradient(0,0,0,128);
+    ["#737e86","#434d56","#232c36","#3a4148","#151b21"].forEach((c,i)=>finish.addColorStop([0,.09,.63,.94,1][i],paint(c)));
+    g.fillStyle=finish;g.fillRect(0,0,w,128);
+    const r=rand(123);
+    if(!glow&&!bump){
+      for(let j=0;j<1450;j++){
+        g.fillStyle=r()<0.5?"#ffffff0b":"#00000012";
+        g.fillRect(r()*w,r()*128,r()*160,.85);
       }
     }
-  });
+    const vent=(left:number,right:number)=>{
+      rect(left-3,14,right-left+9,99,"#242b32",120);
+      for(let j=0;j<6;j++) for(let x=left+8+(j%2)*8;x<right;x+=16){
+        const y=26+j*15;
+        g.fillStyle=paint("#090d12",25);
+        g.beginPath();
+        for(let i=0;i<6;i++) g.lineTo(x+7.5*Math.sin(i*Math.PI/3),y+7.5*Math.cos(i*Math.PI/3));
+        g.closePath();g.fill();
+        rect(x-3,y+6,6,1,"#a4a8aa",167);
+      }
+    };
+    const port=(x:number,y:number,b:number,h:number,id:number)=>{
+      rect(x-3,y-3,b+6,h+7,"#0a1116",68);
+      rect(x,y,b,h,"#9ba6af",210);
+      rect(x+3,y+3,b-6,h-6,"#393e46",135);
+      rect(x+6,y+5,b-12,h-12,"#070b10",20);
+      for(let i=0;i<10;i++) rect(x+8+i*(b-16)/10,y+h-14,2,6,"#bc9054",70);
+      rect(x+9,y+h-5,b-18,4,id%2?"#838f94":"#678697",177);
+    };
+    if(kind==="compute"){
+      vent(90,697);
+      rect(725,15,113,97,"#1b252e",115);
+      for(let j=0;j<2;j++) port(742,25+j*44,77,32,j);
+      for(let j=0;j<4;j++){
+        const x=871+140*j;
+        port(x,29,111,62,j);
+        lamp(x,101,j===2?"#ffb034":"#65fbb2");
+        rect(x+16,101,64,7,"#15191d",55);
+        rect(x+17,102,38,5,"#798897",126);
+      }
+      lamp(1431,33,"#79caff");lamp(1431,58,"#61ff8c");
+    } else if(kind==="switch"){
+      for(let i=0;i<16;i++){
+        const x=95+i*81+Math.floor(i/4)*24;
+        port(x,32,63,59,i);
+        if(i%5!==3) lamp(x+3,101,i%3?"#5ee9ae":"#7bc6ff");
+        rect(x+5,11,45,6,"#b7bfc5");
+      }
+    } else {
+      for(let i=0;i<6;i++){
+        const x=87+i*228;
+        rect(x,4,223,119,"#090d10",50);
+        rect(x+4,7,216,112,"#8a949c",184);
+        vent(x+12,x+119);
+        port(x+137,32,65,57,i);
+        lamp(x+142,100,"#76fb95");
+      }
+    }
+    for(const x of [10,1464]){
+      rect(x,6,61,116,"#151a20",115);
+      rect(x+6,23,49,82,"#0c1014",62);
+      for(const y of [10,102]){
+        rect(x+24,y,14,13,"#b1b8c0",194);
+        rect(x+26,y+5,11,3,"#252f34",134);
+      }
+    }
+  },channel!=="height",128);
+}
+
+/** Solder mask and plated pads, aligned across the compute backplane. */
+export const pcbTexture=()=>make("liquid-board",1024,(g,w)=>{
+  g.fillStyle="#113a33"; g.fillRect(0,0,w,w);
+  const r=rand(711);
+  for(let bank=0;bank<12;bank++){
+    const x=bank*88+9;
+    for(let i=0;i<16;i++){
+      const y=145+Math.floor(bank%3)*87+i*4;
+      const left=x+i*4;
+      g.strokeStyle=i%3?"#28564a":"#336649";
+      g.lineWidth=1.5;
+      g.beginPath();g.moveTo(left,0);g.lineTo(left,y);
+      g.lineTo(left+52,y+52); g.lineTo(left+52,744-i*4);
+      g.lineTo(left,796-i*4);g.lineTo(left,w);g.stroke();
+      for(const row of [y-12,762-i*4]){
+        g.fillStyle="#b6a770";g.fillRect(left-1,row-2,3,4);
+      }
+    }
+  }
+  g.font="9px monospace";
+  for(let j=0;j<90;j++){
+    const x=Math.floor(r()*975),y=Math.floor(r()*992);
+    g.strokeStyle="#99aa9c";g.lineWidth=0.8;
+    g.strokeRect(x,y,26,12);
+    g.fillStyle="#c5cec2";g.fillText("R"+(200+j),x,y-3);
+    for(let i=0;i<3;i++){
+      g.fillStyle="#a4aaa2";g.fillRect(x+3+i*8,y+1,4,10);
+      g.fillStyle="#182223";g.fillRect(x+3+i*8,y+3,4,6);
+    }
+  }
+});
+
+export const rackSide=()=>make("rack-service-cover",768,(g,w)=>{
+  const grad=g.createLinearGradient(0,0,w,w);
+  grad.addColorStop(0,"#65717c");grad.addColorStop(.24,"#414a55");grad.addColorStop(1,"#222830");
+  g.fillStyle=grad;g.fillRect(0,0,w,w);
+  for(const x of [12,756]){
+    for(let i=0;i<6;i++){
+      const y=22+i*144;
+      g.fillStyle="#101216";g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fill();
+      g.fillStyle="#adb8bb";g.fillRect(x-2,y-2,4,3);
+    }
+  }
+  for(const x of [69,104,636,671]){
+    g.fillStyle="#101820";g.fillRect(x,64,21,638);
+    g.fillStyle="#586472";g.fillRect(x+2,66,21,635);
+    g.fillStyle="#39424d";g.fillRect(x+3,66,18,635);
+  }
+  g.fillStyle="#cdd2ce";g.fillRect(468,58,120,59);
+  g.fillStyle="#131619";g.font="bold 13px monospace";g.fillText("COMPUTE / LC",477,75);
+  const r=rand(913);
+  for(let i=0;i<33;i++)g.fillRect(476+i*3,84,r()*2.2+.65,22);
+  g.fillStyle="#eea331";g.fillRect(469,124,119,9);
+});
 
 /** Value noise in [0, 1] on a tiling grid of `cells` cells (seeded). */
 function tileNoise(size: number, cells: number, seed: number) {

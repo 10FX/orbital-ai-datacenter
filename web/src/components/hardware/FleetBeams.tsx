@@ -1,10 +1,12 @@
-import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DoubleSide, Vector2, Vector3, type Mesh, type ShaderMaterial } from "three";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { DoubleSide, Vector2, Vector3, type Mesh, type Object3D, type ShaderMaterial } from "three";
 import type { Scenario } from "../../engine/types";
 import { catalog } from "../../engine/catalog";
 import { pulseInterval } from "../../engine/optical";
-import { sightlines } from "./sightlines";
+import { bearings } from "./sightlines";
+import { aimAngles, checkout, mounts, point, type Terminal } from "./pointing";
+import { refreshMotion } from "./batch";
 
 // A constant-pixel ribbon from the actual aperture to the neighbouring node.
 // Clip at the eye before projecting, so links never flip across the screen.
@@ -61,7 +63,7 @@ const fragment = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
-interface Link { start: Vector3; finish: Vector3 }
+interface Link { start: Vector3; finish: Vector3; locked:boolean }
 
 function Beam({ link, index, size, interval }: { link: Link; index: number; size: number; interval: number }) {
   const packet = useRef<Mesh>(null);
@@ -73,18 +75,21 @@ function Beam({ link, index, size, interval }: { link: Link; index: number; size
   const reduced = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   useFrame(({ clock, camera, size: viewport }) => {
     if (!packet.current || !material.current) return;
+    if(!link.locked){ packet.current.visible=false; return; }
     const age = (clock.elapsedTime + index * interval / 4) % interval;
     const duration = Math.min(0.42, interval * 0.62);
     packet.current.visible = Number.isFinite(interval) && (reduced || age < duration);
     if (!packet.current.visible) return;
     // Fiber owns the live uniforms and may copy scalar values on mount.
     const live = material.current.uniforms;
+    live.start.value.copy(link.start);
+    live.finish.value.copy(link.finish);
     live.screen.value.set(viewport.width, viewport.height);
     live.phase.value = reduced ? 0.14 : age / duration;
     live.opacity.value = Math.min(reduced ? 0.5 : 1, size * 100 / Math.max(1, camera.position.length()));
   });
   return (
-    <mesh name="isl-signal" ref={packet} frustumCulled={false} renderOrder={2}>
+    <mesh name="isl-signal" ref={packet} visible={false} frustumCulled={false} renderOrder={2}>
       <planeGeometry />
       <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertex} fragmentShader={fragment}
         side={DoubleSide} forceSinglePass transparent depthWrite={false} toneMapped={false} />
@@ -92,22 +97,84 @@ function Beam({ link, index, size, interval }: { link: Link; index: number; size
   );
 }
 
-export function FleetBeams({ scenario, size }: { scenario: Scenario; size: number }) {
-  const interval = pulseInterval(catalog.isl_terminals.find(t => t.id === scenario.satellite.isl)?.gbps ?? 0);
-  const scene = useThree(s => s.scene);
-  const lines = useMemo(() => sightlines(scenario).filter(l => l.active), [scenario]);
-  const [links, setLinks] = useState<Link[]>([]);
-  useLayoutEffect(() => {
-    if (!lines.length) { setLinks([]); return; }
-    const root = scene.getObjectByName("builder");
-    const sockets = (root?.getObjectsByProperty("name", "isl-aperture") ?? []).map(o => o.getWorldPosition(new Vector3()));
-    const next: Link[] = [];
-    for (const { dir, distance } of lines) {
-      if (!sockets.length) break;
-      sockets.sort((a, b) => b.dot(dir) - a.dot(dir));
-      next.push({ start: sockets.shift()!, finish: dir.clone().multiplyScalar(distance * 1000) });
+function visible(node:Object3D) {
+  for(let p:Object3D|null=node;p;p=p.parent){
+    if(!p.visible || (p.name==="assembly-step" && p.position.lengthSq()>1e-10)) return false;
+  }
+  return true;
+}
+
+export function FleetBeams({ scenario, size }: { scenario?: Scenario; size: number }) {
+  const interval=pulseInterval(catalog.isl_terminals.find(t=>t.id===scenario?.satellite.isl)?.gbps??0);
+  const state=useMemo(()=>({
+    sample:scenario?bearings(scenario):()=>[],
+    lines:[] as ReturnType<ReturnType<typeof bearings>>,
+    time:0,next:0,links:Array.from({length:4},()=>({start:new Vector3(),finish:new Vector3(),locked:false})),
+    target:new Vector3(),local:new Vector3(),used:new Set<Terminal>(),
+    reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
+  }),[scenario]);
+
+  useFrame(({scene},delta)=>{
+    const devices=mounts.get(scene);
+    for(const l of state.links) l.locked=false;
+    const first=devices?.values().next().value;
+    if(!devices || !first || !visibleScene(first.base)) return;
+    const dt=Math.min(0.1,delta);
+    if(!state.reduced) state.time+=dt;
+    if(state.time>=state.next){
+      state.lines=state.sample(state.time);
+      state.next=state.time+0.12;
     }
-    setLinks(next);
-  }, [scene, lines, size]);
-  return <>{links.map((link, i) => <Beam key={i} link={link} index={i} size={size} interval={interval} />)}</>;
+    const {used,local,target}=state;
+    used.clear();
+    let n=0;
+    for(const line of state.lines) {
+      if(!line.active) continue;
+      target.copy(line.dir).multiplyScalar(line.distance*1000);
+      let mount:Terminal|undefined;
+      let best=-Infinity,az=0,el=0;
+      for(const t of devices){
+        if(used.has(t)||!visible(t.base)) continue;
+        t.base.updateWorldMatrix(true,false);
+        local.setFromMatrixPosition(t.base.matrixWorld);
+        const outward=local.dot(line.dir);
+        local.copy(target);
+        t.base.worldToLocal(local);
+        local.sub(t.tilt.position).normalize();
+        const a=aimAngles(local);
+        if(!a.reachable) continue;
+        // Hold the current peer through range reordering. Prefer an outboard
+        // mount facing the peer when acquiring a new sight line.
+        const score=(t.neighbour===line.index?1e6:0)+local.z*8+outward;
+        if(score>best) {best=score; mount=t; az=a.yaw; el=a.pitch;}
+      }
+      if(!mount) continue;
+      mount.neighbour=line.index;
+      used.add(mount);
+      const motion=point(mount,az,el,dt,state.reduced);
+      if(motion.moved) refreshMotion(mount.yaw);
+      const l=state.links[n++];
+      if(motion.locked){
+        mount.aperture.getWorldPosition(l.start);
+        l.finish.copy(target);
+        l.locked=true;
+      }
+    }
+    let idle=0;
+    for(const t of devices){
+      if(used.has(t)) continue;
+      const lost=t.neighbour!==undefined;
+      t.neighbour=undefined;
+      if(!visible(t.base) || (idle>=4 && !lost)) continue;
+      const check=state.reduced?{yaw:0,pitch:0}:checkout(state.time,idle++);
+      if(point(t,check.yaw,check.pitch,dt,state.reduced).moved) refreshMotion(t.yaw);
+    }
+  },-1);
+  return <>{state.links.map((link,i)=><Beam key={i} link={link} index={i} size={size} interval={interval}/>)}</>;
+}
+
+// During a flight the entire ship layer is invisible at globe scale.
+function visibleScene(node:Object3D) {
+  for(let p:Object3D|null=node;p;p=p.parent) if(p.name==="builder") return p.visible;
+  return true;
 }

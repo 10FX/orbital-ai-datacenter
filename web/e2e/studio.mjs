@@ -21,6 +21,19 @@ try {
     const text = await page.locator("aside").innerText();
     assert.doesNotMatch(text,/NaN|Infinity|^0 triangles/m);
     console.log(name,text.split("\n")[1]);
+    if (["laser","rack","satellite","station"].includes(name)) {
+      const timeline = page.locator("#timeline");
+      await page.click("#animate");
+      await page.waitForFunction(()=>document.querySelector("#timeline").valueAsNumber<1000);
+      await timeline.evaluate(el=>{el.value="250";el.dispatchEvent(new Event("input"));});
+      assert.equal(await page.getAttribute("#animate","aria-pressed"),"false");
+      assert.equal(await timeline.inputValue(),"250");
+      await page.selectOption("#piece","0");
+      assert.ok(await timeline.isHidden());
+      await page.keyboard.press("Escape");
+      assert.ok(await timeline.isVisible());
+      assert.equal(await timeline.inputValue(),"1000");
+    }
     if (process.env.STUDIO_EXPORT || name === "solar" || name === "cfrp_3m") {
       const [dl] = await Promise.all([page.waitForEvent("download"),page.click("#export")]);
       assert.equal(await dl.failure(),null);
