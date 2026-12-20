@@ -178,3 +178,40 @@ def test_simultaneous_optical_links(planes, per_plane, needed):
         assert check["value"] == needed
         assert not check["soft"]
         assert (check["ratio"] > 1) == (count < needed)
+
+
+def _with_strategy(preset: str, strategy: str) -> dict:
+    sc = copy.deepcopy(PRESETS[preset])
+    sc["strategy"] = strategy
+    return sc
+
+
+def test_sparseloco_sends_far_less_than_diloco_at_the_same_quality():
+    d = evaluate_scenario(_with_strategy("hybrid_diloco", "diloco"), CAT)["workload"]
+    s = evaluate_scenario(_with_strategy("hybrid_diloco", "sparseloco"), CAT)["workload"]
+    # 6 replicas: 5 x 0.27 bit gathered vs 2 x 5/6 x 4 bits on a ring.
+    assert s["required_gbps_per_node"] == pytest.approx(d["required_gbps_per_node"] * 5 * 0.27 / (2 * 5 / 6 * 4))
+    assert s["efficiency"] == pytest.approx(d["efficiency"])
+
+
+def test_pipeline_split_opens_constellations_too_small_for_the_model():
+    sync = evaluate_scenario(_with_strategy("constellation_sync", "sync"), CAT)["workload"]
+    pipe = evaluate_scenario(_with_strategy("constellation_sync", "pipeline"), CAT)
+    w = pipe["workload"]
+    assert not w["fits_in_node"] and w["feasible"]
+    assert "1/8" in w["note"]  # 0.31 Tbit/s of lasers: the activations are compressed
+    assert w["required_gbps_per_node"] <= w["provided_gbps_per_node"]
+    assert w["train_days"] < sync["train_days"] / 100
+    # Failure domain = one pipeline, not the whole fleet.
+    assert pipe["radiation"]["domain_gpus"] < pipe["fleet"]["gpus"] / 10
+
+
+def test_pipeline_over_short_range_optics_needs_no_compression():
+    w = evaluate_scenario(_with_strategy("suncatcher_cluster", "pipeline"), CAT)["workload"]
+    assert "uncompressed" in w["note"]
+
+
+def test_pipeline_falls_back_to_sparseloco_when_the_model_fits():
+    s = evaluate_scenario(_with_strategy("hybrid_diloco", "sparseloco"), CAT)["workload"]
+    p = evaluate_scenario(_with_strategy("hybrid_diloco", "pipeline"), CAT)["workload"]
+    assert p["train_days"] == s["train_days"] and p["required_gbps_per_node"] == s["required_gbps_per_node"]

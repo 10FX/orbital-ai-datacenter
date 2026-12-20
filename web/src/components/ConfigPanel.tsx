@@ -3,7 +3,7 @@ import { isSavedId } from "../app/designs";
 import { AnimatePresence, motion } from "motion/react";
 import { requiredTerminals, terminalCount } from "../engine/optical";
 import { catalog, presets } from "../engine/catalog";
-import type { SatelliteDesign, Scenario } from "../engine/types";
+import type { SatelliteDesign, Scenario, Strategy } from "../engine/types";
 import type { ScenarioResult } from "../engine/scenario";
 import { tr } from "../i18n/tr";
 import { fmt, power } from "../format";
@@ -367,9 +367,11 @@ export default function ConfigPanel({ scenario: sc, onChange, result, top, segme
             value={sc.strategy}
             options={[
               { id: "diloco", name: t.config.diloco },
+              { id: "sparseloco", name: t.config.sparseloco },
+              { id: "pipeline", name: t.config.pipeline },
               { id: "sync", name: t.config.syncDp },
             ]}
-            onChange={(v) => set({ strategy: v as "diloco" | "sync" })}
+            onChange={(v) => set({ strategy: v as Strategy })}
           />
           <Slider label={t.config.budget} unit={t.config.budgetUnit} value={sc.budget_usd / 1e9} min={1} max={1000} onChange={(v) => set({ budget_usd: v * 1e9 })} />
           <Slider label={t.config.deploy} unit={t.config.yr} value={sc.deploy_years} min={1} max={15} onChange={(v) => set({ deploy_years: v })} />

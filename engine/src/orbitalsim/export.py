@@ -62,6 +62,10 @@ REFERENCE_KEYS = [
     "workload.flops",
     "workload.pflops_per_gpu",
     "workload.gpu_capacity",
+    "workload.required_gbps_per_node",
+    "workload.step_s",
+    "workload.sync_gbit",
+    "radiation.domain_gpus",
     "sat.thermal.junction_k",
     "sat.thermal.junction_bol_k",
     "sat.reliability.capacity_eol",
@@ -178,9 +182,28 @@ def verdict_cases(presets: list[dict], cat: Catalog) -> dict:
     return out
 
 
+def strategy_variants(presets: list[dict]) -> list[dict]:
+    """Extra cases for the SparseLoCo and compressed pipeline strategies (MODEL.md §31)."""
+    by_id = {p["id"]: p for p in presets}
+    out = []
+    for preset, strategy in (
+        ("hybrid_diloco", "sparseloco"),
+        ("constellation_sync", "pipeline"),  # compressed: the lasers are short
+        ("suncatcher_cluster", "pipeline"),  # uncompressed: short-range optics
+        ("ref_100kw", "pipeline"),  # one node: nothing exchanged
+    ):
+        if preset not in by_id:
+            continue
+        sc = copy.deepcopy(by_id[preset])
+        sc["id"] = f"{preset}__{strategy}"
+        sc["strategy"] = strategy
+        out.append(sc)
+    return out
+
+
 def reference_results(presets: list[dict], cat: Catalog) -> dict:
     out = {}
-    for p in presets + bom_variants(presets, cat) + project_designs():
+    for p in presets + bom_variants(presets, cat) + strategy_variants(presets) + project_designs():
         res = evaluate_scenario(p, cat)
         # 10 significant digits: the last bits differ between machines (libm), the TS test checks 1e-6.
         vals = {k: _sig(get_path(res, k)) for k in REFERENCE_KEYS}

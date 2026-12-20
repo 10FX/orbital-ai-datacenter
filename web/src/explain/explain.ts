@@ -4,7 +4,7 @@
 import { stationModeHz, stationTruss } from "../engine/station";
 import { catalog } from "../engine/catalog";
 import type { ScenarioResult } from "../engine/scenario";
-import { trainPflopsPerGpu } from "../engine/scenario";
+import { hiddenWidth, pipelinePlan, trainPflopsPerGpu } from "../engine/scenario";
 import type { Scenario } from "../engine/types";
 import { debrisFlux, lethalDebrisCm } from "../engine/orbit";
 import type { Assembly, AssemblyResult, Check } from "../assembly/model";
@@ -498,7 +498,9 @@ export function explainGradients(sc: Scenario, r: ScenarioResult): Explanation {
   const pf = trainPflopsPerGpu(gpu, wl);
   const ring = (2 * (nodes - 1)) / Math.max(1, nodes);
   const diloco = w.fits_in_node && sc.strategy === "diloco" && nodes > 1;
-  const dp = w.fits_in_node && !diloco && nodes > 1;
+  const sparse = w.fits_in_node && (sc.strategy === "sparseloco" || sc.strategy === "pipeline") && nodes > 1;
+  const dp = w.fits_in_node && !diloco && !sparse && nodes > 1;
+  const piped = !w.fits_in_node && sc.strategy === "pipeline" && nodes > 1;
   const terminals = sc.satellite.isl_count * (r.node.type === "station" ? r.node.cells : 1);
   const lat = (r.fleet.neighbour_km / 299792) * 1000; // ms one way
   const common = [
@@ -508,6 +510,7 @@ export function explainGradients(sc: Scenario, r: ScenarioResult): Explanation {
   const provided = S("Provided by the lasers", "Fourni par les lasers", `${terminals} × ${isl.name} = ${n(w.provided_gbps_per_node / 1000, 2)} Tbit/s`);
   const latency = S("Light time to the nearest node", "Temps de lumière jusqu'au voisin", `${n(lat, 2)} ms one way (${n(r.fleet.neighbour_km, 0)} km)`);
   const sources = sourcesOf("streaming_diloco", "decoupled_diloco", "diloco", "diloco_scaling", "deepseek_v4", "nvidia_tfu", "starlink_tech", "nasa_tbird", isl.sources);
+  const sparseSources = sourcesOf("sparseloco", "covenant_72b", "het_sparseloco", "diloco_scaling", "starlink_tech", isl.sources);
   const demonstrated = T(
     "Demonstrated in orbit: Starlink lasers up to ~200 Gbit/s per link, NASA TBIRD 200 Gbit/s (2023). Short-range optics at 1.6 Tbit/s (Suncatcher) are lab results.",
     "Démontré en orbite : lasers Starlink jusqu'à ~200 Gbit/s par lien, TBIRD de la NASA à 200 Gbit/s (2023). Les optiques courte portée à 1,6 Tbit/s (Suncatcher) sont des résultats de laboratoire.",
@@ -548,6 +551,91 @@ export function explainGradients(sc: Scenario, r: ScenarioResult): Explanation {
       levers: T("More laser terminals per node, longer steps (bigger batch per replica), fewer replicas, or a smaller model.", "Plus de terminaux laser par nœud, des pas plus longs (plus gros lot par réplique), moins de répliques, ou un modèle plus petit."),
       caveat: T(`Latency does not matter here: ${n(lat, 2)} ms against steps of ${n(t, 1)} s. ${demonstrated[0]} DiLoCo also costs some quality as replicas grow: ×${n(1 / (1 + (net.diloco_replica_penalty ?? 0) * Math.log2(Math.max(1, nodes)) ** 2), 2)} at ${nodes} replicas (Charles et al. 2025).`, `La latence ne compte pas ici : ${n(lat, 2)} ms face à des pas de ${n(t, 1)} s. ${demonstrated[1]} DiLoCo coûte aussi un peu de qualité quand les répliques augmentent : ×${n(1 / (1 + (net.diloco_replica_penalty ?? 0) * Math.log2(Math.max(1, nodes)) ** 2), 2)} à ${nodes} répliques (Charles et al. 2025).`),
       sources,
+    };
+  }
+  if (sparse) {
+    const t = w.step_s;
+    const mid = w.required_gbps_per_node;
+    const bits = net.sparseloco_bits_per_param;
+    return {
+      what: T("Bandwidth each node must send so the SparseLoCo replicas stay in step, against what its laser terminals provide.", "Débit que chaque nœud doit envoyer pour que les répliques SparseLoCo restent synchronisées, face à ce que fournissent ses terminaux laser."),
+      why: T(
+        "SparseLoCo is DiLoCo with a much smaller message: each node keeps only the largest 3 % of its outer gradient, codes them on 2 bits with their positions, and carries the rest over to the next sync (error feedback). It matched DiLoCo's loss up to 2B parameters and trained Covenant-72B over the internet (2026). The sparse messages do not add up along a ring, so each node receives one from every other replica.",
+        "SparseLoCo, c'est DiLoCo avec un message bien plus petit : chaque nœud ne garde que les 3 % les plus grands de son gradient externe, les code sur 2 bits avec leur position, et reporte le reste à la synchro suivante (rétroaction d'erreur). Il a égalé DiLoCo jusqu'à 2 milliards de paramètres et a entraîné Covenant-72B par internet (2026). Les messages creux ne s'additionnent pas le long d'un anneau : chaque nœud en reçoit un de chaque autre réplique.",
+      ),
+      formula: [
+        "t_step = 6 × active params × batch / (GPUs × PFLOPS × MFU)",
+        `volume per sync = (M−1) × params × ${n(bits, 2)} bit   (top 3 %, 2-bit values + indices, all-gather)`,
+        `needed = volume / (${net.diloco_sync_steps} × t_step)`,
+      ],
+      steps: [
+        ...common,
+        S("GPUs per node", "GPU par nœud", `${n(r.node.gpus, 0)} × ${n(pf, 1)} PFLOPS × MFU ${n(wl.mfu, 2)}`),
+        S("One training step", "Un pas d'entraînement", `${n(t, 2)} s`),
+        S("Replicas", "Répliques", `${nodes}`),
+        S("Volume each node receives per sync", "Volume reçu par nœud et par synchro", `${nodes - 1} × ${n(wl.params_t, 2)}T × ${n(bits, 2)} bit = ${n(w.sync_gbit / 8000, 3)} TB`),
+        S("Same exchange with DiLoCo (4 bits, ring)", "Même échange avec DiLoCo (4 bits, anneau)", `${n((ring * wl.params_t * 1e12 * net.diloco_bits) / 8e12, 3)} TB`),
+        S("Needed", "Nécessaire", `${n(mid / 1000, 3)} Tbit/s`),
+        provided,
+        latency,
+      ],
+      range: {
+        low: mid / 3 / 1000, mid: mid / 1000, high: (mid * 4) / 1000, unit: "Tbit/s",
+        note: T(
+          "Low: 1 % density instead of 3 % (0.085 bit per parameter, slightly worse loss). High: indices sent naively on 12 bits and 4-bit values.",
+          "Bas : densité de 1 % au lieu de 3 % (0,085 bit par paramètre, perte un peu moins bonne). Haut : positions envoyées naïvement sur 12 bits et valeurs sur 4 bits.",
+        ),
+      },
+      levers: T("Fewer, bigger replicas (the message grows with their number), longer steps, or more terminals.", "Des répliques moins nombreuses et plus grosses (le message grandit avec leur nombre), des pas plus longs, ou plus de terminaux."),
+      caveat: T(
+        `Maturity: measured up to 2B parameters in the lab and on a 72B run over the internet; never on a frontier model. Cheaper than DiLoCo up to ~${n((2 * net.diloco_bits) / bits, 0)} replicas, more expensive beyond.`,
+        `Maturité : mesuré jusqu'à 2 milliards de paramètres en laboratoire et sur un entraînement de 72 milliards par internet ; jamais sur un modèle de pointe. Moins cher que DiLoCo jusqu'à ~${n((2 * net.diloco_bits) / bits, 0)} répliques, plus cher au-delà.`,
+      ),
+      sources: sparseSources,
+    };
+  }
+  if (piped) {
+    const minGpus = w.min_gpus_per_replica;
+    const pp = pipelinePlan(wl, r.node.gpus, nodes, minGpus, w.provided_gbps_per_node, pf, cat);
+    const P = net.pipeline;
+    const d = hiddenWidth(wl, cat);
+    const mid = w.required_gbps_per_node;
+    const m = Math.max(P.microbatches, 4 * pp.k);
+    return {
+      what: T("Bandwidth each node needs when the model is split in pipeline stages across nodes, against what its lasers provide.", "Débit nécessaire à chaque nœud quand le modèle est découpé en étages de pipeline entre nœuds, face à ce que fournissent ses lasers."),
+      why: T(
+        "A node too small to hold the model keeps only some of its layers. Tokens flow from node to node: each passes on the activations of every token (forward) and receives their gradients (backward). Only those vectors cross the lasers, not the experts' traffic, which stays inside each node. When the lasers are too slow, the activations are projected onto 1/8 of their width (Heterogeneous SparseLoCo, 2026): about 3-4 % worse loss, made up with ~20 % more tokens. Whole pipelines then sync with each other with SparseLoCo.",
+        "Un nœud trop petit pour tenir le modèle n'en garde que quelques couches. Les tokens passent de nœud en nœud : chacun transmet les activations de chaque token (aller) et reçoit leurs gradients (retour). Seuls ces vecteurs passent par les lasers, pas le trafic des experts, qui reste dans chaque nœud. Si les lasers sont trop lents, les activations sont projetées sur 1/8 de leur largeur (Heterogeneous SparseLoCo, 2026) : environ 3-4 % de perte en plus, rattrapés avec ~20 % de tokens en plus. Les pipelines complets se synchronisent ensuite entre eux avec SparseLoCo.",
+      ),
+      formula: [
+        "k = nodes per pipeline = ⌈GPUs to hold the model / GPUs per node⌉",
+        `d = (active params / ${P.d_model_coeff})^(1/3)   (hidden width)`,
+        `activations per step = 2 × batch × d × ${P.act_bits} bits   (× ${P.compression_keep} if compressed)`,
+        `needed = activations / (${P.comm_window} × t_step) + SparseLoCo of the stage between pipelines`,
+        "bubble = (k − 1) / (microbatches + k − 1)",
+      ],
+      steps: [
+        S("Model", "Modèle", `${wl.name}: needs ${n(minGpus, 0)} GPUs to hold one copy`),
+        S("Nodes per pipeline", "Nœuds par pipeline", `${pp.k} × ${n(r.node.gpus, 0)} GPUs`),
+        S("Pipelines (replicas) × nodes", "Pipelines (répliques) × nœuds", `${pp.groups} × ${pp.k} = ${pp.groups * pp.k} / ${nodes}`),
+        S("Hidden width", "Largeur cachée", `d ≈ ${n(d, 0)}`),
+        S("One training step", "Un pas d'entraînement", `${n(w.step_s, 2)} s`),
+        S("Activation width sent", "Largeur d'activation envoyée", pp.compressed ? `d × ${P.compression_keep} = ${n(d * P.compression_keep, 0)}` : `d = ${n(d, 0)}`),
+        S("Pipeline bubble", "Bulle du pipeline", `${n(((pp.k - 1) / (m + pp.k - 1)) * 100, 1)} % (m = ${m})`),
+        S("Needed", "Nécessaire", `${n(mid / 1000, 3)} Tbit/s`),
+        provided,
+        latency,
+      ],
+      range: {
+        low: mid / 4 / 1000, mid: mid / 1000, high: (mid * 2) / 1000, unit: "Tbit/s",
+        note: T("Low: 8-bit activations and full overlap with compute. High: transfers squeezed into a quarter of the step.", "Bas : activations sur 8 bits et recouvrement total avec le calcul. Haut : transferts serrés dans un quart du pas."),
+      },
+      levers: T("Bigger nodes (fewer stages, smaller bubble), a fleet that is a multiple of the pipeline length, or faster lasers (no compression needed).", "Des nœuds plus gros (moins d'étages, bulle plus petite), une flotte multiple de la longueur du pipeline, ou des lasers plus rapides (plus besoin de compresser)."),
+      caveat: T(
+        "Maturity: activation compression was measured on models of 178M to 1B parameters only (2026); it is extrapolated here to frontier models. Uncompressed pipelines across sites are routine on the ground.",
+        "Maturité : la compression des activations n'a été mesurée que sur des modèles de 178 M à 1 milliard de paramètres (2026) ; elle est extrapolée ici aux modèles de pointe. Les pipelines non compressés entre sites sont courants au sol.",
+      ),
+      sources: sparseSources,
     };
   }
   if (dp) {
@@ -605,7 +693,7 @@ export function explainGradients(sc: Scenario, r: ScenarioResult): Explanation {
       low: (mid * 0.4) / 1000, mid: mid / 1000, high: (mid * 1.5) / 1000, unit: "Tbit/s",
       note: T("Low: DeepSeek-V3-style expert parallelism with heavy overlap (~200 Gbit/s per GPU over InfiniBand). High: 800 Gbit/s per GPU, a full Rubin-generation NIC.", "Bas : parallélisme d'experts à la DeepSeek-V3, très recouvert (~200 Gbit/s par GPU en InfiniBand). Haut : 800 Gbit/s par GPU, une carte réseau complète de génération Rubin."),
     },
-    levers: T("Bigger nodes that each hold a full copy (assemble in orbit), then DiLoCo between them.", "Des nœuds plus gros qui tiennent chacun une copie complète (assemblés en orbite), puis DiLoCo entre eux."),
+    levers: T("Bigger nodes that each hold a full copy (assemble in orbit), then DiLoCo between them; or the compressed pipeline strategy.", "Des nœuds plus gros qui tiennent chacun une copie complète (assemblés en orbite), puis DiLoCo entre eux ; ou la stratégie pipeline compressé."),
     caveat: demonstrated,
     sources,
   };

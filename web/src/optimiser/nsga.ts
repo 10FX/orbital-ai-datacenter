@@ -3,7 +3,7 @@
 // Runs in a Web Worker (nsga.worker.ts) so the page stays smooth; pure functions, testable in Node.
 import { evaluateScenario, type ScenarioResult } from "../engine/scenario";
 import { blocksIn, searchParts, verdict, verdictMode } from "../engine/rules";
-import type { Catalog, ReadinessMode, Scenario } from "../engine/types";
+import type { Catalog, ReadinessMode, Scenario, Strategy } from "../engine/types";
 
 /** Fewest wings a searched satellite flies; the most is the catalogue's rule (limits.max_solar_wings). */
 const MIN_WINGS = 2;
@@ -41,7 +41,7 @@ export function designSpace(cat: Catalog, readiness: ReadinessMode): Var[] {
     { name: "layout", kind: "choice", options: ["walker", "cluster"] },
     { name: "planes_exp", kind: "real", lo: 0, hi: 1 },
     { name: "cluster_spacing_km", kind: "real", lo: 0.1, hi: 500, log: true },
-    { name: "strategy", kind: "choice", options: ["diloco", "sync"] },
+    { name: "strategy", kind: "choice", options: ["diloco", "sync", "sparseloco", "pipeline"] },
     { name: "spare_gpu_fraction", kind: "real", lo: 0, hi: 0.6 },
     { name: "maintenance", kind: "choice", options: ["none", "robotic"] },
     { name: "pmad", kind: "choice", options: t.pmad },
@@ -72,7 +72,7 @@ export function decode(u: number[], space: Var[], base: Scenario): Scenario {
     per = Math.ceil(nodes / planes);
   }
   sc.fleet = { layout: v.layout as "walker" | "cluster", planes, per_plane: per, phasing: planes > 1 ? 1 : 0, cluster_spacing_km: Math.round((v.cluster_spacing_km as number) * 100) / 100 };
-  sc.strategy = v.strategy as "diloco" | "sync";
+  sc.strategy = v.strategy as Strategy;
   sc.id = undefined;
   return sc;
 }
@@ -107,7 +107,7 @@ export function encode(sc: Scenario, space: Var[]): number[] {
 
 /** One hand-made starting point per architecture family (as in the Python study), so none is missed by chance. */
 export function archetypeSeeds(base: Scenario): Scenario[] {
-  const rows: [Scenario["node"]["type"], number, number, number, number, "walker" | "cluster", "diloco" | "sync"][] = [
+  const rows: [Scenario["node"]["type"], number, number, number, number, "walker" | "cluster", Strategy][] = [
     ["satellite", 83, 1, 2, 200, "walker", "sync"],
     ["satellite", 600, 1, 8, 36, "cluster", "diloco"],
     ["satellite", 1200, 1, 8, 1, "cluster", "diloco"],
@@ -115,6 +115,7 @@ export function archetypeSeeds(base: Scenario): Scenario[] {
     ["station", 55, 400, 4, 1, "cluster", "diloco"],
     ["station", 55, 30, 2, 40, "walker", "sync"],
     ["station", 106, 16, 8, 25, "cluster", "diloco"],
+    ["satellite", 400, 1, 8, 168, "walker", "pipeline"],
   ];
   return rows.map(([type, gpus, cells, wings, nodes, layout, strategy]) => {
     const sc = structuredClone(base);

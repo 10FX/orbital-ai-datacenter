@@ -188,8 +188,12 @@ export function searchSatellites(base: Scenario, cat: Catalog, q: ResultsQuery, 
 
 // ---- Fleets --------------------------------------------------------------------------------
 
-export type Arch = "constellation_diloco" | "constellation_sync" | "formation" | "assembled_diloco" | "assembled_one";
-export const ARCHS: Arch[] = ["assembled_diloco", "assembled_one", "constellation_diloco", "constellation_sync", "formation"];
+export type Arch =
+  | "constellation_diloco" | "constellation_sync" | "constellation_pipeline" | "formation" | "formation_pipeline"
+  | "assembled_diloco" | "assembled_one";
+export const ARCHS: Arch[] = [
+  "assembled_diloco", "assembled_one", "constellation_diloco", "constellation_sync", "constellation_pipeline", "formation", "formation_pipeline",
+];
 const NODE_COUNTS = [2, 3, 4, 6, 8, 12, 16, 24, 32];
 const ISL_COUNTS = [4, 16];
 
@@ -227,9 +231,15 @@ export function fleetScenario(mod: Scenario, c: FleetConfig, size: number, spanM
   switch (c.arch) {
     case "constellation_diloco":
     case "constellation_sync":
-      return { ...common, node: { type: "satellite", cells: 1 }, fleet: walker(size), strategy: c.arch === "constellation_sync" ? "sync" : "diloco" };
+    case "constellation_pipeline":
+      return { ...common, node: { type: "satellite", cells: 1 }, fleet: walker(size), strategy: c.arch === "constellation_sync" ? "sync" : c.arch === "constellation_pipeline" ? "pipeline" : "diloco" };
     case "formation":
-      return { ...common, node: { type: "satellite", cells: 1 }, fleet: { layout: "cluster", planes: 1, per_plane: size, phasing: 0, cluster_spacing_km: Math.max(0.1, (3.1 * spanM) / 1000) }, strategy: "sync" };
+    case "formation_pipeline":
+      return {
+        ...common, node: { type: "satellite", cells: 1 },
+        fleet: { layout: "cluster", planes: 1, per_plane: size, phasing: 0, cluster_spacing_km: Math.max(0.1, (3.1 * spanM) / 1000) },
+        strategy: c.arch === "formation_pipeline" ? "pipeline" : "sync",
+      };
     case "assembled_one":
       return { ...common, node: { type: "station", cells: size }, fleet: walker(1), strategy: "diloco" };
     default:
@@ -329,10 +339,15 @@ export function configs(mods: SatPick[], cat: Catalog, q: ResultsQuery): FleetCo
       for (const n of ISL_COUNTS) {
         out.push({ arch: "constellation_diloco", module: m.key, isl, isl_count: n, nodes: 0 });
         out.push({ arch: "constellation_sync", module: m.key, isl, isl_count: n, nodes: 0 });
+        out.push({ arch: "constellation_pipeline", module: m.key, isl, isl_count: n, nodes: 0 });
         out.push({ arch: "assembled_one", module: m.key, isl, isl_count: n, nodes: 1 });
         for (const k of NODE_COUNTS) out.push({ arch: "assembled_diloco", module: m.key, isl, isl_count: n, nodes: k });
       }
-    for (const isl of p.shortIsl) out.push({ arch: "formation", module: m.key, isl, isl_count: 8, nodes: 0 });
+    for (const isl of p.shortIsl) {
+      out.push({ arch: "formation", module: m.key, isl, isl_count: 8, nodes: 0 });
+      // A pipeline only talks to the stage before and after it: two short-range terminals carry it.
+      out.push({ arch: "formation_pipeline", module: m.key, isl, isl_count: 2, nodes: 0 });
+    }
   }
   return out;
 }

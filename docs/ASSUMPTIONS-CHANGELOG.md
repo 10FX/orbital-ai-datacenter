@@ -8,7 +8,14 @@ Rules for this file:
 - When the catalogue's `version` string changes, this file must name it ("catalogue X.Y"): a test fails otherwise (`engine/tests/test_version.py`).
 - Figures come from the pull request descriptions and the regenerated files of the time. "Not recorded" means nobody wrote the before and after down.
 
-Current: **catalogue 2.2** (since PR 54). The fingerprint changes with any edit of the file, comments and sources included.
+Current: **catalogue 2.3** (since PR 58). The fingerprint changes with any edit of the file, comments and sources included.
+
+## 20 Dec 2026, PR 58: catalogue 2.3, SparseLoCo and the model split in compressed pipeline stages
+
+- **Two training strategies** (MODEL.md §31), in both engines, the NSGA-II search space and the Rankings tab. `sparseloco`: top 3 % of the outer gradients in 2 bits, 0.27 bit per parameter gathered from each other replica (measured, arXiv 2508.15706; Covenant-72B). `pipeline`: a model too big for one node is split by layers over k nodes, each sending 2 × batch × d × 16 bits of activations per step, projected to 1/8 if the lasers fall short (efficiency ×0.83, extrapolated from 178M-1B tests, arXiv 2601.02360); pipelines sync with SparseLoCo. New catalogue values: `networking.sparseloco_bits_per_param` and `networking.pipeline` (hidden-width coefficient 0.094, 16-bit activations, 50 % overlap window, ≥ 32 microbatches, keep 1/8, efficiency 0.83). The existing strategies and presets give the same figures as before.
+- **Example**: `constellation_sync` (200 × 150 kW, GPT-6 class) with `pipeline`: ~334 days (7 satellites per pipeline, 28 pipelines, 0.15 Tbit/s needed per satellite) instead of ~100,000 days with the scale-out split.
+- **Rankings tab**: new fleets "constellation, model split" (long-range lasers) and "tight formation (< 1 km), model split" (two short-range terminals, prospective readiness only). Announced parts, 30 B USD, GPT-6 class: 168 × 0.36 MW in 154 days, run ~1.06 B USD, behind the assembled fleets (24 × 4.7 MW, 70 days). Prospective parts: a formation of 656 × 0.36 MW in 41 days, run ~0.68 B USD, level with the best assembled fleet (44 days, 0.71 B USD), far beyond the 81 satellites Suncatcher studied.
+- **Published front** (beyond heritage, announced parts): SparseLoCo replaces DiLoCo in most picks at the same cost, and no constellation joins the front. 60 d 24 × 4.7 MW $26.0 B → 24 × 4.7 MW $25.9 B; 100 d 11 × 5.8 MW $14.7 B → 15 × 4.3 MW $14.8 B; 180 d 5 × 6.6 MW $7.8 B → 6 × 5.6 MW $7.7 B; 365 d 11 × 1.4 MW $3.6 B → 3 × 5.3 MW $3.6 B. Within heritage: 100 d 19 × 3.4 MW → 12 × 5.3 MW ($14.7 B), 180 d 9 × 3.7 MW → 8 × 4.2 MW ($7.7 B). Flown parts, one year: 24 × 3.6 MW $41.8 B → 15 × 5.8 MW $41.1 B. Robust 180 d: 8 × 6.7 MW $14.0 B (86 %) → 9 × 5.5 MW $12.9 B (82 %). The front is flat, so the picks move more than the costs.
 
 ## 19 Dec 2026, PR 54: catalogue 2.2, station modes, radiator environment, radiation spread per chip, MFU at scale
 

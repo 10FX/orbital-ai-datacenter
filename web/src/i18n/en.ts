@@ -176,6 +176,8 @@ const en = {
     workload: "Workload",
     sync: "Training sync",
     diloco: "DiLoCo (low communication)",
+    sparseloco: "SparseLoCo (3 % of gradients, 2 bits)",
+    pipeline: "Model split, compressed pipeline",
     syncDp: "Synchronous data-parallel",
     budget: "Budget",
     budgetUnit: "B$",

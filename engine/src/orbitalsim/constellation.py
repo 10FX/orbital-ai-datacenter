@@ -83,7 +83,7 @@ def design_space(tech: str = "announced", cat: Catalog | None = None) -> list[Va
         Var("layout", "choice", ("walker", "cluster")),
         Var("planes_exp", "real", lo=0, hi=1),  # planes = nodes ** planes_exp
         Var("cluster_spacing_km", "real", lo=0.1, hi=500, log=True),
-        Var("strategy", "choice", ("diloco", "sync")),
+        Var("strategy", "choice", ("diloco", "sync", "sparseloco", "pipeline")),
         Var("spare_gpu_fraction", "real", lo=0, hi=0.6),  # cold spare GPUs on board (GPUs die at ~4-10 %/yr)
         Var("maintenance", "choice", ("none", "robotic")),  # robots swap dead GPUs at each resupply
         Var("pmad", "choice", tuple(t["pmad"])),  # power conditioning: the flown 100 V bus or the high-voltage one
@@ -135,6 +135,7 @@ def archetype_seeds(base: dict) -> list[dict]:
         ("station", 55, 400, 4, 1, "cluster", "diloco"),  # one big station
         ("station", 55, 30, 2, 40, "walker", "sync"),  # many stations, synchronous
         ("station", 106, 16, 8, 25, "cluster", "diloco"),  # ~5 MW stations, as many as a 2-month run needs
+        ("satellite", 400, 1, 8, 168, "walker", "pipeline"),  # ~0.4 MW satellites, the model split in pipeline stages
     ):
         sc = copy.deepcopy(base)
         # Radiators at 350 K (junction 92 C): hotter chips die ~2x faster every 10 K.
@@ -209,18 +210,27 @@ def assess(sc: dict, cat: Catalog, strict: bool) -> dict:
 
 def archetype(sc: dict, r: dict) -> str:
     nodes = r["fleet"]["nodes"]
+    strategy = sc["strategy"]
+    fits = r["workload"]["fits_in_node"]
+    sparse = strategy == "sparseloco" or (strategy == "pipeline" and fits)
     if sc["node"]["type"] == "station":
-        return (
-            "Single assembled station"
-            if nodes == 1
-            else "Assembled stations + DiLoCo"
-            if sc["strategy"] == "diloco"
-            else "Assembled stations, sync"
-        )
+        if nodes == 1:
+            return "Single assembled station"
+        if strategy == "diloco" and fits:
+            return "Assembled stations + DiLoCo"
+        if sparse and fits:
+            return "Assembled stations + SparseLoCo"
+        if strategy == "pipeline":
+            return "Assembled stations, model split"
+        return "Assembled stations, sync"
     if nodes == 1:
         return "Single satellite"
-    if r["workload"]["fits_in_node"] and sc["strategy"] == "diloco":
+    if fits and strategy == "diloco":
         return "Big satellites + DiLoCo"
+    if fits and sparse:
+        return "Big satellites + SparseLoCo"
+    if strategy == "pipeline":
+        return "Satellite swarm, model split" if sc["fleet"]["layout"] == "cluster" else "Constellation, model split"
     return "Satellite swarm, sync" if sc["fleet"]["layout"] == "cluster" else "Constellation, sync"
 
 

@@ -166,6 +166,10 @@ export interface Catalog {
   networking: {
     sync_gbps_per_gpu: number; batch_tokens_m: number; diloco_sync_steps: number; diloco_bits: number; grad_bits: number; dp_comm_window: number;
     inference_gbps_per_gpu: number; diloco_efficiency: number; diloco_replica_penalty?: number;
+    /** SparseLoCo outer gradients: bits sent per parameter per sync (top 3 %, 2-bit, with indices). */
+    sparseloco_bits_per_param: number;
+    /** Model split in pipeline stages across nodes (MODEL.md §31). */
+    pipeline: { d_model_coeff: number; act_bits: number; comm_window: number; microbatches: number; compression_keep: number; compressed_efficiency: number };
     /** MFU vs. size of the synchronous group (MODEL.md §29). */
     mfu_scale: { ref_gpus: number; per_doubling: number; min: number; max: number };
   } & Sourced;
@@ -261,6 +265,10 @@ export interface SatelliteDesign {
   maintenance?: "none" | "robotic";
 }
 
+/** How the nodes train together: synchronous data parallel, DiLoCo, SparseLoCo, or a model split in compressed pipeline stages (MODEL.md §31). */
+export type Strategy = "diloco" | "sync" | "sparseloco" | "pipeline";
+export const STRATEGIES: Strategy[] = ["diloco", "sparseloco", "pipeline", "sync"];
+
 export interface Scenario {
   id?: string; name?: string; description?: string;
   satellite: SatelliteDesign;
@@ -268,7 +276,7 @@ export interface Scenario {
   fleet: { layout: "walker" | "cluster"; planes: number; per_plane: number; phasing: number; cluster_spacing_km: number };
   /** Id of the model to train (catalogue `models`). */
   workload: string;
-  strategy: "diloco" | "sync";
+  strategy: Strategy;
   budget_usd: number;
   deploy_years: number;
   /** Funded renewals of the whole fleet at end of life (default 0): each one buys and launches it again,
