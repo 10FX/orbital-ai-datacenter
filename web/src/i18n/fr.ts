@@ -174,6 +174,8 @@ const fr: Dict = {
     workload: "Charge de travail",
     sync: "Synchronisation",
     diloco: "DiLoCo (peu de communication)",
+    sparseloco: "SparseLoCo (3 % des gradients, 2 bits)",
+    pipeline: "Modèle découpé, pipeline compressé",
     syncDp: "Data-parallel synchrone",
     budget: "Budget",
     budgetUnit: "Md$",

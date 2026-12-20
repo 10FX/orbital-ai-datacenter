@@ -90,6 +90,48 @@ export function stepSeconds(wl: Model, gpus: number, pfPerGpu: number, cat: Cata
   return (6 * wl.params_t * 1e12 * wl.active_fraction * tokens) / (Math.max(1, gpus) * pfPerGpu * 1e15 * wl.mfu);
 }
 
+/** Hidden width d of the model, from its active parameters: N_active ~ coeff x d^3 (12 L d^2, L ~ d / 128). */
+export function hiddenWidth(wl: Model, cat: Catalog): number {
+  return Math.cbrt((wl.params_t * 1e12 * wl.active_fraction) / cat.networking.pipeline.d_model_coeff);
+}
+
+export interface PipelinePlan {
+  feasible: boolean; k: number; groups: number; required: number; eff: number; step_s: number;
+  sync_gbit: number; interval_s: number; domain: number; compressed: boolean;
+}
+
+/** Model split in pipeline stages across k nodes, replicas synced with SparseLoCo (MODEL.md §31).
+ * Each node sends the activations of every token forward and their gradients backward (16-bit, hidden
+ * width d) at each step; if the lasers cannot carry them, the activations are projected to 1/8 of their
+ * width (Heterogeneous SparseLoCo), which costs ~20 % more tokens for the same loss. */
+export function pipelinePlan(wl: Model, nodeGpus: number, nodes: number, minGpus: number, provided: number, pfStep: number, cat: Catalog): PipelinePlan {
+  const net = cat.networking;
+  const P = net.pipeline;
+  const k = Math.max(1, Math.ceil(minGpus / Math.max(1, nodeGpus)));
+  const groups = Math.floor(nodes / k);
+  if (groups < 1) return { feasible: false, k, groups: 0, required: 0, eff: 1, step_s: 0, sync_gbit: 0, interval_s: 0, domain: nodeGpus * nodes, compressed: false };
+  const stepS = stepSeconds(wl, k * nodeGpus, pfStep, cat);
+  let actGbit = (2 * net.batch_tokens_m * 1e6 * hiddenWidth(wl, cat) * P.act_bits) / 1e9;
+  const shardGbit = ((groups - 1) * ((wl.params_t * 1e12) / k) * net.sparseloco_bits_per_param) / 1e9;
+  const shard = shardGbit / (net.diloco_sync_steps * stepS);
+  const windowS = stepS * P.comm_window;
+  let required = actGbit / windowS + shard;
+  const compressed = provided < required;
+  if (compressed) {
+    actGbit *= P.compression_keep;
+    required = actGbit / windowS + shard;
+  }
+  const m = Math.max(P.microbatches, 4 * k); // at least 4 microbatches per stage
+  let eff = m / (m + k - 1); // pipeline bubble
+  eff *= (groups * k) / nodes; // nodes left over cannot form a replica
+  if (groups > 1) eff *= net.diloco_efficiency * dilocoReplicaFactor(groups, cat);
+  if (compressed) eff *= P.compressed_efficiency;
+  return {
+    feasible: true, k, groups, required, eff, step_s: stepS,
+    sync_gbit: actGbit + shardGbit / net.diloco_sync_steps, interval_s: stepS, domain: k * nodeGpus, compressed,
+  };
+}
+
 /** Compute-efficiency factor of DiLoCo with M replicas: 1 / (1 + k log2(M)^2). */
 export function dilocoReplicaFactor(replicas: number, cat: Catalog): number {
   const k = cat.networking.diloco_replica_penalty ?? 0;
@@ -215,6 +257,9 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
   let syncGbit = 0;
   let syncIntervalS = 0;
   let feasible = true;
+  // Laser terminals fail too: the link must still carry the traffic at end of life.
+  const provided = node.isl_gbps * sat.reliability.isl_alive_eol;
+  let domain = fleet.gpus;
   if (nodes === 1) {
     required = 0;
     note = fits ? "Single node: training stays inside the node." : "The model does not fit in this node and there is no other node to share it with.";
@@ -226,7 +271,17 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     syncIntervalS = net.diloco_sync_steps * stepS;
     required = syncGbit / syncIntervalS;
     effFactor = net.diloco_efficiency * dilocoReplicaFactor(nodes, cat);
+    domain = node.gpus;
     note = "Each node holds a full replica; DiLoCo sends 4-bit outer gradients once every H inner steps.";
+  } else if (fits && (sc.strategy === "sparseloco" || sc.strategy === "pipeline")) {
+    // SparseLoCo: top-k 3 % of the outer gradients, 2-bit values plus indices, gathered from every other replica.
+    stepS = stepSeconds(wl, node.gpus, pfStep, cat);
+    syncGbit = ((nodes - 1) * wl.params_t * 1e12 * net.sparseloco_bits_per_param) / 1e9;
+    syncIntervalS = net.diloco_sync_steps * stepS;
+    required = syncGbit / syncIntervalS;
+    effFactor = net.diloco_efficiency * dilocoReplicaFactor(nodes, cat);
+    domain = node.gpus;
+    note = "Each node holds a full replica; SparseLoCo sends 3 % of the outer gradients (2-bit) once every H inner steps.";
   } else if (fits) {
     // Data parallel: every step, all gradients in a ring all-reduce, within a window of the step.
     stepS = stepSeconds(wl, fleet.gpus, pfStep, cat);
@@ -234,16 +289,27 @@ export function evaluateScenario(sc: Scenario, cat: Catalog): ScenarioResult {
     syncIntervalS = stepS;
     required = syncGbit / (stepS * net.dp_comm_window);
     note = "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step.";
+  } else if (sc.strategy === "pipeline") {
+    const pp = pipelinePlan(wl, node.gpus, nodes, minGpus, provided, pfStep, cat);
+    feasible = pp.feasible;
+    required = pp.required;
+    effFactor = pp.eff;
+    domain = pp.domain;
+    stepS = pp.step_s;
+    syncGbit = pp.sync_gbit;
+    syncIntervalS = pp.interval_s;
+    note = feasible
+      ? `The model is split in pipeline stages over ${pp.k} nodes (${pp.groups} replicas synced with SparseLoCo); ` +
+        (pp.compressed ? "activations projected to 1/8 of their width." : "activations sent uncompressed.")
+      : `The model needs ${pp.k} nodes per pipeline and the fleet has fewer.`;
   } else {
     required = net.sync_gbps_per_gpu * node.gpus;
     note = "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them.";
     feasible = fleet.gpus >= minGpus;
   }
-  // Laser terminals fail too: the link must still carry the traffic at end of life.
-  const provided = node.isl_gbps * sat.reliability.isl_alive_eol;
   const bwFactor = required > 0 ? Math.min(1, provided / required) : 1;
   // Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
-  const domain = nodes === 1 || (fits && sc.strategy === "diloco") ? node.gpus : fleet.gpus;
+  if (nodes === 1) domain = node.gpus;
   const rw = restartWaste(domain, sat.radiation, cat, "training");
   // An array that cannot carry the load throttles the GPUs.
   const powerFactor = Math.min(1, sat.power.supply_ratio);

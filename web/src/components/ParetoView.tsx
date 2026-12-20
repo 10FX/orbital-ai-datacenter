@@ -17,6 +17,11 @@ const ARCH_COLORS: Record<string, string> = {
   "Single satellite": "#f5c451",
   "Constellation, sync": "#ff7eb6",
   "Satellite swarm, sync": "#ff9f5a",
+  "Assembled stations + SparseLoCo": "#5fd4e8",
+  "Assembled stations, model split": "#a0a0d0",
+  "Big satellites + SparseLoCo": "#9be37a",
+  "Constellation, model split": "#e86fd0",
+  "Satellite swarm, model split": "#ffc07a",
 };
 
 

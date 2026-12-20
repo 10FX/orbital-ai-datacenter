@@ -1,6 +1,6 @@
 {
   "$comment": "Single source of truth for every component figure used by the Python engine and the web app. Each item lists its sources and which fields are approximate ('approx'). Edit here, both engines follow.",
-  "version": "2.2",
+  "version": "2.3",
   "sources": {
     "turyshev": {
       "title": "S. Turyshev, mass and power scaling of orbital AI compute (arXiv 2604.27197)",
@@ -441,6 +441,21 @@
       "title": "ByteDance, MegaScale: scaling large language model training to more than 10,000 GPUs (175B model, 55.2 % MFU on 12,288 GPUs)",
       "url": "https://arxiv.org/abs/2402.15627",
       "date": "2024-02"
+    },
+    "sparseloco": {
+      "title": "SparseLoCo: overcoming the communication-performance tradeoff in LLM pretraining (arXiv 2508.15706)",
+      "url": "https://arxiv.org/abs/2508.15706",
+      "date": "2025-08"
+    },
+    "covenant_72b": {
+      "title": "Covenant-72B: pre-training a 72B LLM with trustless peers over the internet, SparseLoCo (arXiv 2603.08163)",
+      "url": "https://arxiv.org/abs/2603.08163",
+      "date": "2026-03"
+    },
+    "het_sparseloco": {
+      "title": "Heterogeneous low-bandwidth pre-training of LLMs: pipeline stages with subspace-projected activations (arXiv 2601.02360)",
+      "url": "https://arxiv.org/abs/2601.02360",
+      "date": "2026-01"
     }
   },
   "physics": {
@@ -2102,6 +2117,15 @@
     "inference_gbps_per_gpu": 0.5,
     "diloco_efficiency": 0.95,
     "diloco_replica_penalty": 0.011,
+    "sparseloco_bits_per_param": 0.27,
+    "pipeline": {
+      "d_model_coeff": 0.094,
+      "act_bits": 16,
+      "comm_window": 0.5,
+      "microbatches": 32,
+      "compression_keep": 0.125,
+      "compressed_efficiency": 0.83
+    },
     "approx": [
       "sync_gbps_per_gpu",
       "batch_tokens_m",
@@ -2110,7 +2134,8 @@
       "inference_gbps_per_gpu",
       "diloco_efficiency",
       "diloco_replica_penalty",
-      "mfu_scale"
+      "mfu_scale",
+      "pipeline"
     ],
     "provenance": {
       "diloco_efficiency": {
@@ -2132,6 +2157,16 @@
         "status": "estimated",
         "source": "llama3",
         "note": "Model FLOP utilisation falls a few % per doubling of the synchronous group: Llama 3 405B 43 % on 8,192 H100 and 41 % on 16,384; MegaScale 55.2 % on 12,288 GPUs. The models' MFU is read at the 6,144-GPU MoE run of the NVIDIA fleet study."
+      },
+      "sparseloco_bits_per_param": {
+        "status": "measured",
+        "source": "sparseloco",
+        "note": "Table 1: 17.21 MB per sync for 512M parameters at 3.12 % density, 2-bit values plus Rice-coded indices (0.27 bit per parameter, 15 times less than FP4 DiLoCo); same loss as DiLoCo up to 2B, then Covenant-72B over the internet. Gathered from every other replica, as in the paper's naive all-gather."
+      },
+      "pipeline": {
+        "status": "extrapolated",
+        "source": "het_sparseloco",
+        "note": "Activation projection to 1/8 of the width measured on 178M-1B models (+3-4 % loss, recovered by ~20 % more tokens: compressed_efficiency 0.83); hidden width from active parameters, activation bits, overlap window and microbatches are estimates."
       }
     },
     "sources": [
@@ -2142,9 +2177,12 @@
       "llama3",
       "deepseek_v3",
       "estimate",
-      "megascale"
+      "megascale",
+      "sparseloco",
+      "covenant_72b",
+      "het_sparseloco"
     ],
-    "notes": "Gradient exchange from first principles. One training step of a replica takes t = 6 x active params x batch tokens / (GPUs x PFLOPS x MFU). Data-parallel sync across nodes moves 2(N-1)/N x params x grad_bits every step and must fit in dp_comm_window of it (0.14 reproduces the 198 Gbit/s Decoupled DiLoCo reports for data parallel, 5B params, 5 s steps, 8 sites, 95 % utilisation). DiLoCo moves the same volume of 4-bit outer gradients (Streaming DiLoCo: no loss from FP32 to FP4), and the whole model must get through in diloco_sync_steps inner steps: 10 reproduces both Streaming DiLoCo (1.1 vs 390 Gbit/s for data parallel) and Decoupled DiLoCo (0.84 vs 198 Gbit/s); classic DiLoCo overlapping the full H = 100 to 500 steps would need 10 to 50 times less. Model parallelism across nodes (model does not fit) needs datacenter scale-out bandwidth per GPU (sync_gbps_per_gpu, two thirds of an 800G NIC). DiLoCo quality drops as replicas are added (Charles et al. 2025): 1 / (1 + penalty x log2(M)^2).",
+    "notes": "Gradient exchange from first principles. One training step of a replica takes t = 6 x active params x batch tokens / (GPUs x PFLOPS x MFU). Data-parallel sync across nodes moves 2(N-1)/N x params x grad_bits every step and must fit in dp_comm_window of it (0.14 reproduces the 198 Gbit/s Decoupled DiLoCo reports for data parallel, 5B params, 5 s steps, 8 sites, 95 % utilisation). DiLoCo moves the same volume of 4-bit outer gradients (Streaming DiLoCo: no loss from FP32 to FP4), and the whole model must get through in diloco_sync_steps inner steps: 10 reproduces both Streaming DiLoCo (1.1 vs 390 Gbit/s for data parallel) and Decoupled DiLoCo (0.84 vs 198 Gbit/s); classic DiLoCo overlapping the full H = 100 to 500 steps would need 10 to 50 times less. Model parallelism across nodes (model does not fit) needs datacenter scale-out bandwidth per GPU (sync_gbps_per_gpu, two thirds of an 800G NIC). DiLoCo quality drops as replicas are added (Charles et al. 2025): 1 / (1 + penalty x log2(M)^2). SparseLoCo (strategy sparseloco) keeps the top 3 % of the outer gradients in 2 bits with error feedback: 0.27 bit per parameter, gathered from each of the other M-1 replicas (cheaper than FP4 DiLoCo up to ~30 replicas). Strategy pipeline splits a model too big for one node into pipeline stages over k nodes: each node sends 2 x batch tokens x d x 16 bits per step (activations forward, their gradients backward) within comm_window of the step, with d = (active params / 0.094)^(1/3) (DeepSeek-V3: 7,330 vs 7,168); if the lasers fall short the activations are projected to 1/8 of their width (Heterogeneous SparseLoCo) at an efficiency of 0.83. Replicas sync their stage with SparseLoCo; the pipeline bubble costs (k-1)/(m+k-1) with m = max(microbatches, 4k) (MODEL.md §31).",
     "mfu_scale": {
       "ref_gpus": 6144,
       "per_doubling": 0.03,

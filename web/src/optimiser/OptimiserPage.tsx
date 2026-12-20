@@ -33,7 +33,9 @@ const ARCH_TEXT: Record<Arch, [string, string]> = {
   assembled_one: ["One assembled satellite", "Un satellite assemblé"],
   constellation_diloco: ["Constellation + DiLoCo", "Constellation + DiLoCo"],
   constellation_sync: ["Constellation, synchronous", "Constellation synchrone"],
-  formation: ["Tight formation", "Formation serrée"],
+  constellation_pipeline: ["Constellation, model split (compressed pipeline)", "Constellation, modèle découpé (pipeline compressé)"],
+  formation: ["Tight formation (< 1 km), synchronous", "Formation serrée (< 1 km), synchrone"],
+  formation_pipeline: ["Tight formation (< 1 km), model split", "Formation serrée (< 1 km), modèle découpé"],
 };
 const BUDGETS = [10, 30, 100];
 const MAX_DAYS = 180;

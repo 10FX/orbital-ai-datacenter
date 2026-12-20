@@ -292,11 +292,18 @@ const ARCH_FR: Record<string, string> = {
   "Single satellite": "Un seul satellite",
   "Constellation, sync": "Constellation, synchrone",
   "Satellite swarm, sync": "Essaim de satellites, synchrone",
+  "Assembled stations + SparseLoCo": "Satellites assemblés + SparseLoCo",
+  "Assembled stations, model split": "Satellites assemblés, modèle découpé",
+  "Big satellites + SparseLoCo": "Grands satellites + SparseLoCo",
+  "Constellation, model split": "Constellation, modèle découpé",
+  "Satellite swarm, model split": "Essaim de satellites, modèle découpé",
 };
 const ARCH_EN: Record<string, string> = {
   "Assembled stations + DiLoCo": "Assembled satellites + DiLoCo",
   "Single assembled station": "Single assembled satellite",
   "Assembled stations, sync": "Assembled satellites, sync",
+  "Assembled stations + SparseLoCo": "Assembled satellites + SparseLoCo",
+  "Assembled stations, model split": "Assembled satellites, model split",
 };
 export const archetype = (a: string) => (isFr() ? ARCH_FR[a] : ARCH_EN[a]) || a;
 

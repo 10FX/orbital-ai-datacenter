@@ -55,6 +55,67 @@ def diloco_replica_factor(replicas: int, cat: Catalog) -> float:
     return 1.0 / (1.0 + k * math.log2(max(1, replicas)) ** 2)
 
 
+def hidden_width(wl: dict, cat: Catalog) -> float:
+    """Hidden width d of the model, from its active parameters: N_active ~ coeff x d^3 (12 L d^2, L ~ d / 128)."""
+    coeff = cat["networking"]["pipeline"]["d_model_coeff"]
+    return (wl["params_t"] * 1e12 * wl["active_fraction"] / coeff) ** (1 / 3)
+
+
+def pipeline_plan(wl: dict, node_gpus: float, nodes: int, min_gpus: int, provided: float, pf_step: float, cat: Catalog) -> dict:
+    """Model split in pipeline stages across k nodes, replicas synced with SparseLoCo (MODEL.md §31).
+
+    Each node sends the activations of every token forward and their gradients backward (16-bit, hidden
+    width d) at each step; if the lasers cannot carry them, the activations are projected to 1/8 of their
+    width (Heterogeneous SparseLoCo), which costs ~20 % more tokens for the same loss.
+    """
+    net = cat["networking"]
+    P = net["pipeline"]
+    k = max(1, math.ceil(min_gpus / max(1, node_gpus)))
+    groups = nodes // k
+    if groups < 1:
+        return dict(
+            feasible=False,
+            k=k,
+            groups=0,
+            required=0.0,
+            eff=1.0,
+            step_s=0.0,
+            sync_gbit=0.0,
+            interval_s=0.0,
+            domain=node_gpus * nodes,
+            compressed=False,
+        )
+    step_s = step_seconds(wl, k * node_gpus, pf_step, cat)
+    act_gbit = 2 * net["batch_tokens_m"] * 1e6 * hidden_width(wl, cat) * P["act_bits"] / 1e9
+    shard_gbit = (groups - 1) * wl["params_t"] * 1e12 / k * net["sparseloco_bits_per_param"] / 1e9
+    shard = shard_gbit / (net["diloco_sync_steps"] * step_s)
+    window = step_s * P["comm_window"]
+    required = act_gbit / window + shard
+    compressed = provided < required
+    if compressed:
+        act_gbit *= P["compression_keep"]
+        required = act_gbit / window + shard
+    m = max(P["microbatches"], 4 * k)  # at least 4 microbatches per stage
+    eff = m / (m + k - 1)  # pipeline bubble
+    eff *= (groups * k) / nodes  # nodes left over cannot form a replica
+    if groups > 1:
+        eff *= net["diloco_efficiency"] * diloco_replica_factor(groups, cat)
+    if compressed:
+        eff *= P["compressed_efficiency"]
+    return dict(
+        feasible=True,
+        k=k,
+        groups=groups,
+        required=required,
+        eff=eff,
+        step_s=step_s,
+        sync_gbit=act_gbit + shard_gbit / net["diloco_sync_steps"],
+        interval_s=step_s,
+        domain=k * node_gpus,
+        compressed=compressed,
+    )
+
+
 def training_flops(wl: dict) -> float:
     """Training FLOPs: 6 x active parameters x tokens."""
     return 6 * wl["params_t"] * 1e12 * wl["active_fraction"] * wl["tokens_t"] * 1e12
@@ -360,6 +421,10 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         return 2 * (n - 1) / max(1, n)
 
     step_s, sync_gbit, sync_interval_s = 0.0, 0.0, 0.0
+    strategy = sc["strategy"]
+    # Laser terminals fail too: the link must still carry the traffic at end of life.
+    provided = node["isl_gbps"] * sat["reliability"]["isl_alive_eol"]
+    domain = fleet["gpus"]
     if nodes == 1:
         feasible = fits
         note = (
@@ -367,14 +432,24 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
             if fits
             else "The model does not fit in this node and there is no other node to share it with."
         )
-    elif fits and sc["strategy"] == "diloco":
+    elif fits and strategy == "diloco":
         # Outer gradients of every parameter, 4-bit, once every H inner steps, streamed over the interval.
         step_s = step_seconds(wl, node["gpus"], pf_step, cat)
         sync_gbit = ring(nodes) * wl["params_t"] * 1e12 * net["diloco_bits"] / 1e9
         sync_interval_s = net["diloco_sync_steps"] * step_s
         required = sync_gbit / sync_interval_s
         eff_factor = net["diloco_efficiency"] * diloco_replica_factor(nodes, cat)
+        domain = node["gpus"]
         note = "Each node holds a full replica; DiLoCo sends 4-bit outer gradients once every H inner steps."
+    elif fits and strategy in ("sparseloco", "pipeline"):
+        # SparseLoCo: top-k 3 % of the outer gradients, 2-bit values plus indices, gathered from every other replica.
+        step_s = step_seconds(wl, node["gpus"], pf_step, cat)
+        sync_gbit = (nodes - 1) * wl["params_t"] * 1e12 * net["sparseloco_bits_per_param"] / 1e9
+        sync_interval_s = net["diloco_sync_steps"] * step_s
+        required = sync_gbit / sync_interval_s
+        eff_factor = net["diloco_efficiency"] * diloco_replica_factor(nodes, cat)
+        domain = node["gpus"]
+        note = "Each node holds a full replica; SparseLoCo sends 3 % of the outer gradients (2-bit) once every H inner steps."
     elif fits:
         # Data parallel: every step, all gradients in a ring all-reduce, within a window of the step.
         step_s = step_seconds(wl, fleet["gpus"], pf_step, cat)
@@ -382,15 +457,25 @@ def evaluate_scenario(sc: dict[str, Any], cat: Catalog) -> dict[str, Any]:
         sync_interval_s = step_s
         required = sync_gbit / (step_s * net["dp_comm_window"])
         note = "Synchronous data-parallel training across nodes: every GPU exchanges gradients every step."
+    elif strategy == "pipeline":
+        pp = pipeline_plan(wl, node["gpus"], nodes, min_gpus, provided, pf_step, cat)
+        feasible = pp["feasible"]
+        required, eff_factor, domain = pp["required"], pp["eff"], pp["domain"]
+        step_s, sync_gbit, sync_interval_s = pp["step_s"], pp["sync_gbit"], pp["interval_s"]
+        note = (
+            f"The model is split in pipeline stages over {pp['k']} nodes ({pp['groups']} replicas synced with SparseLoCo); "
+            + ("activations projected to 1/8 of their width." if pp["compressed"] else "activations sent uncompressed.")
+            if feasible
+            else f"The model needs {pp['k']} nodes per pipeline and the fleet has fewer."
+        )
     else:
         required = net["sync_gbps_per_gpu"] * node["gpus"]
         feasible = fleet["gpus"] >= min_gpus
         note = "The model does not fit in one node: it must be split across nodes, which needs datacenter-class bandwidth between them."
-    # Laser terminals fail too: the link must still carry the traffic at end of life.
-    provided = node["isl_gbps"] * sat["reliability"]["isl_alive_eol"]
     bw_factor = min(1.0, provided / required) if required > 0 else 1.0
     # Failure domain hit by one radiation-induced crash: the synchronous group that must roll back.
-    domain = node["gpus"] if nodes == 1 or (fits and sc["strategy"] == "diloco") else fleet["gpus"]
+    if nodes == 1:
+        domain = node["gpus"]
     rw = restart_waste(domain, sat["radiation"], cat, "training")
     # An array that cannot carry the load throttles the GPUs.
     power_factor = min(1.0, sat["power"]["supply_ratio"])
