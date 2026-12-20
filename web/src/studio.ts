@@ -1,3 +1,4 @@
+import { studioReferences } from "./studioReferences";
 import { previewMotions } from "./studioMotion";
 import { duration } from "./components/hardware/motion";
 import { islands, extract } from "./studioGeometry";
@@ -113,7 +114,14 @@ function frame() {
   camera.updateProjectionMatrix();
   controls.target.set(0, 0, 0);
   const wide = ["solar","wings","satellite"].includes(part.value);
-  const direction = wide ? new T.Vector3(1,0.28,0.5) : part.value==="station" ? new T.Vector3(1,0.38,0.56) : part.value==="laser" ? new T.Vector3(1,0.49,1.38) : new T.Vector3(1,0.76,1.4);
+  // Orient the camera towards the working face of each instrument.
+  const views:Record<string,T.Vector3Tuple>={
+    station:[1,.38,.56], laser:[1,.49,1.38], dish:[.78,-1.34,.73],
+    wheel:[1,1.6,1], small:[1,1.6,1], hall:[.62,1.54,.92],
+    panel:[.27,.28,1], radiator:[.48,.63,1], adapter:[1,.52,.52],
+  };
+  const fallback: T.Vector3Tuple = wide ? [1,.28,.5] : [1,.76,1.4];
+  const direction = new T.Vector3(...(views[part.value] ?? fallback));
   dirty = true;
   camera.position.copy(direction).setLength(radius * (wide && camera.aspect>1.55 && piece.value==="-1" ? 0.8 : 1.03) / Math.sin(angle));
   controls.update();
@@ -306,12 +314,14 @@ async function load(reset = false) {
     meshes.forEach((mesh, i) => {
       const count = mesh instanceof T.InstancedMesh ? " × "+mesh.count : "";
       const names: Record<string,string> = {
-        solarCells:"Cellules photovoltaïques",solarBack:"Dos en Kapton",carbon:"Mât composite",copper:"Ruban conducteur",
+        solarCells:"Cellules photovoltaïques",solarBack:"Dos en Kapton",carbon:"Mât composite",solarBusbar:"Ruban conducteur",
         steel:"Cordon de tension",mliSilver:"Tambour de déploiement",harness:"Faisceau électrique",
         aluminium: i >= meshes.length-4 ? (i === meshes.length-4 ? "Barre de bout" : "Support") : "Boîtier de déploiement",
       };
       if (part.value === "solar") {
-        const fittings = ["Moyeu","Palier","Axe","Bride","Virole","Borne","Palier","Axe","Bride","Virole","Borne"];
+        const attachment = ["Palier","Axe","Bride","Virole","Borne"];
+        const pivot = ["Couronne de palier","Axe du tambour","Butée","Jambe de force","Embout de barre"];
+        const fittings = ["Moyeu",...attachment,...attachment,"Bride de tête","Ruban de pied",...pivot,...pivot];
         const offset = materials(meshes[2])[0].name.endsWith("|blanketTape") ? 3 : 2;
         mesh.name = i===2 && offset===3 ? "Bandes de renfort" : fittings[i-offset] ?? names[materials(mesh)[0].name.split("|")[1]] ?? "";
       }
@@ -326,6 +336,17 @@ async function load(reset = false) {
   }
 }
 function selectPart() {
+  const ref = studioReferences.get(part.value);
+  const link = document.querySelector<HTMLAnchorElement>("#reference")!;
+  link.hidden = !ref;
+  if (ref) {
+    link.href = ref.url;
+    link.textContent = ref.label + " ↗";
+    link.title = ref.note;
+  } else {
+    link.removeAttribute("href");
+    link.textContent = link.title = "";
+  }
   const url = new URL(location.href);
   url.searchParams.set("part",part.value);
   history.replaceState(null,"",url);

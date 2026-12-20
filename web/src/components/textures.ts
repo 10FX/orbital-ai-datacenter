@@ -50,6 +50,51 @@ export const opticalLabel = () => make("opticalLabel",320,g=>{
   for(let i=0;i<4;i++) g.fillRect(142,55+i*15,i===3?116:154,6);
 },true,128);
 
+// Overlapping helical tow bands on the domes and hoop windings on the barrel.
+export const filamentWinding=()=>make("filament-winding",512,(g,w)=>{
+  const random=rand(48);
+  g.fillStyle="#333840";g.fillRect(0,0,w,w);
+  for(const slope of [-1,1]){
+    for(let i=-32;i<64;i++){
+      const v=i*16;
+      g.beginPath();g.moveTo(0,v);g.lineTo(w,v+w*slope);
+      g.lineWidth=15;
+      g.strokeStyle=i%2?"#0c0f1766":"#68708044";g.stroke();
+      g.lineWidth=.9;g.strokeStyle="#b3bfca45";g.stroke();
+    }
+  }
+  for(let y=0;y<w;y++){
+    g.fillStyle=random()>.5?"#b1bbc21d":"#02071632";g.fillRect(0,y,w,1);
+    if(!(y%16)){g.fillStyle="#171820aa";g.fillRect(0,y,w,2);}
+  }
+});
+
+// Hardware faceplates are painted once and repeated per plug-in module.
+// Keep the connector apertures, pin rows and screw heads in one texture.
+export const flightCard=(power:boolean)=>make(power?"dist-card":"obc-card",192,(g,w)=>{
+  g.fillStyle=power?"#607286":"#bbc1c4";g.fillRect(0,0,w,640);
+  for(const x of [6,166]){
+    g.fillStyle="#424d56";g.fillRect(x,0,20,640);
+    g.fillStyle="#d8dee0";g.fillRect(x+4,0,15,640);
+    for(const y of [26,101,539,614]){
+      g.fillStyle="#272c31";g.beginPath();g.arc(x+10,y,6,0,2*Math.PI);g.fill();
+    }
+  }
+  for(let j=0;j<(power?3:4);j++){
+    const y=95+j*(power?177:129);
+    g.fillStyle="#263039";g.fillRect(34,y,124,80);
+    g.fillStyle="#daa95c";g.fillRect(39,y+6,114,68);
+    g.fillStyle="#201e21";g.fillRect(51,y+16,90,48);
+    g.fillStyle="#efcb86";
+    for(let a=0;a<7;a++)for(let b=0;b<3;b++)
+      g.fillRect(56+a*12+b%2*4,y+24+b*13,5,5);
+    g.fillStyle="#f3f1e4";g.fillRect(35,y+88,64,25);
+    g.fillStyle="#131725";g.font="bold 20px monospace";g.fillText("J0"+(j+1),44,y+108);
+  }
+  g.fillStyle="#202731";g.fillRect(31,13,130,48);
+  g.fillStyle="#ecf1f3";g.font="bold 25px monospace";g.fillText(power?"DIST":"OBC",45,46);
+},true,640);
+
 function rand(seed: number) {
   let s = seed;
   return () => {
@@ -120,6 +165,14 @@ export const solarTexture = () =>
       }
     });
     // String bypass bus at each panel end (copper flats).
+    // Paired interconnects and row registration tabs in the edge strip.
+    for(let j=0;j<SOLAR_ROWS;j++){
+      const y=SOLAR_EDGE+(j+.5)*(s-2*SOLAR_EDGE)/SOLAR_ROWS;
+      for(const x of [2,s-SOLAR_EDGE+2]){
+        g.fillStyle=j%4?"#a18050":"#e7c491";
+        g.fillRect(x,y-5,SOLAR_EDGE-4,10);
+      }
+    }
     g.fillStyle = "#b07a45";
     g.fillRect(SOLAR_EDGE, 4, s - 2 * SOLAR_EDGE, 3);
     g.fillRect(SOLAR_EDGE, s - 7, s - 2 * SOLAR_EDGE, 3);
@@ -182,7 +235,7 @@ export const solarBackTexture = () =>
  */
 export const radiatorTexture = () =>
   make("radiator", 512, (g, s) => {
-    g.fillStyle = "#eeeeea";
+    g.fillStyle = "#dce1e1";
     g.fillRect(0, 0, s, s);
     const r = rand(17);
     // Coating mottling: big soft patches, a few scuffs.
@@ -206,6 +259,13 @@ export const radiatorTexture = () =>
       g.fillRect(x - 4, 0, 3, s);
       g.fillStyle = "rgba(255,255,255,0.9)";
       g.fillRect(x - 1, 0, 2, s);
+    }
+    // Bonded tile joints are staggered across the coolant paths.
+    for(let i=0;i<4;i++){
+      const x=i*s/4;
+      g.fillStyle="#6e787f69";g.fillRect(x,0,1.3,s);
+      for(let j=0;j<2;j++)g.fillRect(x,(j+.25*(i%2))*s/2,s/4,1.15);
+      g.fillStyle="#ffffffaa";g.fillRect(x+2,0,1,s);
     }
     // Sheet seams every metre, with rivet rows.
     g.fillStyle = "rgba(120,125,130,0.5)";

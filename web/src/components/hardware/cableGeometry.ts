@@ -128,6 +128,11 @@ export function harnessGeometry(runs:Run[],fine:boolean) {
         sleeve(p,axis,step*1.65,step*0.34,1.69,1.69,run.service,false);
         sleeve(p,axis,step*2.65,step*0.2,1.39,1.39,"metal",false);
         sleeve(p,axis,step*4.12,step*0.52,1.05,1.05,"tag",false);
+        if(run.service==="power" || run.service==="return" || run.service==="data"){
+          // Twin ridges on the backshell and narrow polarity key on the cuff.
+          sleeve(p,axis,step*1.29,step*.11,1.71,1.71,"dark",false);
+          sleeve(p,axis,step*3.06,step*.18,1.32,1.32,run.service,false);
+        }
       }
     }
     plug(path[0],path[1],run.start);

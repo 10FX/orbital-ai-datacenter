@@ -3,7 +3,7 @@
 // pieces at once, and dims the rest, without rebuilding any geometry.
 import { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { shieldTexture, carbonWeave, brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, pcbTexture, rackSide, trayTexture, opticalLabel, opticalWindow } from "../textures";
+import { filamentWinding, flightCard, shieldTexture, carbonWeave, brushedRoughness, plumeFalloff, mliHeight, mliTexture, radiatorHeight, radiatorTexture, solarBackTexture, solarHeight, solarRoughness, solarTexture, pcbTexture, rackSide, trayTexture, opticalLabel, opticalWindow } from "../textures";
 
 export interface MatDef {
   vertexColors?: boolean;
@@ -162,6 +162,10 @@ function rackFace(kind:"compute"|"switch"|"power"):MatDef {
 
 export const LOOKS = {
   loom: { vertexColors:true, color:"#ffffff", metalness:0.29, roughness:0.47 },
+  winding: { map:filamentWinding, color:"#ffffff",metalness:0.43,roughness:0.31 },
+  distCard: { map:()=>flightCard(true),color:"#ffffff",metalness:0.45,roughness:0.36 },
+  obcCard: { map:()=>flightCard(false),color:"#ffffff",metalness:0.43,roughness:0.37 },
+  graphite: { color:"#252832",metalness:0.31,roughness:0.48 },
   satin: { color:"#c5cbd1",metalness:0.51,roughness:0.41 },
   opticalWindow: { color:"#ffffff",map:opticalWindow,metalness:0.27,roughness:0.13,
     clearcoat:0.88,clearcoatRoughness:0.085,envMapIntensity:1.15 },
@@ -202,5 +206,7 @@ export const LOOKS = {
   rackSide:{map:rackSide,metalness:0.52,roughness:0.48,color:"#ffffff"},
   ledBlue: { basic: true, emissive: [0.3, 1.4, 3] },
   ledGreen: { basic: true, emissive: [0.3, 2.4, 1.1] },
+  discharge: { basic:true,emissive:[.32,.82,1],opacity:.88 },
+  blueAnodised: { color:"#285486",metalness:.63,roughness:.43 },
   plume: { basic: true, additive: true, emissive: [0.9, 0.45, 2.2], opacity: 0.22, alphaMap: plumeFalloff },
 } satisfies Record<string, MatDef & { repeat?: [number, number] }>;

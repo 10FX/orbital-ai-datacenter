@@ -160,8 +160,8 @@ export function packetMaterial(color: THREE.Color) {
   });
 }
 
-export function Fleet({ gbps, slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true, posOut, rangeKm = Infinity, hideFirst = false }: {
-  rangeKm?: number; hideFirst?: boolean; gbps: number;
+export function Fleet({ gbps, slots, timeRef, speed, linkOk, station, linkPairs, linkColor, tint, advance = true, posOut, rangeKm = Infinity, hideFirst = false, sunlight = SUN }: {
+  rangeKm?: number; hideFirst?: boolean; gbps: number; sunlight?: THREE.Vector3;
   slots: OrbitalSlot[]; timeRef: React.MutableRefObject<number>; speed: number; linkOk: boolean; station: boolean; linkPairs: [number, number][]; linkColor?: string;
   /** Sunlit node colour (RGB, may exceed 1 for glow). */
   tint?: number[];
@@ -218,7 +218,7 @@ export function Fleet({ gbps, slots, timeRef, speed, linkOk, station, linkPairs,
   const dark = [0.5, 0.12, 0.1];
   // A paused or transitioning fleet only animates the shader pulses.
   const lastTime = useRef(Number.NaN);
-  useEffect(() => { lastTime.current = Number.NaN; }, [nodes, links, hideFirst, rangeKm, lit[0], lit[1], lit[2]]);
+  useEffect(() => { lastTime.current = Number.NaN; }, [nodes, links, hideFirst, rangeKm, sunlight, lit[0], lit[1], lit[2]]);
   useEffect(() => () => nodeMat.dispose(), [nodeMat]);
   useEffect(() => () => linkMat.dispose(), [linkMat]);
 
@@ -239,8 +239,8 @@ export function Fleet({ gbps, slots, timeRef, speed, linkOk, station, linkPairs,
       pos[i * 3 + 1] = py;
       pos[i * 3 + 2] = pz;
       // Cylindrical Earth shadow.
-      const s = px * SUN.x + py * SUN.y + pz * SUN.z;
-      const qx = px - s * SUN.x, qy = py - s * SUN.y, qz = pz - s * SUN.z;
+      const s = px * sunlight.x + py * sunlight.y + pz * sunlight.z;
+      const qx = px - s * sunlight.x, qy = py - s * sunlight.y, qz = pz - s * sunlight.z;
       const c = s < 0 && qx * qx + qy * qy + qz * qz < 1 ? dark : lit;
       col[i * 3] = c[0];
       col[i * 3 + 1] = c[1];

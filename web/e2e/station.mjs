@@ -35,6 +35,26 @@ try {
     assert.equal((await action.boundingBox()).y, rect.y);
     await action.click();
     await page.locator(".station-stage canvas").waitFor();
+    await page.locator(".station-stage .gfx-btn").click();
+    const pass = page.locator(".pass-controls");
+    const slider = pass.locator("input");
+    const speed = label => pass.getByRole("button", { name: label, exact: true });
+    assert.equal(await speed(phone ? "Pause" : "×90").getAttribute("aria-pressed"), "true");
+    if (await pass.locator(".pass-jump").count()) {
+      await pass.locator(".pass-jump").click();
+      assert.equal(await slider.inputValue(), "500");
+    }
+    await slider.press("End");
+    await slider.press("ArrowLeft");
+    assert.equal(await slider.inputValue(), "999");
+    assert.equal(await speed("Pause").getAttribute("aria-pressed"), "true");
+    await slider.press("Home");
+    if (!phone) {
+      await speed("×180").click();
+      await page.waitForFunction(() => document.querySelector(".pass-controls input").valueAsNumber > 0);
+    }
+    await page.keyboard.press("Escape");
+    await pass.waitFor({ state: "detached" });
     await page.evaluate(() => { window.stationCanvas = document.querySelector(".lab-stage canvas"); });
     if (phone) {
       await page.locator('.app-tabbar a[href="/orbit"]').click();

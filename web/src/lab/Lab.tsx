@@ -372,7 +372,7 @@ export default function Lab() {
   ) : null;
   const scene = webgl && !(embed && view === "globe") ? (
     <FlightStage globe={view === "globe"} switching={flight} onArrive={arrived}
-      altitude={scenario.satellite.altitude_km} period={result.sat.orbit.period_min} orbitPage={orbitPage}>
+      orbitInfo={result.sat.orbit} orbitPage={orbitPage}>
       {stationVisible ? stage : null}
     </FlightStage>
   ) : <><div className="lab-stage">{stage}</div>{orbitPage}</>;

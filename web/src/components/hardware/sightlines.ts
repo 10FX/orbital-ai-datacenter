@@ -17,19 +17,19 @@ export function sightlines(sc: Scenario,seconds=0) {
 }
 
 // The topology is fixed per design. Reuse it when advancing the local orbit.
-export function bearings(sc: Scenario) {
+export function bearings(sc: Scenario, slots?: ReturnType<typeof fleetSlots>) {
   const { planes, per_plane: per } = sc.fleet;
   const count = planes * per;
   const terminals = terminalCount(sc);
   if (count < 2 || !terminals) return () => [];
-  const slots = fleetSlots(sc, catalog);
+  const nodes = slots ?? fleetSlots(sc, catalog);
   const origin = anchorIndex(sc);
   const others: number[] = [];
   for (const [a,b] of fleetLinkPairs(sc, count)) {
     if (a === origin) others.push(b);
     if (b === origin) others.push(a);
   }
-  const pos = (i: number, t = 0) => new Vector3(...slotPosition(slots[i], t, catalog));
+  const pos = (i: number, t = 0) => new Vector3(...slotPosition(nodes[i], t, catalog));
   return (time:number)=>{
     const p = pos(origin,time);
     const y = p.clone().normalize();

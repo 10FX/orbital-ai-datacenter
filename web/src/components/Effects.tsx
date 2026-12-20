@@ -51,6 +51,7 @@ function ShadowFlags({ on }: { on: boolean }) {
 export default function Effects({ bloom = 1, threshold = 0.85 }: { bloom?: number; threshold?: number }) {
   const { gfx, auto } = useGraphics();
   const setDpr = useThree((s) => s.setDpr);
+  const dpr = useThree((s) => s.viewport.dpr);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const get = useThree((s) => s.get);
@@ -60,8 +61,10 @@ export default function Effects({ bloom = 1, threshold = 0.85 }: { bloom?: numbe
   }, [scene, gl, get]);
   useEffect(() => {
     const want = (window.devicePixelRatio || 1) * gfx.ss;
-    setDpr(Math.min(gfx.dpr[1], Math.max(gfx.dpr[0], want)));
-  }, [gfx, setDpr]);
+    // Canvas can reset its pixel ratio on a resize, including fullscreen.
+    const next = Math.min(gfx.dpr[1], Math.max(gfx.dpr[0], want));
+    if (dpr !== next) setDpr(next);
+  }, [gfx, dpr, setDpr]);
   useEffect(() => {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFSoftShadowMap;

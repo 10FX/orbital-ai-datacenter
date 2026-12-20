@@ -1,7 +1,7 @@
 // 3D model of one satellite (or a station of docked cells) built from the budgets, at real scale (metres).
 // Every block keeps the dimensions the engine computes; materials, textures and lighting are
 // only there to make it read like flight hardware. The Earth below is drawn at the angular
-// size it has from the orbit's altitude, with the sun along +X (dawn-dusk orbit).
+// size it has from the orbit's altitude, with +X normal to the selected plane.
 import { Grid } from "@react-three/drei";
 import { useMemo, useState } from "react";
 import { catalog } from "../engine/catalog";
@@ -38,6 +38,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
   const assembly=useAssemblyPlayback();
   const [cutaway, setCutaway] = useState(false);
   const [grid, setGrid] = useState(false);
+  const [showScale, setShowScale] = useState(false);
   const [spin, setSpin] = useState(true);
   const [reset, setReset] = useState(0);
   const kit = useKit(highlight);
@@ -63,7 +64,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
 
   return (
     <>
-      <ShipLayer size={size} reset={reset} dir={[0.55, 0.47, 0.95]} spin={spin} onStart={() => setSpin(false)}>
+      <ShipLayer size={size} reset={reset} dir={[0.55, 0.55, 0.95]} spin={spin} onStart={() => setSpin(false)}>
         <KitProvider value={kit}>
           <HoverProvider value={hoverApi}>
             <Batch enter={hoverApi.enter} leave={hoverApi.leave}>
@@ -71,7 +72,7 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
             </Batch>
           </HoverProvider>
         </KitProvider>
-        {bare || flight ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
+        {bare || flight || !showScale ? null : station && cellGrid ? <ScaleRefs y={0} z={cellGrid.spanZ / 2 + 80} upright /> : <ScaleRefs y={-size * 0.9} />}
         {grid ? (
           <Grid position={station ? [-20, 0, 0] : [0, -size * 0.9 - 0.5, 0]} rotation={station ? [0, 0, Math.PI / 2] : [0, 0, 0]} args={[10, 10]} cellSize={station ? 10 : 1} sectionSize={station ? 100 : 10} infiniteGrid fadeDistance={size * 6} cellColor="#1b2540" sectionColor="#2b3a66" />
         ) : null}
@@ -94,6 +95,10 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
         </button>}
         {assembly.button}
         <GraphicsHud fly>
+          <label className="check">
+            <input type="checkbox" checked={showScale} onChange={(e) => setShowScale(e.target.checked)} />
+            {t.views.issFootprint}
+          </label>
           <label className="check">
             <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
           </label>

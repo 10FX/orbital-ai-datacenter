@@ -13,6 +13,7 @@ import { Avionics, BatteryOru, Box, Copv, Cyl, Dish, Gyro, HallThruster, Hov, La
 
 import { Install } from "./AssemblyMotion";
 import { Harness } from "./Harness";
+import { ServiceLamps } from "./ServiceLamps";
 import { Astronaut } from "./scene";
 import type { Run } from "./cableGeometry";
 import { arrayFeeds, coolantRuns, groundDrop, groundOptic, linkRuns, rackFeeds, wallLeads } from "./satelliteRuns";
@@ -160,6 +161,7 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
 
   return (
     <group>
+      {!section && <ServiceLamps x={hx+.084} y={hy+.084} z={hz+.093} />}
       {cutaway && showEva && <Astronaut position={[hx,Math.max(0,1.22-hy),hz]}/>}
       {(!section || section === "bus") && <>
       {/* ---------- bus ---------- */}
@@ -171,6 +173,17 @@ export function SatelliteHardware({ s, design, section, cutaway = false, reverse
 
           {roofHalf > hx && [-1,1].map(end => <Rod key={end} k="structure" look="carbon" r={0.04}
             a={[end*hx,0,side*hz]} b={[end*roofHalf,hy,side*(hz-0.35)]}/>)}
+        </group>)}
+        {/* Insulated edge tapes protect the blanket seams on the service bay. */}
+        {[-1,1].map(s=><group key={"foil"+s}>
+          <Box k="structure" look="gold" size={[.025,2*hy,.065]} position={[-hx-.023,0,s*(hz-.092)]}/>
+          <Box k="structure" look="satin" size={[2*hx,.046,.026]} position={[0,s*(hy-.109),-hz-.021]}/>
+          {!cutaway && <>
+            <Box k="structure" look="gold" size={[.066,2*hy,.022]} position={[s*(hx-.102),0,hz+.027]}/>
+            <Box k="structure" look="satin" size={[2*hx,.038,.029]} position={[0,s*(hy-.112),hz+.028]}/>
+            {[-.65,0,.65].map(t=><Box key={t} k="structure" look="graphite"
+              size={[.102,.14,.037]} position={[s*(hx-.102),t*hy,hz+.043]}/>)}
+          </>}
         </group>)}
         {edges.map(([i, j], n) => <Rod key={n} k="structure" look="aluminium" a={corners[i]} b={corners[j]} r={0.06} />)}
         <Box k="structure" look="mli" size={[0.04, hy * 2, hz * 2]} position={[-hx, 0, 0]} repeat={[hz * 2, hy * 2]} />

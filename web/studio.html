@@ -18,11 +18,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 aside{position:absolute;left:3vw;top:10px;white-space:pre-line;font:13px/1.8 monospace;color:#cee4f3;pointer-events:none;text-shadow:0 1px 3px black}
 footer{border-top:1px solid #253341;color:#a6bfd3;font-size:13px}
 #save{margin-left:auto}
+#reference{display:flex;align-items:center;gap:8px;color:#cfdfeb;font-size:13px;margin:0;text-underline-offset:4px}
+#reference::before{content:"Référence";color:#80dacb;font:11px monospace;letter-spacing:1px;text-transform:uppercase}
+#reference:hover{color:#8defdd}
 #inspection{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 3vw 12px;color:#b5c9db;font-size:13px;border-bottom:1px solid #253341}
 input{width:78px;background:#101d29;color:white;border:1px solid #354656;padding:8px;border-radius:6px;margin-left:6px}select{max-width:90vw}#piece{max-width:min(360px,90vw)}#fields{display:flex;gap:12px;flex-wrap:wrap}
 [hidden]{display:none!important} nav{padding-bottom:8px}
 </style>
-<header><strong>ORBITAL AI / ATELIER 3D</strong><div>Voir en contexte ↗
+<header><strong>ORBITAL AI / ATELIER 3D</strong>
+<a id="reference" target="_blank" rel="noopener noreferrer" hidden></a>
+<div>Voir en contexte ↗
 <a href="/station?preset=ref_100kw" target="_blank">Satellite</a>
 <a href="/station?mode=assembly" target="_blank">Station</a></div></header>
 <nav>

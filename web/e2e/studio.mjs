@@ -19,6 +19,13 @@ try {
     await page.selectOption("#part",name);
     await loaded();
     const text = await page.locator("aside").innerText();
+    const reference=page.locator("#reference");
+    const relevant=!["laser","astronaut","gputray","rack","rackbank","compute"].includes(name);
+    assert.equal(await reference.isVisible(),relevant,name);
+    if(relevant) {
+      assert.match(await reference.getAttribute("href"),/^https:\/\//);
+      assert.ok((await reference.getAttribute("title")).length>20,name);
+    } else assert.equal(await reference.getAttribute("href"),null);
     assert.doesNotMatch(text,/NaN|Infinity|^0 triangles/m);
     console.log(name,text.split("\n")[1]);
     if (["laser","rack","satellite","station"].includes(name)) {

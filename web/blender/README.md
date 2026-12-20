@@ -17,6 +17,8 @@ Le serveur de l’atelier fonctionne aussi sans Blender pour examiner les GLB ex
 
 Le premier menu contient 10 modèles Blender et 35 vues générées à partir des composants Three.js du projet. Les assemblages utilisent un exemple de satellite de 100 kW et une station à un module de calcul. Les liens **Satellite** et **Station** ouvrent les configurateurs complets.
 
+Sur 39 vues, le lien **Référence** ouvre la photo ou la fiche technique qui a guidé le dessin. Survoler le lien pour lire les détails retenus. Les sources sont regroupées dans `src/studioReferences.ts` et ne sont chargées qu’au clic. Les pièces gardent les dimensions et les interfaces du simulateur. Les vues de l’astronaute, du terminal optique et des baies GPU restent inchangées.
+
 - [Panneau solaire](http://localhost:5183/?part=solar) — régler la longueur et la largeur, puis sélectionner les cellules, le dos, un mât ou le tambour.
 - [Poutre carbone](http://localhost:5183/?part=cfrp_3m) et [poutre aluminium](http://localhost:5183/?part=iss_its) — changer le nombre de travées ou le diamètre des longerons. Le second menu donne accès aux longerons, diagonales, traverses et nœuds.
 - [Radiateur](http://localhost:5183/?part=radiator), [baie](http://localhost:5183/?part=rack), [satellite](http://localhost:5183/?part=satellite) et [station](http://localhost:5183/?part=station) — double-cliquer sur un maillage pour l’isoler. Pour les ensembles répétés, choisir un exemplaire (0 pour tous). Le menu supplémentaire sépare les éléments géométriquement disjoints. Échap réaffiche l’ensemble.

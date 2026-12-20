@@ -174,10 +174,12 @@
 .lab .overlay:not(.tr) .muted { display: none; }
 .lab .overlay:not(.tr):hover .muted { display: block; }
 .lab .overlay.tr { top: 76px; bottom: auto; padding: 8px 14px; display: flex; align-items: center; gap: 14px; }
+.lab .overlay.tr:has(.gfx-pop) { z-index: 15; }
 .lab.is-focus .overlay { max-width: min(640px, calc(100vw - 48px)); }
 .lab .overlay .row { display: flex !important; align-items: center; gap: 12px; margin: 0; }
 .lab .overlay .row label { color: var(--text-2); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lab .overlay input[type="range"] { width: 140px; accent-color: #fff; }
+.lab .overlay .pass-controls input[type="range"] { width: 100%; }
 .check { display: flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; font-size: 12.5px; }
 .check input { accent-color: #fff; }
 .tooltip {
@@ -194,6 +196,7 @@
   .lab-top { position: sticky; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(16px); border-bottom: 1px solid var(--line); padding: 0 14px; }
   .lab:not(.is-pareto) { display: flex; flex-direction: column; }
   .lab-stage { position: relative; inset: auto; height: 62vh; min-height: 340px; }
+  .lab-stage .gfx-pop:has(.pass-controls) { max-height: max(240px, 62vh - 82px); }
   .lab .panel { position: static; width: auto; margin: 12px; max-height: none; overflow: visible; }
   .lab .panel-right { order: 2; }
   .lab .panel-left { order: 3; }
@@ -295,7 +298,7 @@
 @media (max-width: 820px) { .lab:not(.is-pareto):not(.is-embed) { padding-top: 104px; } }
 @media (max-width: 560px) {
   .lab .overlay.tr { left: 12px; justify-content: center; }
-  .lab .overlay.tr .check { display: none; }
+  .lab .overlay.tr > .check { display: none; }
 }
 
 /* Phones: a 3D page shows one part at a time (view, left panel, right panel), picked in a bar under the header,
@@ -338,7 +341,8 @@
   /* 3D controls: only what a finger needs. */
   .lab .overlay.tr { top: 10px; left: 10px; right: 10px; justify-content: space-between; gap: 8px; padding: 6px; border-radius: 999px; }
   .gfx-pop { right: -6px; width: min(260px, calc(100vw - 32px)); }
-  .gfx-pop-extra, .gfx-pop-help { display: none; }
+  .gfx-pop-help { display: none; }
+  .gfx-pop-extra .check { min-height: 36px; }
   .lab .overlay:not(.tr) { left: 10px; right: 10px; bottom: 10px; padding: 9px 12px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
   .m-sum {

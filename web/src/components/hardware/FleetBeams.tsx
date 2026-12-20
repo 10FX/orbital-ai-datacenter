@@ -1,10 +1,12 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useContext, useMemo, useRef } from "react";
 import { DoubleSide, Vector2, Vector3, type Mesh, type Object3D, type ShaderMaterial } from "three";
 import type { Scenario } from "../../engine/types";
 import { catalog } from "../../engine/catalog";
 import { pulseInterval } from "../../engine/optical";
-import { bearings } from "./sightlines";
+import { bearings, anchorIndex } from "./sightlines";
+import { MotionContext } from "../orbitalMotion";
+import { fleetSlots } from "../../engine/orbit";
 import { aimAngles, checkout, mounts, point, type Terminal } from "./pointing";
 import { refreshMotion } from "./batch";
 
@@ -105,14 +107,21 @@ function visible(node:Object3D) {
 }
 
 export function FleetBeams({ scenario, size }: { scenario?: Scenario; size: number }) {
+  const motion = useContext(MotionContext);
   const interval=pulseInterval(catalog.isl_terminals.find(t=>t.id===scenario?.satellite.isl)?.gbps??0);
-  const state=useMemo(()=>({
-    sample:scenario?bearings(scenario):()=>[],
-    lines:[] as ReturnType<ReturnType<typeof bearings>>,
-    time:0,next:0,links:Array.from({length:4},()=>({start:new Vector3(),finish:new Vector3(),locked:false})),
-    target:new Vector3(),local:new Vector3(),used:new Set<Terminal>(),
-    reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
-  }),[scenario]);
+  const state=useMemo(()=>{
+    const slots = scenario && scenario.fleet.per_plane * scenario.fleet.planes > 1 ?
+      fleetSlots(scenario, catalog) : undefined;
+    return {
+      sample:scenario?bearings(scenario,slots):()=>[],
+      anchor:scenario && slots ? slots[anchorIndex(scenario)] : undefined,
+      lastSample:NaN,
+      lines:[] as ReturnType<ReturnType<typeof bearings>>,
+      time:0,next:0,links:Array.from({length:4},()=>({start:new Vector3(),finish:new Vector3(),locked:false})),
+      target:new Vector3(),local:new Vector3(),used:new Set<Terminal>(),
+      reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,
+    };
+  },[scenario]);
 
   useFrame(({scene},delta)=>{
     const devices=mounts.get(scene);
@@ -120,9 +129,13 @@ export function FleetBeams({ scenario, size }: { scenario?: Scenario; size: numb
     const first=devices?.values().next().value;
     if(!devices || !first || !visibleScene(first.base)) return;
     const dt=Math.min(0.1,delta);
-    if(!state.reduced) state.time+=dt;
+    state.time+=dt;
     if(state.time>=state.next){
-      state.lines=state.sample(state.time);
+      const epoch=motion && state.anchor ? motion.epoch(state.anchor) : state.reduced ? 0 : state.time;
+      if(epoch!==state.lastSample) {
+        state.lines=state.sample(epoch);
+        state.lastSample=epoch;
+      }
       state.next=state.time+0.12;
     }
     const {used,local,target}=state;

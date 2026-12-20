@@ -40,6 +40,10 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 | [**Rankings**](https://orbital-ai-datacenter.vercel.app/optimiser) | Satellites ranked by cost per kWh, with the range each limit allows; the fastest and cheapest training runs for a budget, and the largest model trainable in three months. NSGA-II live and the published study below. |
 | [**Validation**](https://orbital-ai-datacenter.vercel.app/validation) | The engine against the ISS, iROSA, Starcloud-1 and Suncatcher M1, gaps shown as they are. |
 
+In **Satellites**, open **Display settings** to pause the orbital pass, change speed (1× to 180×), or drag the timeline. At the default 90×, a 600 km orbit takes about 64 seconds. Reduced motion starts paused. **See eclipse** is available when the selected orbit crosses Earth's shadow.
+
+The pass uses the design's circular orbit, inclination and worst-case solar beta. The display simulates a pass using static Earth imagery and illustrative service lights. The ground can be dark while the spacecraft still sees the Sun. Playback speed has no effect on the engineering calculations.
+
 ## What the model finds
 
 <!--results-->
@@ -217,7 +221,9 @@ A first-order engineering model, not a mission design tool: circular orbits, sin
 
 Turyshev, *arXiv 2604.27197* · Google Project Suncatcher, *arXiv 2511.19468* · NVIDIA Vera Rubin NVL72 space platform · Supermicro GB200 NVL72 datasheet · NASA advanced solar array wing · Tesat SCOT80 · Busek BHT-6000 · EnerSys ABSL · BCG (Aug. 2026) and Bain (Jul. 2026) on orbital datacenter economics · ESA Space Environment Report 2026 · DiLoCo, *arXiv 2311.08105* · Scaling laws for DiLoCo, *arXiv 2503.09799* · NASA AP8/AE8 via IRBEM · NIST PSTAR/ESTAR · Meta, *The Llama 3 herd of models*, arXiv 2407.21783 · Young (1974) on optimal checkpointing. Full list with links in [`data/catalog.json`](data/catalog.json).
 
-Earth textures: NASA Blue Marble Next Generation (day), Black Marble 2016 (city lights) and GEBCO relief, at 2048 px (landing), 4096 px (High) and 8192 px (Ultra), built by [`web/scripts/make_earth_textures.py`](web/scripts/make_earth_textures.py); the Low and Mid levels use the three.js example textures (MIT), from NASA Visible Earth (public domain).
+The satellite and orbit views use NASA Blue Marble Next Generation, Black Marble 2016 and GEBCO maps at 2048, 4096 or 8192 px. The opening Mediterranean pass adds [regional terrain and weather](web/scripts/make_orbital_maps.mjs) up to 4096 px wide, with illustrative clouds derived from Terra MODIS imagery recorded on 3 July 2024. The textures are served locally. See [asset credits](web/public/textures/ATTRIBUTION.txt) and the [global texture builder](web/scripts/make_earth_textures.py).
+
+The bundled star catalogue comes from [HYG 4.1 by David Nash / Astronexus](https://github.com/astronexus/HYG-Database/tree/main/hyg). Its [filtered, quantised subset](web/scripts/make_stars.py) is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## Licence
 

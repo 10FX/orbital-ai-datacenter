@@ -34,6 +34,7 @@ PREVIEW = {
     "copper": ((0.78, 0.48, 0.29), 1, 0.28), "gold": ((0.83, 0.65, 0.25), 1, 0.25),
     "whitePaint": ((0.93, 0.94, 0.96), 0.02, 0.6), "carbon": ((0.14, 0.15, 0.17), 0.35, 0.38),
     "ceramic": ((0.95, 0.93, 0.9), 0, 0.85), "pcb": ((0.12, 0.35, 0.23), 0.2, 0.55),
+    "graphite": ((0.034, 0.045, 0.064), 0.36, 0.47),
     "satin": ((0.69, 0.73, 0.78), 0.52, 0.4),
     "opticalWindow": ((0.16, 0.78, 0.89), 0.32, 0.1),
     "opticalLabel": ((0.96, 0.81, 0.17), 0.08, 0.6),
@@ -307,6 +308,20 @@ def hall():
     # inner pole and centre cap
     lathe(P + "darkMetal", [(0, 0.004), (0.06, 0.004), (0.07, 0.0), (0.07, -0.03), (0, -0.03)], seg=48, smooth=False)
     cyl(P + "steel", 0.012, 0.006, (0, 0.006, 0), seg=16)
+    # Central insert and graphite pole covers, with a bright ceramic channel.
+    ring(P+"graphite",.172,.129,.004,(0,.003,0),seg=56)
+    ring(P+"graphite",.066,.018,.004,(0,.005,0),seg=40)
+    cyl(P+"ceramic",.013,.014,(0,.012,0),seg=20)
+    cyl(P+"darkMetal",.007,.003,(0,.02,0),seg=16)
+    # Segmented thermal wrap, with the coil rails visible through its breaks.
+    for j in range(12):
+        if j in (0,3,6,9):
+            continue
+        a=j*TAU/12
+        box(P+"gold",(.005,.092,.087),(.18*math.cos(a),-.074,.18*math.sin(a)),(0,-a,0),bevel=.001)
+        if not LOD:
+            for s in (-1,1):
+                box(P+"anodised",(.007,.005,.089),(.181*math.cos(a),-.074+.039*s,.181*math.sin(a)),(0,-a,0))
     # outer coils on four posts between the poles, inner core
     for i in range(4):
         a = TAU * i / 4 + math.pi / 4
@@ -320,7 +335,7 @@ def hall():
     # back plate and propellant manifold
     lathe(P + "steel", [(0, -0.125), (0.176, -0.125), (0.18, -0.129), (0.18, -0.142), (0.174, -0.146), (0, -0.146)], seg=64, smooth=False)
     bolts(P + "steel", 0.165, 12, -0.122)
-    bolts(P + "steel", 0.15, 12, 0.003, offset=0.13)
+    bolts(P + "steel", 0.15, 12, 0.007, offset=0.13)
     # gimbal mount: three flexure legs to the base plate
     for i in range(3):
         a = TAU * i / 3
@@ -346,7 +361,7 @@ def hall():
             for z in (-0.13, 0.13):
                 cyl(P + "steel", 0.009, 0.007, (sign * 0.13, -0.172, z), seg=6)
     if not LOD:
-        ring(P + "anodised", 0.16, 0.157, 0.001, (0, 0.0013, 0), seg=64)
+        ring(P + "anodised", 0.16, 0.157, 0.001, (0, 0.0053, 0), seg=64)
         bolts(P + "steel", 0.051, 6, 0.005, r=0.003, h=0.003)
         box(P + "steel", (0.075, 0.014, 0.024), (0.203, -0.071, 0))
 
@@ -355,7 +370,7 @@ def hall():
 def cmg():
     """Control moment gyroscope (ISS class): base, pedestal, gimbal ring, rotor housing. Axis +Y."""
     A = "adcs|"
-    box(A + "whitePaint", (1.25, 0.1, 1.25), (0, 0.05, 0), bevel=0.012)
+    box(A + "graphite", (1.25, 0.1, 1.25), (0, 0.05, 0), bevel=0.012)
     if LOD == 0:
         for sx in (-1, 1):
             for sz in (-1, 1):
@@ -372,8 +387,21 @@ def cmg():
         cyl(A + "aluminium", 0.09, 0.12, (0, cy, s * 0.44), (math.pi / 2, 0, 0), seg=24, bevel=0.006)
         cyl(A + "darkMetal", 0.05, 0.14, (0, cy, s * 0.46), (math.pi / 2, 0, 0), seg=16)
     cyl(A + "aluminium", 0.11, 0.1, (0, cy - 0.5, 0), seg=24, bevel=0.006)
+    # Split support arms and protected wiring alongside the gimbal.
+    for side in (-1,1):
+        for end in (-1,1):
+            rod(A+"satin",(side*.47,.11,end*.46),(side*.075,cy-.12,end*.48),.032)
+            box(A+"anodised",(.128,.06,.10),(side*.47,.12,end*.46))
+        cyl(A+"gold",.128,.032,(0,cy,side*.463),(math.pi/2,0,0),seg=28)
+        ring(A+"satin",.133,.08,.026,(0,cy,side*.52),(math.pi/2,0,0),seg=28)
+        if not LOD:
+            pipe(A+"harness",[(.32,.236,.38),(.175,.22,side*.43),(.10,.55,side*.48),
+                              (.09,cy,side*.47)],.012,bend=.07)
     # rotor housing: squashed sphere with an equatorial flange and bolt ring, spin-motor caps
-    sphere(A + "whitePaint", 0.4, (0, cy, 0), (1, 0.72, 1), seg=48)
+    sphere(A + "graphite", 0.4, (0, cy, 0), (1, 0.72, 1), seg=48)
+    for side in (-1,1):
+        ring(A+"satin",.406,.374,.026,(0,cy+side*.033,0),seg=48)
+        ring(A+"gold",.315,.286,.018,(0,cy+side*.195,0),seg=40)
     torus(A + "aluminium", 0.4, 0.018, (0, cy, 0), (math.pi / 2, 0, 0), seg=72, minor=10)
     bolts(A + "steel", 0.405, 24, cy, r=0.007, h=0.012)
     for s in (-1, 1):
@@ -404,15 +432,28 @@ def cmg():
 def wheel():
     """Reaction wheel (Honeywell HR16 class, r 0.21 m) on its base; axis +Y. Scaled for smaller wheels."""
     A = "adcs|"
-    r = 0.21
-    lathe(A + "anodised", [(0, 0), (r + 0.02, 0), (r + 0.02, 0.015), (r, 0.02), (r, 0.15), (r * 0.9, 0.17), (r * 0.45, 0.185), (0, 0.185)], seg=64)
-    for i in range(detail(12, 6)):
-        a = TAU * i / detail(12, 6)
-        box(A + "darkMetal", (0.11, 0.026, 0.01), (math.cos(a) * r * 0.62, 0.179, math.sin(a) * r * 0.62), (0, -a, 0))
-    cyl(A + "aluminium", r * 0.4, 0.04, (0, 0.2, 0), seg=32, bevel=0.004)
-    bolts(A + "steel", r + 0.008, 12, 0.017)
-    box(A + "gold", (0.08, 0.05, 0.05), (r + 0.03, 0.05, 0), bevel=0.004)
-
+    # Sealed pancake case on four outboard lugs, with machined lid and a
+    # recessed central bearing cap. The same envelope is used by small wheels.
+    cyl(A+"anodised",.211,.154,(0,.092,0),seg=48)
+    cyl(A+"satin",.217,.019,(0,.013,0),seg=56)
+    for i in range(4):
+        a = (i+.5)*TAU/4
+        x,z=.16*math.cos(a),.16*math.sin(a)
+        box(A+"aluminium",(.13,.027,.09),(x,.0135,z),(0,-a,0),bevel=.006)
+        cyl(A+"darkMetal",.013,.006,(x*1.24,.029,z*1.24),seg=12)
+        cyl(A+"steel",.008,.009,(x*1.24,.032,z*1.24),seg=6)
+    for y in (.05,.105,.15):
+        ring(A+"steel",.216,.207,.007,(0,y,0),seg=48)
+    lathe(A+"satin",[(0,.16),(.217,.16),(.217,.177),(.205,.186),(.091,.186),
+                      (.078,.193),(0,.193)],seg=56,smooth=False)
+    ring(A+"steel",.201,.196,.002,(0,.187,0),seg=48)
+    ring(A+"aluminium",.135,.131,.002,(0,.187,0),seg=48)
+    cyl(A+"aluminium",.081,.031,(0,.207,0),seg=36)
+    cyl(A+"gold",.034,.006,(0,.224,0),seg=28)
+    cyl(A+"darkMetal",.016,.005,(0,.228,0),seg=24)
+    bolts(A+"darkMetal",.187,16,.189,r=.004,h=.005,offset=.13)
+    box(A+"aluminium",(.084,.073,.118),(.236,.057,0),bevel=.004)
+    box(A+"gold",(.012,.049,.067),(.274,.05,0))
     # Hub retaining ring, split case joint and multi-pin connector.
     ring(A + "steel", 0.081, 0.065, 0.006, (0, 0.222, 0), seg=32)
     ring(A + "aluminium", 0.213, 0.209, 0.009, (0, 0.132, 0), seg=64)
@@ -591,7 +632,18 @@ def battery():
     """ISS Li-ion battery ORU, 0.94 x 0.53 x 1.04 m, centred, front face +Z (the site scales the depth)."""
     B = "battery|"
     w, h, d = 0.94, 0.53, 1.04
-    box(B + "batteryCase", (w, h, d), bevel=0.02)
+    # The outer rows of the pack are visible between the two load plates.
+    box(B + "batteryCase", (w-.32, h-.04, d-.02), bevel=.008)
+    for s in (-1,1):
+        box(B+"satin",(w,.045,d),(0,s*.2425,0),bevel=.004)
+        box(B+"anodised",(w-.018,.412,.021),(0,0,s*.509))
+        for j in range(8):
+            z=(j-3.5)*.122
+            cyl(B+"copper",.057,.447,(s*.4,0,z),seg=20)
+            for y in (-.205,.205):
+                cyl(B+"steel",.06,.029,(s*.4,y,z),seg=16)
+        for z in (-.46,0,.46):
+            cyl(B+"satin",.012,.47,(s*.46,0,z),seg=12)
     # stiffening ribs on top and sides
     for i in range(detail(5, 3)):
         z = (i / (detail(5, 3) - 1) - 0.5) * d * 0.85
@@ -606,7 +658,7 @@ def battery():
         if LOD == 0:
             for yy in (-1, 1):
                 cyl(B + "steel", 0.016, 0.02, (s * w * 0.42, yy * h * 0.36, d / 2 + 0.012), (math.pi / 2, 0, 0), seg=12)
-    box(B + "whitePaint", (0.16, 0.06, 0.004), (0, h * 0.3, d / 2 + 0.014))
+    box(B + "whitePaint", (0.16, 0.06, 0.004), (0, h * 0.3, 0.549))
     # connectors and mounting fittings
     box(B + "gold", (0.14, 0.05, 0.06), (0, h / 2 + 0.025, -d * 0.3), bevel=0.004)
     cyl(B + "steel", 0.025, 0.05, (-0.12, h / 2 + 0.03, -d * 0.3), seg=16)
@@ -615,6 +667,25 @@ def battery():
         for sz in (-1, 1):
             box(B + "steel", (0.07, 0.04, 0.07), (sx * (w / 2 - 0.05), -h / 2 - 0.015, sz * (d / 2 - 0.05)), bevel=0.004)
 
+    # Four independently retained cell blocks, common bus and side plates.
+    for i in range(4):
+        x=(i-1.5)*.216
+        box(B+"anodised",(.21,.426,.012),(x,0,.532))
+        box(B+"satin",(.192,.406,.008),(x,0,.54),bevel=.003)
+        box(B+"graphite",(.16,.047,.005),(x,.086,.546))
+        for y in (-.18,.18):
+            for side in (-1,1):
+                cyl(B+"steel",.009,.008,(x+side*.078,y,.547),(math.pi/2,0,0),seg=6)
+        for side in (-1,1):
+            box(B+"satin",(.011,.054,.183),(side*.478,-.14,(i-1.5)*.22))
+        if not LOD:
+            for j in range(6):
+                box(B+"gold",(.011,.022,.003),(x+(j-2.5)*.023,.086,.55))
+    for sign in (-1,1):
+        box(B+"satin",(.056,.026,.87),(sign*.399,.291,0))
+        box(B+"harnessOrange",(.028,.014,.82),(sign*.28,.29,0))
+        for i in range(5):
+            box(B+"anodised",(.052,.031,.023),(sign*.28,.289,(i-2)*.204))
     # Replaceable unit guide rails, hold-downs and polarized front connectors.
     for sign in (-1, 1):
         box(B + "aluminium", (0.046, 0.028, d*0.92), (sign*0.42, -0.278, 0))
@@ -625,7 +696,7 @@ def battery():
             box(B + "anodised", (0.062,0.05,0.024), (sign*0.282,y,0.54))
     if not LOD:
         for i in range(15):
-            box(B + "darkMetal", (0.002+(i%3)*0.001,0.028,0.001), (-0.066+i*0.009,0.16,d/2+0.0183))
+            box(B + "darkMetal", (0.002+(i%3)*0.001,0.028,0.001), (-0.066+i*0.009,0.16,.5514))
 
 
 
@@ -644,6 +715,20 @@ def sada():
     box(S + "gold", (0.1, 0.06, 0.12), (0, 0.24, -0.05), bevel=0.005)
     pipe(S + "harness", [(0, 0.27, -0.08), (0, 0.27, -0.2), (0, 0.15, -0.26)], 0.018, bend=0.05)
 
+    # Side drive actuator and terminal box straddle the output bearing.
+    side=(0,0,math.pi/2)
+    box(S+"anodised",(.155,.157,.21),(.192,0,-.013),bevel=.01)
+    box(S+"satin",(.012,.15,.208),(.272,0,-.013))
+    cyl(S+"anodised",.068,.15,(-.218,0,0),side,seg=28)
+    for x in (-.211,-.274,-.294):
+        cyl(S+"aluminium",.074,.009,(x,0,0),side,seg=32)
+    cyl(S+"steel",.042,.024,(-.304,0,0),side,seg=24)
+    for z in (-.053,.035):
+        box(S+"gold",(.013,.083,.045),(.285,0,z))
+        box(S+"darkMetal",(.013,.065,.028),(.289,0,z))
+        if not LOD:
+            for y in (-.024,-.012,0,.012,.024):
+                cyl(S+"gold",.003,.009,(.297,y,z),side,seg=8)
     # Segmented slip rings and drive motor housing.
     for sign in (-1,1):
         ring(S + "gold", 0.121, 0.096, 0.008, (0,0,sign*0.212), R, seg=32)
@@ -665,8 +750,8 @@ def pump():
         lathe(T + "aluminium", [(0, -0.22), (0.1, -0.22), (0.12, -0.2), (0.12, 0.05), (0.14, 0.06), (0.14, 0.12), (0.11, 0.2), (0, 0.22)],
               (px, 0.16, pz), (0, 0, math.pi / 2), seg=40)
         if LOD == 0:
-            for k in range(7):
-                torus(T + "aluminium", 0.12, 0.008, (px - 0.17 + k * 0.03, 0.16, pz), (0, math.pi / 2, 0), seg=32, minor=6)
+            for k in range(5):
+                ring(T + "aluminium", 0.132, 0.113, .008, (px - 0.028 + k * 0.035, 0.16, pz), (0, math.pi / 2, 0), seg=24)
         for s in (-1, 1):
             box(T + "aluminium", (0.06, 0.06, 0.2), (px + s * 0.12, 0.07, pz), bevel=0.005)
     # accumulator: capsule tank with a gas fitting
@@ -683,6 +768,21 @@ def pump():
         cyl(T + "anodised", 0.045, 0.1, (vx, 0.16, vz), seg=20, bevel=0.004)
         cyl(T + "darkMetal", 0.02, 0.06, (vx, 0.24, vz), seg=12)
 
+    # Stainless manifolds, captive tank bands and instrumentation block.
+    for y in (.206,.423):
+        ring(T+"satin",.167,.156,.016,(.25,y,-.2),seg=36)
+    cyl(T+"aluminium",.059,.024,(.25,.542,-.2),seg=24)
+    box(T+"anodised",(.26,.09,.18),(-.32,.106,-.235),bevel=.004)
+    box(T+"satin",(.268,.015,.185),(-.32,.157,-.235))
+    for i in range(3):
+        x=-.396+.076*i
+        cyl(T+"steel",.023,.033,(x,.18,-.235),seg=12)
+        cyl(T+"gold",.015,.009,(x,.20,-.235),seg=8)
+        pipe(T+"steel",[(x,.18,-.237),(x,.18,-.34),(.195,.18,-.34),(.195,.244,-.294)]
+             if i==0 else [(x,.18,-.235),(x,.18,-.145),(x,.165,-.093)],.006,bend=.022)
+    for x,z in ((-.3,0),(.3,.18)):
+        for end in (-.066,.145):
+            ring(T+"steel",.146,.107,.016,(x+end,.16,z),(0,0,math.pi/2),seg=24)
     # Supply and return quick disconnects, outlet collars and tank saddles.
     for sign,z,colour in ((-1,0,"coldBlue"),(1,-0.3,"hotRed")):
         for x,radius,look in ((0.70,0.048,"steel"),(0.722,0.05,colour),(0.745,0.046,"anodised")):
@@ -704,27 +804,51 @@ def dish():
     cyl(D + "darkMetal", 0.06, 0.12, (0, -0.46, 0), (0, 0, math.pi / 2), seg=24, bevel=0.004)
     cyl(D + "darkMetal", 0.05, 0.1, (0, -0.42, 0), (math.pi / 2, 0, 0), seg=24, bevel=0.004)
     # reflector: paraboloid shell with a rolled rim, opening toward -Y
-    n = detail(20, 10)
+    n = detail(16, 9)
     prof = [((i / n) * R, -((i / n) * R) ** 2 / (4 * f)) for i in range(n + 1)]
     back = [(r, y + 0.012) for r, y in reversed(prof)]
-    lathe(D + "whitePaint", prof + back, (0, y0, 0), seg=64)
-    torus(D + "whitePaint", R, 0.012, (0, y0 - R * R / (4 * f) + 0.006, 0), (math.pi / 2, 0, 0), seg=64, minor=8)
-    # back ribs and hub
-    for i in range(detail(8, 4)):
-        a = TAU * i / detail(8, 4)
-        # Follow the paraboloid rather than leaving straight stiffeners above the dish.
-        points = [(math.cos(a)*x, y0 - x*x/(4*f) + 0.015, math.sin(a)*x) for x in (0.05,0.17,0.30,0.435)]
+    lathe(D + "graphite", prof + back, (0, y0, 0), seg=64)
+    torus(D + "anodised", R, 0.009, (0, y0 - R * R / (4 * f) + 0.006, 0), (math.pi / 2, 0, 0), seg=64, minor=8)
+    # Dark composite radial web and conductive perimeter tape.
+    edge=y0-R*R/(4*f)
+    ring(D+"graphite",R+.001,R-.009,.052,(0,edge+.027,0),seg=56)
+    ring(D+"steel",R+.002,R-.006,.005,(0,edge+.054,0),seg=56)
+    for i in range(8):
+        a = TAU*i/8
+        def radial(r,y):
+            return (math.cos(a)*r,y,math.sin(a)*r)
+        points = [radial(x, y0-x*x/(4*f)+.018) for x in (.064,.22,.346,.44)]
         for start,end in zip(points,points[1:]):
-            rod(D + "aluminium", start, end, 0.012, seg=8)
-    cyl(D + "aluminium", 0.08, 0.06, (0, y0 + 0.03, 0), seg=24)
-    # feed on three struts at the focus
-    fy = y0 - f
-    for i in range(3):
-        a = TAU * i / 3
-        rod(D + "aluminium", (math.cos(a) * R * 0.9, y0 - (R * 0.9) ** 2 / (4 * f), math.sin(a) * R * 0.9), (math.cos(a) * 0.03, fy + 0.02, math.sin(a) * 0.03), 0.008)
-    cyl(D + "gold", 0.04, 0.1, (0, fy + 0.02, 0), r2=0.02, seg=24)
-    cyl(D + "darkMetal", 0.042, 0.01, (0, fy - 0.03, 0), seg=24)
-
+            rod(D+"graphite",start,end,.012,seg=8)
+        rod(D+"graphite",radial(.067,y0+.091),radial(.443,edge+.048),.011,seg=8)
+        box(D+"satin",(.026,.015,.029),radial(.44,edge+.048),(0,-a,0))
+        if not LOD:
+            box(D+"whitePaint",(.024,.005,.033),radial(.346,y0-.346**2/(4*f)+.028),(0,-a,0))
+    cyl(D+"satin",.08,.085,(0,y0+.05,0),seg=24)
+    # Roman-style six-spoke feed spider and an insulated coax along one rib.
+    fy=y0-f
+    for i in range(6):
+        a=TAU*i/6
+        outer=(math.cos(a)*.432,y0-.432**2/(4*f),math.sin(a)*.432)
+        elbow=(math.cos(a)*.122,fy+.084,math.sin(a)*.122)
+        inner=(math.cos(a)*.029,fy+.025,math.sin(a)*.029)
+        rod(D+"graphite",outer,elbow,.011,seg=8)
+        rod(D+"graphite",elbow,inner,.011,seg=8)
+        cyl(D+"anodised",.018,.025,outer,seg=12)
+        if not LOD:
+            cyl(D+"gold",.006,.009,(outer[0],outer[1]-.014,outer[2]),seg=8)
+    cyl(D+"gold",.044,.082,(0,fy+.031,0),r2=.018,seg=28)
+    cyl(D+"anodised",.033,.036,(0,fy-.02,0),seg=24)
+    for j in range(detail(6,3)):
+        y=j*.009
+        ring(D+"steel",.029+y*.32,.017,.004,(0,fy+.019+y,0),seg=24)
+    cyl(D+"gold",.028,.051,(0,y0-.02,0),seg=24)
+    pipe(D+"coldBlue",[(.056,y0+.085,.012),(.31,y0-.034,.012),(.453,edge+.03,.012),
+         (.46,edge-.012,.012),(.422,edge-.017,.012),(.122,fy+.082,.012),(.025,fy+.016,.012)],.004,bend=.021)
+    for s in (-1,1):
+        cyl(D+"satin",.056,.049,(s*.076,-.46,0),(0,0,math.pi/2),seg=20)
+        cyl(D+"gold",.018,.009,(s*.103,-.46,0),(0,0,math.pi/2),seg=12)
+        box(D+"mliSilver",(.086,.145,.09),(s*.058,-.162,0),bevel=.004)
     # Neck bridges the two-axis gimbal and reflector hub.
     cyl(D+"anodised",0.042,0.135,(0,-0.552,0),seg=24)
     ring(D+"steel",0.095,0.06,0.02,(0,y0+0.046,0),seg=32)

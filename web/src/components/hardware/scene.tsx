@@ -7,16 +7,14 @@ import * as THREE from "three";
 import { catalog } from "../../engine/catalog";
 import { t } from "../../i18n";
 import { orbitalEarth } from "../orbitalEarth";
-import { useCompiled, useEarthTextures, useGlowTexture } from "../earth";
+import { useCompiled, useEarthTextures, useRegionalMaps } from "../earth";
+import type { OrbitalMotion } from "../orbitalMotion";
 import { useGraphics } from "../graphics";
 import { Model } from "./models";
 import { Box, Cyl, Rod, Unit } from "./parts";
 import { Harness } from "./Harness";
 import type { Run } from "./cableGeometry";
 
-
-// Beta angle ~65 deg: the sun sits ~25 deg above the local horizon, inside the dawn-dusk range the model uses.
-export const SUN_DIR = new THREE.Vector3(1, 0.45, 0.08).normalize();
 
 // Upload the high-resolution maps over separate frames, leaving the 2K
 // surface on screen until all three maps are resident. Keep the same shader.
@@ -39,49 +37,64 @@ function FineMaps({ material, resolution }: { material: THREE.ShaderMaterial; re
   return null;
 }
 
+// Only bind the regional colour and relief together. The global texture
+// remains visible underneath while the two images decode and fade in.
+function RegionalMaps({ material, width }: { material: THREE.ShaderMaterial; width: number }) {
+  const maps = useRegionalMaps(width);
+  const loaded = useRef(0);
+  useEffect(() => {
+    loaded.current = 0;
+    return () => {
+      const u = material.uniforms;
+      u.regionalMix.value = 0;
+      u.regionalDay.value = u.regionalTerrain.value = null;
+      maps.forEach(t => t.dispose());
+    };
+  }, [material, maps]);
+  useFrame(({ gl }, delta) => {
+    const u = material.uniforms;
+    if (loaded.current < maps.length) {
+      gl.initTexture(maps[loaded.current++]);
+      if (loaded.current < maps.length) return;
+      [u.regionalDay.value, u.regionalTerrain.value] = maps;
+      u.regionalWidth.value = width;
+    }
+    u.regionalMix.value = Math.min(1, u.regionalMix.value + THREE.MathUtils.clamp(delta, 0, .1) * 2);
+  });
+  return null;
+}
+
 /** The Earth below, at the angular size it has from the orbit's altitude, turning at orbital rate. */
-export function EarthBelow({ altitudeKm, periodMin, orbitClock }: { altitudeKm: number; periodMin: number; orbitClock?: { current: { vis: number } } }) {
+export function EarthBelow({ motion, centre }: { motion: OrbitalMotion; centre: THREE.Vector3 }) {
   const { gfx } = useGraphics();
   const tex = useEarthTextures(2048, true);
+  const maxWidth = useThree(s => s.gl.capabilities.maxTextureSize);
+  const width = gfx.earthRes === 8192 && maxWidth >= 4096 ? 4096 : gfx.earthRes >= 4096 ? 2048 : 1024;
   useEffect(() => () => tex.forEach(t => t.dispose()), [tex]);
-  const D = (catalog.physics.earth_radius_km + altitudeKm) * 1000;
   const Re = catalog.physics.earth_radius_km;
-  const radius = (D * Re) / (Re + altitudeKm);
-  const earthMat = useMemo(() => orbitalEarth(tex, SUN_DIR, Re, gfx.earthRes > 2048), [tex, Re, gfx.earthRes]);
+  const radius = Re * 1000;
+  const earthMat = useMemo(() => orbitalEarth(tex, motion.sun, Re, gfx.earthRes > 2048), [tex, Re, gfx.earthRes, motion]);
   earthMat.uniforms.earthRadius.value = radius;
   useEffect(() => () => earthMat.dispose(), [earthMat]);
   const shown = useCompiled(earthMat);
   const spin = useRef<THREE.Group>(null);
-  const previous = useRef<number | null>(null);
-  useFrame((_, dt) => {
-    if (!spin.current) return;
-    // Ground track in the builder, sidereal spin in orbit. Accumulating
-    // deltas keeps the same terrain in view when changing reference frames.
-    const now = orbitClock?.current.vis ?? null;
-    if (now == null) spin.current.rotation.x -= (Math.min(dt, 0.1) * 2 * Math.PI) / (periodMin * 60);
-    else if (previous.current != null) spin.current.rotateY((now - previous.current) * 2 * Math.PI / 86164);
-    previous.current = now;
+  useEffect(() => {
+    motion.ready = shown;
+    return () => { motion.ready = false; };
+  }, [motion, shown]);
+  useFrame(() => {
+    if (spin.current) spin.current.quaternion.copy(motion.earth);
+    earthMat.uniforms.sunDir.value.copy(motion.sun);
   });
   return (
-    <group ref={spin} position={[0, -D, 0]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
+    <group ref={spin} name="Orbital Earth" position={centre}>
       {shown && gfx.earthRes > 2048 && (
         <Suspense fallback={null}><FineMaps key={gfx.earthRes} material={earthMat} resolution={gfx.earthRes === 8192 ? 8192 : 4096}/></Suspense>
       )}
-      <mesh material={earthMat} scale={radius * 1.035} visible={shown}>
+      {shown && <Suspense fallback={null}><RegionalMaps key={width} material={earthMat} width={width} /></Suspense>}
+      <mesh renderOrder={-90} material={earthMat} scale={radius * 1.035} visible={shown}>
         <sphereGeometry args={[1, 64, 40]} />
       </mesh>
-    </group>
-  );
-}
-
-export function SunDisc() {
-  const glow = useGlowTexture();
-  const D = catalog.physics.earth_radius_km * 60000;
-  return (
-    <group position={SUN_DIR.clone().multiplyScalar(D)}>
-      <sprite scale={[D * 0.45, D * 0.45, 1]}>
-        <spriteMaterial map={glow} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} color={[2.5, 2.3, 2]} fog={false} />
-      </sprite>
     </group>
   );
 }
@@ -217,12 +230,41 @@ function AstronautPrim() {
  * Sun, earthshine and reflections. On high and ultra the sun casts shadows: its shadow camera
  * is fitted to the model (`size` = half its largest extent, `target` = its centre).
  */
-export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; target?: [number, number, number] }) {
+export function Lights({ size = 20, target = [0, 0, 0], motion, globe }: { size?: number; target?: [number, number, number]; motion: OrbitalMotion; globe: boolean }) {
   const { gfx } = useGraphics();
   const sun = useRef<THREE.DirectionalLight>(null);
+  const fill = useRef<THREE.HemisphereLight>(null);
+  const rim = useRef<THREE.DirectionalLight>(null);
+  const work = useRef<THREE.PointLight>(null);
+  const state = useMemo(() => ({
+    last: new THREE.Vector3(), since: 0,
+    day: new THREE.Color("#fff6e8"), low: new THREE.Color("#ff9563"),
+  }), []);
   const gl = useThree(s => s.gl);
   const [tx, ty, tz] = target;
   const r = Math.max(2, size * 1.25);
+  useFrame(({ scene }, dt) => {
+    const key = sun.current!;
+    key.position.copy(key.target.position).addScaledVector(motion.sun, 3 * r);
+    const daylight = THREE.MathUtils.smoothstep(motion.elevation, -.26, .36);
+    const sunset = 1 - THREE.MathUtils.smoothstep(motion.clearance, 0, .07);
+    key.color.copy(state.day).lerp(state.low, sunset);
+    key.intensity = 3.2 * motion.light * (1 - .52 * sunset);
+    fill.current!.intensity = .18 + daylight * .37;
+    rim.current!.intensity = (1 - motion.light) * 1.05;
+    // Soft maintenance light close to the bus, with inverse-square falloff.
+    work.current!.intensity = globe ? 0 : (1 - motion.light) * 7.5;
+    scene.environmentIntensity = .24 + .575 * motion.light + .185 * daylight;
+    // Shadow rendering is the expensive part. Reuse the last map for small
+    // changes in incidence and skip refreshes while the Sun is occulted.
+    state.since += dt;
+    if (!globe && gfx.shadows && motion.light > 0 && state.since > .075 &&
+        state.last.dot(motion.sun) < .999975) {
+      state.last.copy(motion.sun);
+      state.since = 0;
+      gl.shadowMap.needsUpdate = true;
+    }
+  });
   useEffect(() => {
     const l = sun.current;
     if (!l) return;
@@ -245,13 +287,15 @@ export function Lights({ size = 20, target = [0, 0, 0] }: { size?: number; targe
     <>
       <directionalLight
         ref={sun}
-        position={[tx + SUN_DIR.x * r * 3, ty + SUN_DIR.y * r * 3, tz + SUN_DIR.z * r * 3]}
+        name="Sunlight"
         intensity={3.2}
         color="#fff6e8"
         castShadow={gfx.shadows > 0}
       />
       {/* Earthshine from below (blue) and a faint fill so shadowed faces are not pure black. */}
-      <hemisphereLight args={["#0b0e18", "#3d6fb0", 0.55]} />
+      <hemisphereLight ref={fill} args={["#0b0e18", "#619cea", 0.55]} />
+      <directionalLight ref={rim} position={[5, 3, -2]} color="#a6c8ff" intensity={0} />
+      <pointLight ref={work} position={[tx + 2.4, ty + .4, tz + 2.1]} color="#ffce96" intensity={0} distance={10} />
       <ambientLight intensity={0.08} />
       <Reflections resolution={gfx.env} />
     </>

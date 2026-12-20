@@ -7,6 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { memo, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
+import { ServiceLamps } from "../components/hardware/ServiceLamps";
 import { FleetBeams } from "../components/hardware/FleetBeams";
 import { ShipLayer } from "../components/OrbitFlight";
 import type { Scenario } from "../engine/types";
@@ -40,8 +41,10 @@ export function Truss({ length, width, bay, odMm, look }: { length: number; widt
   const fit = useMat("truss", "aluminium");
   const geo = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 8), []);
   const nodeGeo = useMemo(() => new THREE.BoxGeometry(1, 1, 1), []);
-  const { mats, nodes, sleeves } = useMemo(() => {
+  const socketMat=useMat("truss",look==="carbon"?"satin":"steel");
+  const { mats, nodes, sleeves, sockets } = useMemo(() => {
     const out: THREE.Matrix4[] = [];
+    const sockets:THREE.Matrix4[]=[];
     const nodes: THREE.Matrix4[] = [];
     const h = width / 2;
     const n = Math.max(1, Math.round(length / bay));
@@ -51,6 +54,15 @@ export function Truss({ length, width, bay, odMm, look }: { length: number; widt
       const d = b.clone().sub(a);
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
       out.push(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(r, d.length(), r)));
+      // Each diagonal and batten plugs into an end fitting on the node.
+      if(r===rB){
+        const span=Math.min(6*r,d.length()*.13);
+        const dir=d.normalize();
+        for(const [end,sign] of [[a,1],[b,-1]] as const) {
+          sockets.push(new THREE.Matrix4().compose(end.clone().addScaledVector(dir,sign*span*.82),q,
+            new THREE.Vector3(r*1.41,span,r*1.41)));
+        }
+      }
     };
     const rL = odMm / 2000, rB = rL * 0.6;
     const y = (i: number) => length / 2 - i * step;
@@ -74,7 +86,7 @@ export function Truss({ length, width, bay, odMm, look }: { length: number; widt
         new THREE.Vector3(x,y(i),z),new THREE.Quaternion(),
         new THREE.Vector3(1.34*rL, Math.min(step*0.4,8*rL),1.34*rL)));
     }
-    return { mats: out, nodes, sleeves };
+    return { mats: out, nodes, sleeves, sockets };
   }, [length, width, bay, odMm]);
   const fill = (list: THREE.Matrix4[]) => (mesh: THREE.InstancedMesh | null) => {
     if (!mesh) return;
@@ -84,6 +96,7 @@ export function Truss({ length, width, bay, odMm, look }: { length: number; widt
   };
   return (
     <>
+      <instancedMesh name="Douille de liaison" key={"end"+sockets.length} ref={fill(sockets)} args={[geo,socketMat,sockets.length]}/>
       <instancedMesh name="Manchon" key={`s${sleeves.length}`} ref={fill(sleeves)} args={[geo, fit, sleeves.length]}/>
       <instancedMesh key={mats.length} ref={fill(mats)} args={[geo, m, mats.length]} />
       <instancedMesh key={`n${nodes.length}`} ref={fill(nodes)} args={[nodeGeo, fit, nodes.length]} />
@@ -141,9 +154,29 @@ export function Shell({ r, len, cutaway=true }: { r: number; len: number; cutawa
           <Ring r={r} />
         </group>
       ))}
+      {/* The belts are open on the same arc as the inspection cut. */}
+      {[-1,1].map(s=><group key={"belt"+s} position={[0,s*len*.303,0]}>
+        <Unit k="shell" look="steel" geoKey={"belt"+arc}
+          make={()=>new THREE.CylinderGeometry(1,1,1,64,1,true,Math.PI/4,arc)}
+          scale={[r+.034,Math.min(.18,len*.06),r+.034]}/>
+        <Unit k="shell" look="blueAnodised" geoKey={"belt"+arc}
+          make={()=>new THREE.CylinderGeometry(1,1,1,64,1,true,Math.PI/4,arc)}
+          scale={[r+.037,Math.min(.052,len*.02),r+.037]}/>
+      </group>)}
+      {/* Recessed circular service port in the uninterrupted side panel. */}
+      {len>r*.96 && <group position={[r-.015,0,0]} rotation={[0,0,-Math.PI/2]}>
+        <Cyl k="shell" look="steel" r={r*.39} h={r*.12} seg={40}/>
+        <Cyl k="shell" look="graphite" r={r*.34} h={r*.06} position={[0,r*.045,0]} seg={40}/>
+        <Cyl k="shell" look="satin" r={r*.29} h={r*.03} position={[0,r*.074,0]} seg={40}/>
+        <Cyl k="shell" look="anodised" r={r*.17} h={r*.018} position={[0,r*.094,0]} seg={24}/>
+        {Array.from({length:12},(_,i)=><group key={i} rotation={[0,i*Math.PI/6,0]}>
+          <Box k="shell" look={i%3===0?"blueAnodised":"aluminium"} size={[.057*r,.03*r,.048*r]} position={[0,r*.068,r*.36]}/>
+          <Box k="shell" look="steel" size={[.023*r,.014*r,.107*r]} position={[0,r*.095,r*.23]}/>
+        </group>)}
+      </group>}
       {/* Dished end bulkheads, as on pressurised modules. */}
       {[-1, 1].map((s) => (
-        <group key={`b${s}`} position={[0, (s * len) / 2, 0]} scale={[1, s < 0 ? 0.012 : 0.16, 1]}>
+        <group key={`b${s}`} position={[0, (s * len) / 2, 0]} rotation={[s < 0 ? Math.PI : 0, 0, 0]} scale={[1, s < 0 ? 0.012 : 0.16, 1]}>
           <Bulkhead r={r} />
         </group>
       ))}
@@ -151,20 +184,36 @@ export function Shell({ r, len, cutaway=true }: { r: number; len: number; cutawa
   );
 }
 export function Bulkhead({ r }: { r: number }) {
-  const m = useMat("shell", "mliSilver", [6, 2]);
-  return (
-    <mesh material={m}>
-      <sphereGeometry args={[r, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-    </mesh>
-  );
+  // The parent applies the polar flattening. Stiffeners follow the dome.
+  const m=useMat("shell","satin");
+  return <group>
+    <mesh material={m}><sphereGeometry args={[r,48,16,0,2*Math.PI,0,Math.PI/2]}/></mesh>
+    <Cyl k="shell" look="steel" r={r*.28} h={r*.055} position={[0,r*.978,0]} seg={40}/>
+    <Cyl k="shell" look="anodised" r={r*.224} h={r*.041} position={[0,r*1.004,0]} seg={40}/>
+    <Cyl k="shell" look="aluminium" r={r*.19} h={r*.037} position={[0,r*1.021,0]} seg={40}/>
+    {Array.from({length:12},(_,i)=><group key={i} rotation={[0,i*Math.PI/6,0]}>
+      <Unit k="shell" look="aluminium" geoKey="domeRib" make={()=>
+        new THREE.TorusGeometry(1,.012,5,12,Math.PI/2-.252)} scale={[r,r,r]}/>
+      <Cyl k="shell" look="steel" r={.014*r} h={.04*r} position={[0,1.017*r,.25*r]} seg={6}/>
+    </group>)}
+  </group>;
 }
+
 export function Ring({ r }: { r: number }) {
-  const m = useMat("shell", "aluminium");
-  return (
-    <mesh material={m}>
-      <torusGeometry args={[r, 0.08, 8, 48]} />
-    </mesh>
-  );
+  // Two machined lips on a web, with a circle of captive fasteners.
+  const wall=Math.min(.09,.065*r);
+  const lip=Math.min(.036,.024*r);
+  return <group>
+    <Unit k="shell" look="satin" geoKey={"frame"+r} make={()=>{
+      const profile=[[r-wall,-.079],[r+wall,-.079],[r+wall,-.053],[r+lip,-.053],
+        [r+lip,.053],[r+wall,.053],[r+wall,.079],[r-wall,.079],[r-wall,-.079]];
+      return new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),64).rotateX(Math.PI/2);
+    }} scale={[1,1,1]}/>
+    {Array.from({length:24},(_,i)=><group key={i} rotation={[0,0,i*Math.PI/12]}>
+      <Cyl k="shell" look="steel" r={wall*.31} h={.177} position={[r,0,0]} rotation={[Math.PI/2,0,0]} seg={6}/>
+      {i%3===0 && <Box k="shell" look="blueAnodised" size={[wall*.81,wall*1.2,.106]} position={[r+wall*.61,0,0]}/>}
+    </group>)}
+  </group>;
 }
 
 /**
@@ -555,7 +604,10 @@ export function Lines({ r, comX, width, installed=r.modules.length }: { r: Assem
               <group key={j} position={[0,y0+(y1-y0)*(j+0.5)/Math.ceil(Math.abs(y1-y0)/4),0]}>
                 {s.heat_kw>0.5 && <>
                   <Box k="lines" look="aluminium" size={[0.34,0.06,0.36+pitch]} position={[h+0.11,0,-h+pitch/2-0.1]}/>
-                  {[0,pitch].map(z => <Cyl key={z} k="lines" look="steel" r={rp+0.014} h={0.1} position={[h,0,-h+z]}/>)}
+                  {[0,pitch].map(z => <group key={z} position={[h,0,-h+z]}>
+                    <Cyl k="lines" look="steel" r={rp+.014} h={.14}/>
+                    <Cyl k="lines" look="satin" r={rp+.021} h={.084} seg={8}/>
+                  </group>)}
                 </>}
                 {s.power_kw>0.5 && <>
                   <Rod k="lines" look="steel" a={[-width/2,0,-width/2]} b={[-h,0,-h]} r={0.045}/>
@@ -692,6 +744,8 @@ export function TrussBody({ a, r, cutaway=false, installed=r.modules.length, ada
   return (
     <group ref={root}>
       {cutaway && showEva && <Astronaut position={[truss.width_m/2,coreYOf(r),truss.width_m/2]}/>}
+      <ServiceLamps x={truss.width_m/2+.065} y={r.length_m/2} z={truss.width_m/2+.065}
+        offset={comX-r.length_m/2} rows={Math.min(32, Math.max(2, 1 + Math.round(r.length_m/truss.bay_m)))} />
       {/* truss coordinate s maps to y = comX - s, so its middle sits at comX - L/2 */}
       <Hov k="truss" extra={`${truss.name} · ${fmt(r.length_m, 0)} m · ${mass(r.mass.truss)}`} position={[0, comX - r.length_m / 2, 0]}>
         <Spine length={r.length_m} width={truss.width_m} bay={truss.bay_m} odMm={truss.longeron_od_mm} look={truss.id === "iss_its" ? "aluminium" : "carbon"} />
@@ -815,8 +869,8 @@ export default function Station3D({ a, r, more = NO_MORE, pitch = 0, hover, onHo
             {caption ?? <>
             <b>{tr("Real size.", "Taille réelle.")}</b>{" "}
             {inertial
-              ? tr("The truss lies along the track; sun from the right, Earth below.", "La poutre est dans le sens de la marche ; soleil à droite, Terre en dessous.")
-              : tr("The truss hangs towards the Earth (gravity gradient); sun from the right.", "La poutre pend vers la Terre (gradient de gravité) ; soleil à droite.")}
+              ? tr("The truss lies along the track, Earth below.", "La poutre suit la trajectoire, la Terre est en dessous.")
+              : tr("The truss hangs towards the Earth (gravity gradient).", "La poutre pointe vers la Terre par gradient de gravité.")}
             <div className="muted">{tr("Power and radiator segments are bolted on the truss, their wings on masts; compute, core and laser modules dock beside it. Editing keeps your view.", "Les segments d'énergie et de radiateurs sont boulonnés sur la poutre, leurs ailes sur des mâts ; les modules de calcul, cœur et laser s'amarrent à côté. Modifier garde votre vue.")}</div>
             </>}
           </div>

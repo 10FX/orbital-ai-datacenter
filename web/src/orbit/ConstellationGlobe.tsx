@@ -2,19 +2,19 @@
 // plus live links between groups whenever their closest nodes are within range.
 import { useFrame, useThree } from "@react-three/fiber";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { fleetLinkPairs, pulseInterval } from "../engine/optical";
 import { visibleLink } from "../engine/visibility";
 import { anchorIndex } from "../components/hardware/sightlines";
 import { catalog } from "../engine/catalog";
 import { slotPosition, type OrbitalSlot } from "../engine/orbit";
-import { Fleet, OrbitLines, SUN, packetMaterial } from "../components/GlobeView";
+import { Fleet, OrbitLines, packetMaterial } from "../components/GlobeView";
 import type { ScenarioResult } from "../engine/scenario";
 import { groupIsl, groupSlots, pairRangeKm, spareTerminals, thin, type OrbitGroup } from "./constellation";
 import { SatelliteHardware } from "../components/hardware/Satellite";
 import { StationCells } from "../components/hardware/Station";
-import { SUN_DIR } from "../components/hardware/scene";
+import { MotionContext } from "../components/orbitalMotion";
 import { KitProvider, useKit } from "../components/hardware/kit";
 import { HoverProvider, type HoverApi } from "../components/hardware/parts";
 import { canPreload, smallDevice } from "../components/preload";
@@ -102,9 +102,10 @@ export interface MissionClock {
 
 /** On screen the orbits never run faster than x600 (beyond, they would strobe); the mission age runs at the chosen speed. */
 const VIS_MAX = 600;
-function Clock({ clock, timeRef, cap = VIS_MAX }: { clock: React.MutableRefObject<MissionClock>; timeRef: React.MutableRefObject<number>; cap?: number }) {
+function Clock({ clock, timeRef, epoch, cap = VIS_MAX }: { epoch: number; clock: React.MutableRefObject<MissionClock>; timeRef: React.MutableRefObject<number>; cap?: number }) {
   useFrame((_, dt) => {
     const c = clock.current;
+    timeRef.current = c.vis + epoch;
     if (!c.playing || cap === 0) return;
     const d = Math.min(dt, 0.1);
     c.vis += d * Math.min(c.speed, cap);
@@ -114,7 +115,7 @@ function Clock({ clock, timeRef, cap = VIS_MAX }: { clock: React.MutableRefObjec
       c.playing = false;
       c.onEnd?.();
     }
-    timeRef.current = c.vis;
+    timeRef.current = c.vis + epoch;
   }, -3);
   return null;
 }
@@ -145,12 +146,12 @@ function makeSatGeometry() {
   return merged;
 }
 
-function FleetModels({ count, posRef, spanR, orbitRadius, skipFirst = false }: { count: number; orbitRadius: number; posRef: React.MutableRefObject<Float32Array | null>; spanR: number; skipFirst?: boolean }) {
+function FleetModels({ count, posRef, spanR, orbitRadius, sunlight, skipFirst = false }: { sunlight: THREE.Vector3; count: number; orbitRadius: number; posRef: React.MutableRefObject<Float32Array | null>; spanR: number; skipFirst?: boolean }) {
   const geo = useMemo(makeSatGeometry, []);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.45 }), []);
   const mesh = useRef<THREE.InstancedMesh>(null);
   const camera = useThree((st) => st.camera);
-  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN), []);
+  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), sunlight), [sunlight]);
   const m = useMemo(() => new THREE.Matrix4(), []);
   const p = useMemo(() => new THREE.Vector3(), []);
   const sc = useMemo(() => new THREE.Vector3(), []);
@@ -183,20 +184,15 @@ function FleetModels({ count, posRef, spanR, orbitRadius, skipFirst = false }: {
  */
 const FollowedStation = lazy(() => import("./FollowedStation"));
 
-function FollowedHardware({ visible, position, scenario, assembly, result }: { assembly?: OrbitGroup["scenario"]; visible: boolean; position: THREE.Vector3; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
+function FollowedHardware({ visible, position, scenario, assembly, result, slot }: { slot: OrbitalSlot; assembly?: OrbitGroup["scenario"]; visible: boolean; position: THREE.Vector3; scenario: OrbitGroup["scenario"]; result: ScenarioResult }) {
   const g = useRef<THREE.Group>(null);
   const kit = useKit(null);
   const station = scenario.node.type === "station";
-  // Model frame: +Y away from the Earth, the sun along SUN_DIR.
-  const local = useMemo(() => {
-    const y = new THREE.Vector3(0, 1, 0);
-    const z = new THREE.Vector3().crossVectors(SUN_DIR, y).normalize();
-    const x = new THREE.Vector3().crossVectors(y, z);
-    return new THREE.Matrix4().makeBasis(x, y, z).invert();
-  }, []);
+  // Same local axes as the builder, even when crossing the terminator.
+  const normal = useMemo(() => new THREE.Vector3(...slotPosition(slot, 0, catalog))
+    .cross(new THREE.Vector3(...slotPosition(slot, 1, catalog))).normalize(), [slot]);
   const m = useMemo(() => new THREE.Matrix4(), []);
   const up = useMemo(() => new THREE.Vector3(), []);
-  const ax = useMemo(() => new THREE.Vector3(), []);
   const az = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     const o = g.current;
@@ -204,11 +200,8 @@ function FollowedHardware({ visible, position, scenario, assembly, result }: { a
     // Keep the camera and model on the same double precision track.
     o.position.copy(position);
     up.copy(o.position).normalize();
-    az.crossVectors(SUN, up);
-    if (az.lengthSq() < 1e-8) az.set(0, 0, 1);
-    az.normalize();
-    ax.crossVectors(up, az);
-    m.makeBasis(ax, up, az).multiply(local);
+    az.crossVectors(normal, up).normalize();
+    m.makeBasis(normal, up, az);
     o.quaternion.setFromRotationMatrix(m);
   });
   const body = useMemo(
@@ -238,22 +231,16 @@ export interface OrbitScene {
   looks: FleetLook[];
 }
 
-// Map the first node to the builder origin, velocity along +Z and zenith along +Y.
-function localFrame(slot?: OrbitalSlot) {
-  if (!slot) return new THREE.Quaternion();
-  const y = new THREE.Vector3(...slotPosition(slot, 0, catalog)).normalize();
-  const x = y.clone().cross(new THREE.Vector3(...slotPosition(slot, 1, catalog))).normalize();
-  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y))).invert();
-}
-
 export default function ConstellationGlobe({ groups, results, clock, looks, focus, centre, radius, tracked, switching }: OrbitScene & {
   centre: THREE.Vector3; radius: number; tracked: React.MutableRefObject<THREE.Vector3>; switching: boolean;
 }) {
-  const timeRef = useRef(clock.current.vis);
+  const motion = useContext(MotionContext)!;
   const slots = useMemo(() => groups.map((g) => groupSlots(g).slice(0, MAX_PER_GROUP)), [groups]);
   const linkPairs = useMemo(() => groups.map((g, i) => fleetLinkPairs(g.scenario, slots[i].length)), [groups, slots]);
   const posRefs = useMemo(() => groups.map(() => ({ current: null as Float32Array | null })), [groups]);
-  const [frame] = useState(() => localFrame(slots[0]?.[anchorIndex(groups[0].scenario)]));
+  const anchor = slots[0]?.[anchorIndex(groups[0].scenario)] ?? slots[0]?.[0];
+  const { frame, epoch, sunlight } = useMemo(() => motion.projection(anchor), [motion, anchor]);
+  const timeRef = useRef(clock.current.vis + epoch);
   const position = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     const slot = focus != null ? slots[focus]?.[0] : null;
@@ -283,7 +270,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
   const shown = useMemo(() => slots.map((s, i) => (looks[i]?.alive === false ? NONE : s)), [slots, looks]);
   return (
     <group quaternion={frame}>
-      <Clock clock={clock} timeRef={timeRef} cap={switching ? 0 : following ? 12 : VIS_MAX} />
+      <Clock clock={clock} timeRef={timeRef} epoch={epoch} cap={switching ? 0 : following ? 90 : VIS_MAX} />
       {groups.map((g, i) => {
         const r = results[i];
         const bw = r?.limits.find((l) => l.id === "isl_bandwidth");
@@ -295,7 +282,7 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
             <OrbitLines slots={slots[i]} color={g.color} />
             <Fleet
               key={shown[i].length ? "on" : "off"}
-              slots={shown[i]}
+              slots={shown[i]} sunlight={sunlight}
               gbps={groupIsl(g).gbps}
               rangeKm={groupIsl(g).range_km}
               hideFirst={following && focus === i}
@@ -309,8 +296,8 @@ export default function ConstellationGlobe({ groups, results, clock, looks, focu
               tint={warn ? [1.9, 1.05, 0.25] : tintOf(g.color)}
               posOut={posRefs[i]}
             />
-            {shown[i].length ? <FleetModels orbitRadius={shown[i][0].radiusKm / R} count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} skipFirst={following && focus === i} /> : null}
-            {(selected ?? cached) === g.key && shown[i].length && r ? <FollowedHardware visible={focus === i} position={position} assembly={g.assembly} scenario={g.scenario} result={r} /> : null}
+            {shown[i].length ? <FleetModels sunlight={sunlight} orbitRadius={shown[i][0].radiusKm / R} count={shown[i].length} posRef={posRefs[i]} spanR={spanR[i]} skipFirst={following && focus === i} /> : null}
+            {(selected ?? cached) === g.key && shown[i].length && r ? <FollowedHardware slot={shown[i][0]} visible={focus === i} position={position} assembly={g.assembly} scenario={g.scenario} result={r} /> : null}
           </group>
         );
       })}

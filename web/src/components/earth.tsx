@@ -23,6 +23,23 @@ const HD = (n: number) => [`${BASE}textures/earth_day_${n}.webp`, `${BASE}textur
 const bitmapOptions = (loader: THREE.ImageBitmapLoader) =>
   loader.setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
 
+/** Regional close-up maps use the same colour space and dimensions as the
+ * packed Earth maps, with a much smaller geographic footprint per texel. */
+export function useRegionalMaps(width: number) {
+  const bitmaps = useLoader(THREE.ImageBitmapLoader, [
+    `${BASE}textures/med_day_${width}.webp`,
+    `${BASE}textures/med_relief_${width}.webp`,
+  ], bitmapOptions) as ImageBitmap[];
+  return useMemo(() => bitmaps.map((bitmap, i) => {
+    const texture = new THREE.Texture(bitmap);
+    texture.colorSpace = i === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+  }), [bitmaps]);
+}
+
 export function preloadEarth(n: 2048 | 4096 | 8192) {
   // Same cache key as useEarthTextures. Decoding runs off the main thread.
   useLoader.preload(THREE.ImageBitmapLoader, HD(n), bitmapOptions);
@@ -56,6 +73,7 @@ export function useEarthTextures(res: 2048 | 4096 | 8192 = 2048, nasa2048 = fals
   day.colorSpace = THREE.SRGBColorSpace;
   night.colorSpace = THREE.SRGBColorSpace;
   for (const t of tex) {
+    t.wrapS = THREE.RepeatWrapping;
     t.anisotropy = n > 2048 ? 16 : 4;
     t.userData.res = n;
   }

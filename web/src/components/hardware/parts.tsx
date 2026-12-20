@@ -444,6 +444,16 @@ export function SolarWing({ length, width, extra }: { length: number; width: num
         <Rod k="solar" look="aluminium" a={[-0.02,s*by,0.31]} b={[-0.02,s*by,0.52]} r={boomR+0.015}/>
         <Box k="solar" look="gold" size={[0.04,0.1,0.1]} position={[0.014,s*(hw-0.045),0.36]}/>
       </group>)}
+      {/* The tip beam clamps the deployment harness and closes the gap to the film. */}
+      <Box k="solar" look="blanketTape" size={[0.018,width,0.12]} position={[0,0,length+.376]}/>
+      <Box k="solar" look="harnessOrange" size={[0.018,width,Math.min(.13,length*.04)]} position={[.007,0,.393]}/>
+      {[-1,1].map(s=><group key={"pivot"+s}>
+        <Cyl k="solar" look="anodised" r={.112} h={.04} position={[-.04,s*(by+.14),.12]}/>
+        <Cyl k="solar" look="satin" r={.064} h={.047} position={[-.04,s*(by+.151),.12]}/>
+        <Box k="solar" look="graphite" size={[.035,.13,.12]} position={[.095,s*by,.12]}/>
+        <Rod k="solar" look="steel" a={[-.2,0,.12]} b={[-.036,s*by,.18]} r={.035}/>
+        <Cyl k="solar" look="gold" r={.06} h={.032} position={[0,s*(by+.11),length+.44]}/>
+      </group>)}
       {/* flat copper harness along both edges, carrying each string's current to the root */}
       {[-1, 1].map((s) => (
         <Box key={`h${s}`} k="solar" look="solarBusbar" size={[0.012, 0.07, length]} position={[0.01, s * (hw - 0.035), z]} />
@@ -461,7 +471,7 @@ export function SolarWing({ length, width, extra }: { length: number; width: num
         return [-1, 1].map((s) => <Rod key={`c${i}${s}`} k="solar" look="steel" a={[0, s * (hw - 0.01), zz]} b={[-0.02, s * (by - boomR), zz]} r={0.004} />);
       })}
       {/* tip spreader bar, root canister (the rolled-up blanket's drum) and its mount */}
-      <Rod k="solar" look="aluminium" a={[0, -by - 0.1, length + 0.45]} b={[0, by + 0.1, length + 0.45]} r={0.05} />
+      <Rod k="solar" look="aluminium" a={[0, -by - 0.1, length + 0.44]} b={[0, by + 0.1, length + 0.44]} r={0.05} />
       <Rod k="solar" look="mliSilver" a={[-0.05, -hw - 0.05, 0.22]} b={[-0.05, hw + 0.05, 0.22]} r={0.13} />
       <Box k="solar" look="aluminium" size={[0.12, width + 0.3, 0.12]} position={[-0.2, 0, 0.12]} />
       <Box k="solar" look="harness" size={[0.04, width * 0.9, 0.03]} position={[-0.2, 0, 0.2]} />
@@ -486,17 +496,35 @@ function SadaPrim({ r = 0.22 }: { r?: number }) {
   );
 }
 
-/** PMAD units: finned boxes of power converters. */
+// Shared geometry for card frames on the avionics wall and the power pallet.
+function CardFrame({size,power=false}:{size:V3;power?:boolean}){
+  const [w,h,d]=size, k=power?"pmad":"avionics";
+  const count=Math.max(3,Math.min(10,Math.round(w/.094)));
+  const step=w*.92/count;
+  return <>
+    <Box k={k} look="graphite" size={[w*.976,h*.94,d*.95]}/>
+    {Array.from({length:count},(_,i)=>
+      <group key={i} position={[(i-(count-1)/2)*step,0,0]}>
+        <Box k={k} look={i%2?"satin":"aluminium"} size={[step*.97,h*.97,d*.985]}/>
+        <Plane k={k} look={power?"distCard":"obcCard"} size={[step*.91,h*.875]} position={[0,0,d*.494]}/>
+        <Box k={k} look="steel" size={[step*.7,h*.024,d*.73]} position={[0,h*.49,0]}/>
+      </group>)}
+    {[-1,1].map(s=><group key={s}>
+      <Box k={k} look="satin" size={[w*.043,h,d]} position={[s*w*.48,0,0]}/>
+      <Box k={k} look="aluminium" size={[w+.018,.021,d]} position={[0,s*(h/2-.01),0]}/>
+      {[-1,1].map(t=><Cyl key={t} k={k} look="steel" r={.009} h={d+.012}
+        rotation={[Math.PI/2,0,0]} position={[s*w*.477,t*h*.438,0]} seg={6}/>)}
+    </group>)}
+  </>;
+}
+
+/** PMAD electronics with power terminals on the original cable axes. */
 export function PowerBox({ size, extra }: { size: V3; extra: string }) {
-  const fins = Math.max(3, Math.round(size[0] / 0.06));
   return (
     <Hov k="pmad" extra={extra}>
-      <Box k="pmad" look="anodised" size={size} />
-      {Array.from({ length: fins }, (_, i) => (
-        <Box key={i} k="pmad" look="darkMetal" size={[0.006, size[1] * 0.9, 0.04]} position={[(i / (fins - 1) - 0.5) * size[0] * 0.9, 0, size[2] / 2 + 0.02]} />
-      ))}
+      <CardFrame size={size} power/>
       {[-1,1].map(s => <group key={s}>
-        <Box k="pmad" look="aluminium" size={[size[0]+0.02,0.028,size[2]]} position={[0,s*size[1]*0.47,0]}/>
+        <Box k="pmad" look={s>0?"hotRed":"coldBlue"} size={[.096,.012,.09]} position={[s*size[0]*.3,size[1]/2+.005,0]}/>
         <Cyl k="pmad" look="steel" r={0.041} h={0.055} position={[s*size[0]*0.3,size[1]/2+0.02,0]} seg={8}/>
         <Cyl k="pmad" look="darkMetal" r={0.03} h={0.012} position={[s*size[0]*0.3,size[1]/2+0.05,0]}/>
       </group>)}
@@ -549,7 +577,12 @@ export function RadiatorWing({ length, width, extra }: { length: number; width: 
   const panelGeo = useMemo(() => {
     const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
     const face = box(width, ph, 0.035, 0, 0, 0);
-    const rails = mergeGeometries([-1, 1].map((s) => box(0.035, ph, 0.05, s * (hw + 0.0175), 0, 0)));
+    const rails = mergeGeometries([-1,1].flatMap(s=>[
+      box(.035,ph,.05,s*(hw+.0175),0,0),
+      box(width,.044,.055,0,s*(ph/2-.022),0),
+      box(.047,ph,.066,s*hw*.45,0,-.048),
+      ...[-.32,0,.32].map(f=>box(.16,.058,.072,s*(hw+.018),ph*f,.024)),
+    ]));
     const fittings = mergeGeometries([
       ...[-1,1].flatMap(s => [
         new THREE.CylinderGeometry(0.054,0.054,0.23,12).rotateZ(Math.PI/2).translate(s*(hw-0.25),-seg/2,-0.01),
@@ -640,11 +673,15 @@ function PumpPackagePrim({ extra }: { extra: string }) {
 /** Hall thruster: magnetic circuit, boron-nitride channel, centre pole, cathode. Fires along +Y. */
 export function HallThruster({ extra, firing = true }: { extra: string; firing?: boolean }) {
   const plume = useMat("propulsion", "plume");
+  const discharge = useMat("propulsion", "discharge");
   return (
     <>
       <Model name="hall" extra={{ propulsion: extra }} fallback={<HallPrim extra={extra} />} />
       {firing ? (
         <Hov k="propulsion" extra={extra}>
+          <mesh material={discharge} position={[0,.0055,0]} rotation={[-Math.PI/2,0,0]}>
+            <ringGeometry args={[.076,.124,48]}/>
+          </mesh>
           {/* Ion beam: widens from the channel and fades out (alpha falloff along the beam). */}
           <mesh position={[0, 0.6, 0]} material={plume}>
             <cylinderGeometry args={[0.42, 0.125, 1.2, 32, 1, true]} />
@@ -679,7 +716,7 @@ function HallPrim({ extra }: { extra: string }) {
 
 /** Carbon-overwrapped argon tank lying along X. */
 export function Copv({ d, l, extra }: { d: number; l: number; extra: string }) {
-  const m = useMat("propellant", "carbon");
+  const m = useMat("propellant", "winding",[2,Math.max(1,Math.round(l/d))]);
   const r = d / 2;
   return (
     <Hov k="propellant" extra={extra}>
@@ -692,6 +729,10 @@ export function Copv({ d, l, extra }: { d: number; l: number; extra: string }) {
         </Shape>
       ))}
       {[-1,1].map(sign => <group key={sign}>
+        <Cyl k="propellant" look="anodised" r={d*.167} h={d*.084} position={[sign*(l/2-.033*d),0,0]} rotation={[0,0,Math.PI/2]}/>
+        <Cyl k="propellant" look="gold" r={d*.111} h={.014} position={[sign*(l/2+.011),0,0]} rotation={[0,0,Math.PI/2]}/>
+        {[-1,1].map(edge=><Cyl key={edge} k="propellant" look="satin" r={d*.047} h={d*.070} seg={8}
+          position={[sign*Math.max(.05,(l-d)*.35),0,edge*(r+.012)]} rotation={[Math.PI/2,0,0]}/>)}
         <Cyl k="propellant" look="aluminium" r={Math.min(0.085,d*0.19)} h={0.075} position={[sign*(l/2-0.014),0,0]} rotation={[0,0,Math.PI/2]}/>
         <Box k="propellant" look="anodised" size={[0.09,0.085,d*0.62]} position={[sign*Math.max(0.05,(l-d)*0.35),r+0.038,0]}/>
       </group>)}
@@ -794,8 +835,9 @@ function GyroPrim({ kind, extra }: { kind: "cmg" | "wheel" | "small"; extra: str
 export function Avionics({ size, extra }: { size: V3; extra: string }) {
   return (
     <Hov k="avionics" extra={extra}>
-      <Box k="avionics" look="mli" size={size} />
-      {[-1,1].map(s => <Box key={s} k="avionics" look="aluminium" size={[size[0]+0.02,0.025,size[2]+0.02]} position={[0,s*size[1]/2,0]}/>)}
+      <CardFrame size={size} />
+      <Box k="avionics" look="graphite" size={[size[0]*.89,.025,size[2]*.74]} position={[0,size[1]/2+.013,0]}/>
+      {[-1,1].map(s=><Box key={s} k="avionics" look="gold" size={[.026,.018,size[2]*.93]} position={[s*size[0]*.42,size[1]/2+.012,0]}/>)}
       {[-1, 0, 1].map((i) => (
         <group key={i} position={[i * size[0] * 0.3, size[1] / 2, 0]} rotation={[0.4 * i, 0, 0.35]}>
           <Cyl k="avionics" look="darkMetal" r={0.05} h={0.12} position={[0, 0.06, 0]} />
@@ -815,7 +857,7 @@ export function Dish({ d, extra }: { d: number; extra: string }) {
 }
 
 function DishPrim({ d, extra }: { d: number; extra: string }) {
-  const m = useMat("downlink", "whitePaint");
+  const m = useMat("downlink", "graphite");
   const geo = useMemo(() => {
     const R = d / 2, f = d * 0.4;
     const pts = Array.from({ length: 16 }, (_, i) => {
@@ -829,7 +871,11 @@ function DishPrim({ d, extra }: { d: number; extra: string }) {
       <Cyl k="downlink" look="aluminium" r={0.04} h={0.5} position={[0, -0.25, 0]} />
       <Cyl k="downlink" look="steel" r={0.061} h={d*0.18} position={[0,-0.5-d*0.09,0]}/>
       <mesh geometry={geo} position={[0, -0.5 - d * 0.18, 0]} rotation={[Math.PI, 0, 0]} material={m} />
-      <Rod k="downlink" look="aluminium" a={[0, -0.5 - d * 0.18, 0]} b={[0, -0.5 - d * 0.18 - d * 0.4, 0]} r={0.015} />
+      {Array.from({length:6},(_,i)=>{
+        const a=i*Math.PI/3;
+        return <Rod key={i} k="downlink" look="graphite" r={.011}
+          a={[Math.cos(a)*d*.48,-.5-d*.324,Math.sin(a)*d*.48]} b={[0,-.5-d*.58,0]}/>;
+      })}
       <Cyl k="downlink" look="gold" r={0.04} h={0.08} position={[0, -0.5 - d * 0.18 - d * 0.4, 0]} />
     </Hov>
   );

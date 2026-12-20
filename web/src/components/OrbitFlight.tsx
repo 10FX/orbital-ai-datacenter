@@ -1,11 +1,13 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Stars } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { createContext, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { catalog } from "../engine/catalog";
-import { useGraphics } from "./graphics";
-import { EarthBelow, Lights, SunDisc } from "./hardware/scene";
+import OrbitalSky from "./OrbitalSky";
+import { MotionContext, OrbitalMotion } from "./orbitalMotion";
+import type { OrbitInfo } from "../engine/orbit";
+import { EarthBelow, Lights } from "./hardware/scene";
 import { NAV_BUTTONS } from "./KeyFly";
 import Effects from "./Effects";
 import { assemblyView } from "../orbit/assemblyView";
@@ -41,7 +43,7 @@ export function OrbitLayer(props: OrbitScene & { children: ReactNode }) {
 }
 
 type StageProps = {
-  globe: boolean; switching: boolean; onArrive: () => void; altitude: number; period: number;
+  globe: boolean; switching: boolean; onArrive: () => void; orbitInfo: OrbitInfo;
 };
 export function FlightStage({ children, orbitPage, ...props }: StageProps & { children: ReactNode; orbitPage?: ReactNode }) {
   const [ship, setShip] = useState<Ship | null>(null);
@@ -59,26 +61,55 @@ export function FlightStage({ children, orbitPage, ...props }: StageProps & { ch
   }, []);
   const [hud, setHud] = useState<HTMLDivElement | null>(null);
   const ports = useMemo(() => ({ ship: setShip, orbit: setOrbit, hud }), [hud]);
-  const { gfx } = useGraphics();
-  const centre = useMemo(() => new THREE.Vector3(0, -RADIUS - props.altitude * 1000, 0), [props.altitude]);
+  const [motion] = useState(() => new OrbitalMotion(props.orbitInfo,
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 90));
+  const activeOrbit = (props.globe && orbit?.results[0]?.sat.orbit) || props.orbitInfo;
+  useLayoutEffect(() => motion.configure(activeOrbit), [motion, activeOrbit]);
+  const centre = useMemo(() => new THREE.Vector3(0, -props.orbitInfo.radius_km * 1000, 0), [props.orbitInfo.radius_km]);
+  const tracked = useRef(new THREE.Vector3());
   return (
-    <PortsContext.Provider value={ports}>
-      <div ref={stage} className={`lab-stage ${props.globe ? "orbit-stage" : "station-stage"}`}>
-        <Canvas frameloop={visible || props.switching ? "always" : "never"} camera={{ fov: 43, near: 0.01, far: 140 * RADIUS, position: [40, 25, 40] }}
-          shadows gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
-          <Lights size={ship?.size} target={ship?.target} />
-          <Stars key={gfx.stars} radius={90 * RADIUS} depth={30 * RADIUS} count={Math.round(4600 * gfx.stars)} factor={3.2 * RADIUS} saturation={0.2} fade />
-          <SunDisc />
-          <Suspense fallback={null}><EarthBelow altitudeKm={props.altitude} periodMin={props.period} orbitClock={props.globe ? orbit?.clock : undefined} /></Suspense>
-          <Navigation {...props} centre={centre} ship={ship} orbit={orbit ?? (props.switching ? previous.current : null)} />
-          <Effects bloom={0.9} threshold={0.88} />
-        </Canvas>
-        <div className="orbit-hud" ref={setHud} />
-        <div className="ship-hud" hidden={props.globe}>{children}</div>
-      </div>
-      {orbitPage}
-    </PortsContext.Provider>
+    <MotionContext.Provider value={motion}>
+      <PortsContext.Provider value={ports}>
+        <div ref={stage} className={`lab-stage ${props.globe ? "orbit-stage" : "station-stage"}`}>
+          <Canvas frameloop={visible || props.switching ? "always" : "never"} camera={{ fov: 43, near: 0.01, far: 140 * RADIUS, position: [40, 25, 40] }}
+            shadows gl={{ antialias: false, powerPreference: "high-performance", logarithmicDepthBuffer: true }} style={{ background: "#000" }}>
+            <MotionContext.Provider value={motion}>
+              <PassClock motion={motion} active={!!ship && !props.globe && !props.switching}
+                orbit={props.globe && !props.switching ? orbit : null} tracked={tracked} centre={centre} />
+              <Lights size={ship?.size} target={ship?.target} motion={motion} globe={props.globe && !props.switching} />
+              <OrbitalSky motion={motion} centre={centre} radius={RADIUS} />
+              <Suspense fallback={null}><EarthBelow motion={motion} centre={centre} /></Suspense>
+              <Navigation {...props} centre={centre} ship={ship} orbit={orbit ?? (props.switching ? previous.current : null)} tracked={tracked} />
+            </MotionContext.Provider>
+            <Effects bloom={0.9} threshold={0.88} />
+          </Canvas>
+          <div className="orbit-hud" ref={setHud} />
+          <div className="ship-hud" hidden={props.globe}>{children}</div>
+        </div>
+        {orbitPage}
+      </PortsContext.Provider>
+    </MotionContext.Provider>
   );
+}
+
+type Tracked = React.MutableRefObject<THREE.Vector3>;
+
+function PassClock({ motion, active, orbit, tracked, centre }: {
+  motion: OrbitalMotion; active: boolean; orbit: OrbitScene | null; tracked: Tracked; centre: THREE.Vector3;
+}) {
+  useFrame((_, dt) => {
+    motion.tick(dt, active, orbit?.clock.current.vis);
+    if (orbit?.focus != null) {
+      const up = motion.radial.subVectors(tracked.current, centre);
+      motion.illuminate(up.normalize(), tracked.current.distanceTo(centre) / 1000);
+    } else if (orbit) {
+      // The global light illuminates all spacecraft. The node shader
+      // evaluates the individual eclipses for this distant view.
+      motion.light = 1;
+      motion.clearance = motion.elevation = 1;
+    }
+  }, -1.5);
+  return null;
 }
 
 type Pose = { eye: THREE.Vector3; target: THREE.Vector3 };
@@ -114,13 +145,13 @@ function flightPose(out: Pose, close: Pose, far: Pose, centre: THREE.Vector3, t:
   out.target.copy(centre).addScaledVector(normal, height * (1 - world));
 }
 
-function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StageProps & {
-  ship: Ship | null; centre: THREE.Vector3; orbit: OrbitScene | null;
+function Navigation({ ship, centre, globe, orbit, switching, onArrive, tracked }: StageProps & {
+  ship: Ship | null; centre: THREE.Vector3; orbit: OrbitScene | null; tracked: Tracked;
 }) {
   const minimum = useMemo(() => RADIUS + 120000 + Math.max(0, ...(orbit?.groups.map(g => g.scenario.satellite.altitude_km * 1000) ?? [])), [orbit?.groups]);
   const hardware = useRef<THREE.Group>(null);
   const fleet = useRef<THREE.Group>(null);
-  const tracked = useRef(new THREE.Vector3());
+  const motion = useContext(MotionContext)!;
   const closeKey = globe && orbit?.focus != null ? orbit.groups[orbit.focus]?.key : null;
   const design = globe && orbit?.focus != null ? orbit.groups[orbit.focus]?.assembly : undefined;
   const trussSpan = useMemo(() => design ? assemblyView(design).span : undefined,[design]);
@@ -134,8 +165,9 @@ function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StagePr
     prev: new THREE.Vector3(), eyeDir: new THREE.Vector3(), ready: false,
   }), []);
   useFrame(({ camera, controls, gl }, delta) => {
-    const ctl = controls as unknown as { target: THREE.Vector3; enabled: boolean; minDistance: number; maxDistance: number; update: () => void } | null;
+    const ctl = controls as unknown as { target: THREE.Vector3; autoRotate: boolean; enabled: boolean; minDistance: number; maxDistance: number; update: () => void } | null;
     if (!ctl || (!globe && !ship)) return;
+    ctl.autoRotate = !!ship?.spin && !globe && !switching && motion.speed > 0;
     const s = state;
     if (ship && ship.reset !== s.reset) {
       s.ship.target.fromArray(ship.target ?? [0, 0, 0]);
@@ -208,7 +240,7 @@ function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StagePr
     const show = !!ship && (mode === "ship" || moving) && camera.position.length() < ship.size * 240 + 200;
     // The local shadow frustum only covers the builder. Keep the existing
     // shadow map allocated during travel, without rendering it at globe scale.
-    // Camera motion alone does not move the hardware relative to the sun.
+    // Lights refreshes local shadows as the simulated Sun moves.
     gl.shadowMap.autoUpdate = false;
     if (show && (entering || !hardware.current?.visible)) gl.shadowMap.needsUpdate = true;
     if (hardware.current) {
@@ -220,7 +252,7 @@ function Navigation({ ship, centre, globe, orbit, switching, onArrive }: StagePr
   return (
     <>
       <OrbitControls makeDefault enableDamping zoomToCursor={!globe} enablePan={!globe} mouseButtons={NAV_BUTTONS}
-        autoRotate={!globe && !switching && ship?.spin} autoRotateSpeed={0.36} onStart={ship?.onStart} />
+        autoRotateSpeed={0.36} onStart={ship?.onStart} />
       <group ref={hardware} name="builder">{ship?.children}</group>
       <group ref={fleet} position={centre} scale={RADIUS}>
         {orbit && <ConstellationGlobe {...orbit} focus={orbit.focus ?? (retained >= 0 ? retained : null)} tracked={tracked} centre={centre} radius={RADIUS} switching={switching || retained >= 0} />}
