@@ -7,6 +7,9 @@ import AppHeader from "../app/AppHeader";
 import { itemName } from "../i18n/domain";
 import { noteOf } from "../i18n/notes";
 import { tr } from "../i18n/tr";
+import HoldButton from "../ui/HoldButton";
+import SearchField from "../ui/SearchField";
+import Slide from "../ui/Slide";
 import { CATEGORIES, GROUPS, SYSTEMS, type Category, type Group, type Item } from "./componentSpecs";
 import { heritageOf, MaturityBlock, MaturityTag, SourceList, STATUS_ORDER, statusLabel } from "./Maturity";
 import { ProvLegend, ProvSource, ProvTag, valueProvenance } from "./ProvenanceTag";
@@ -14,6 +17,9 @@ import type { Evidence } from "../engine/types";
 import "../app/app.css";
 import "./components.css";
 import { BenchLines, COMPONENT_BENCH, benchesFor, gapText } from "../validation/links";
+
+/** Lower case, without accents: "energie" finds "Énergie". */
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 type Open = { cat: Category; item: Item } | null;
 
@@ -60,10 +66,8 @@ function Card({ cat, item, onOpen }: { cat: Category; item: Item; onOpen: () => 
 }
 
 function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
-  const [sure, setSure] = useState(false);
   // Provenance of each listed value (null for text and for fields the engine computes).
   const prov = open ? open.cat.fields.map((fd) => valueProvenance(`${open.cat.list}.${open.item.id}`, open.item, fd.key)) : [];
-  useEffect(() => setSure(false), [open]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -96,7 +100,7 @@ function Sheet({ open, onClose, onEdit, onDelete }: { open: Open; onClose: () =>
                 <span className="mtag s-custom"><i aria-hidden />{tr("Custom part", "Pièce sur mesure")}</span>
                 <div className="sheet-custom-btns">
                   <button className="btn btn-ghost btn-sm" onClick={onEdit}>{tr("Edit", "Modifier")}</button>
-                  <button className="btn btn-ghost btn-sm danger" onClick={() => (sure ? onDelete() : setSure(true))}>{sure ? tr("Confirm delete", "Confirmer la suppression") : tr("Delete", "Supprimer")}</button>
+                  <HoldButton className="btn btn-ghost btn-sm danger" onConfirm={onDelete} label={tr("Delete", "Supprimer")} />
                 </div>
               </div>
             ) : (
@@ -141,6 +145,7 @@ export default function Components() {
     const g = new URLSearchParams(location.search).get("g");
     return GROUPS.some((x) => x.id === g) ? (g as Group) : "all";
   });
+  const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Open>(null);
   const [editing, setEditing] = useState<Editing>(null);
   // Custom parts live in the catalogue lists: re-read them after each save or delete.
@@ -173,8 +178,18 @@ export default function Components() {
     const parts = [...CATEGORIES.flatMap((c) => c.items()), ...SYSTEMS().map((x) => x.data)].map((it) => it.evidence).filter((e): e is Evidence => !!e);
     return STATUS_ORDER.map((st) => ({ st, n: parts.filter((e) => e.status === st).length })).filter((x) => x.n > 0);
   }, [version]);
-  const cats = CATEGORIES.filter((c) => group === "all" || c.group === group);
-  const systems = SYSTEMS().filter((s) => group === "all" || s.group === group);
+  // Every word typed must be in the part's name, its section or its group.
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  const hit = (...texts: string[]) => { const t = plain(texts.join(" ")); return words.every((w) => t.includes(w)); };
+  const groupName = (id: Group) => GROUPS.find((g) => g.id === id)?.label() ?? "";
+  const cats = CATEGORIES.filter((c) => group === "all" || c.group === group)
+    .map((cat) => ({ cat, items: words.length ? cat.items().filter((it) => hit(itemName(it), it.name, cat.label(), groupName(cat.group))) : cat.items() }))
+    .filter((x) => !words.length || x.items.length);
+  const systems = SYSTEMS().filter((s) => (group === "all" || s.group === group) && hit(s.name, groupName(s.group)));
+  const search = (v: string) => {
+    if (v && !query) pick("all"); // a search covers every group; a chip then narrows it
+    setQuery(v);
+  };
 
   return (
     <div className="page comp-page">
@@ -202,30 +217,40 @@ export default function Components() {
           </div>
         </div>
         <div ref={chipsAt} aria-hidden />
-        <div className="chips" role="tablist">
-          <button className={`chip ${group === "all" ? "on" : ""}`} onClick={() => pick("all")}>
+        <div className="comp-bar">
+        <Slide className="chips" role="group" aria-label={tr("Groups of parts", "Groupes de pièces")}>
+          <button aria-pressed={group === "all"} className={`chip ${group === "all" ? "on" : ""}`} onClick={() => pick("all")}>
             {tr("All", "Tout")}
             <span className="n">{total}</span>
           </button>
           {GROUPS.map((g) => (
-            <button key={g.id} className={`chip ${group === g.id ? "on" : ""}`} onClick={() => pick(g.id)}>
+            <button key={g.id} aria-pressed={group === g.id} className={`chip ${group === g.id ? "on" : ""}`} onClick={() => pick(g.id)}>
               {g.label()}
               <span className="n">{counts[g.id] ?? 0}</span>
             </button>
           ))}
+        </Slide>
+        <SearchField value={query} onChange={search} label={tr("Find a part", "Chercher une pièce")} />
         </div>
 
-        {cats.map((cat) => (
+        {!cats.length && !systems.length ? (
+          <div className="comp-none">
+            <p>{tr(`No part matches “${query}”.`, `Aucune pièce ne correspond à « ${query} ».`)}</p>
+            <button className="btn btn-ghost btn-sm" onClick={() => { setQuery(""); pick("all"); }}>{tr("Show every part", "Afficher toutes les pièces")}</button>
+          </div>
+        ) : null}
+
+        {cats.map(({ cat, items }) => (
           <section key={cat.id} className="comp-sec">
             <h2 className="comp-sec-title comp-sec-row">
-              <span>{cat.label()} <span className="n">{cat.items().length}</span></span>
+              <span>{cat.label()} <span className="n">{items.length}</span></span>
               <button className="comp-add" onClick={() => setEditing({ cat, item: null })} title={tr(`Starts from ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`, `Part de ${itemName(cat.best(cat.items().filter((x) => !x.custom)))}`)}>
                 + {tr("Custom part", "Pièce sur mesure")}
               </button>
             </h2>
             <div className="ccards">
               <AnimatePresence>
-                {cat.items().map((it) => (
+                {items.map((it) => (
                   <Card key={it.id} cat={cat} item={it} onOpen={() => setOpen({ cat, item: it })} />
                 ))}
               </AnimatePresence>

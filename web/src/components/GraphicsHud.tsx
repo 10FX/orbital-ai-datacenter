@@ -2,6 +2,8 @@
 // in the control bar of each 3D view. Extra options (scale grid…) go in the same menu.
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { tr } from "../i18n/tr";
+import MorphMenu from "../ui/MorphMenu";
+import Slide from "../ui/Slide";
 import { MotionContext, type OrbitalMotion } from "./orbitalMotion";
 import { LEVELS, onFps, setLevel, useGraphics, type Level } from "./graphics";
 
@@ -31,13 +33,13 @@ function PassControls({ motion }: { motion: OrbitalMotion }) {
         <span>{tr("Orbital speed", "Survol orbital")}</span>
         <span className={motion.light < .5 ? "dark-pass" : ""}>{phase}</span>
       </div>
-      <div className="lang gfx-levels" role="group" aria-label={tr("Orbital speed", "Vitesse de survol")}>
+      <Slide className="lang gfx-levels" role="group" aria-label={tr("Orbital speed", "Vitesse de survol")}>
         {[0, 1, 30, 90, 180].map(speed =>
           <button key={speed} aria-pressed={motion.speed === speed} className={motion.speed === speed ? "on" : ""}
             onClick={() => { motion.setSpeed(speed); refresh(v => v+1); }}>
             {speed ? "×" + speed : "Pause"}
           </button>)}
-      </div>
+      </Slide>
       <input type="range" min={0} max={1000} value={Math.round(1000 * fraction)}
         aria-label={tr("Orbital position", "Position sur l’orbite")}
         aria-valuetext={Math.round(360 * fraction) + "° · " + phase}
@@ -58,9 +60,7 @@ function PassControls({ motion }: { motion: OrbitalMotion }) {
 export default function GraphicsHud({ fly = false, children }: { fly?: boolean; children?: ReactNode }) {
   const { level } = useGraphics();
   const motion = useContext(MotionContext);
-  const [open, setOpen] = useState(false);
   const el = useRef<HTMLSpanElement>(null);
-  const box = useRef<HTMLDivElement>(null);
   // Written straight into the DOM: no React render per update.
   useEffect(
     () =>
@@ -72,35 +72,29 @@ export default function GraphicsHud({ fly = false, children }: { fly?: boolean; 
       }),
     [],
   );
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", esc); };
-  }, [open]);
   return (
-    <div className="gfx-hud" ref={box}>
-      <button className="gfx-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={tr("Display settings", "Réglages d'affichage")} title={tr("Display settings", "Réglages d'affichage")}>
+    <MorphMenu
+      className="gfx-btn" width={276} role="dialog" label={tr("Display settings", "Réglages d'affichage")}
+      button={<>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
         {NAME[level]()}
-      </button>
-      {open ? (
-        <div className="gfx-pop" role="dialog" aria-label={tr("Display settings", "Réglages d'affichage")}>
+      </>}
+    >
+      {() => (
+        <div className="gfx-pop">
           <div className="gfx-pop-row">
             <span className="gfx-pop-l">{tr("Graphics", "Graphismes")}</span>
             <span className="gfx-fps" aria-label={tr("Frames per second", "Images par seconde")}>
               <span ref={el} className="num">–</span> FPS
             </span>
           </div>
-          <div className="lang gfx-levels" role="group" aria-label={tr("Graphics quality", "Qualité graphique")}>
+          <Slide className="lang gfx-levels" role="group" aria-label={tr("Graphics quality", "Qualité graphique")}>
             {LEVELS.map((l) => (
               <button key={l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
                 {NAME[l]()}
               </button>
             ))}
-          </div>
+          </Slide>
           {fly && motion && <PassControls motion={motion} />}
           {children ? <div className="gfx-pop-extra">{children}</div> : null}
           {fly ? (
@@ -112,7 +106,7 @@ export default function GraphicsHud({ fly = false, children }: { fly?: boolean; 
             </p>
           ) : null}
         </div>
-      ) : null}
-    </div>
+      )}
+    </MorphMenu>
   );
 }

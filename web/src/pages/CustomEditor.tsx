@@ -6,6 +6,7 @@ import { catalog } from "../engine/catalog";
 import { newCustomId, saveCustom, type Part } from "../engine/custom";
 import { itemName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
+import Switch from "../ui/Switch";
 import type { Category, Item } from "./componentSpecs";
 import { editFields, getPath, setPath } from "./customFields";
 
@@ -79,8 +80,8 @@ function Form({ cat, item, onDone, onClose }: { cat: Category; item: Item | null
                 {fd.options!.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
             ) : fd.kind === "bool" ? (
-              <span className="check">
-                <input type="checkbox" checked={vals[fd.path] === "1"} onChange={(e) => setVals((v) => ({ ...v, [fd.path]: e.target.checked ? "1" : "" }))} />
+              <span className="cform-bool">
+                <Switch checked={vals[fd.path] === "1"} aria-label={fd.label} onChange={(on) => setVals((v) => ({ ...v, [fd.path]: on ? "1" : "" }))} />
                 {vals[fd.path] === "1" ? tr("Yes", "Oui") : tr("No", "Non")}
               </span>
             ) : (

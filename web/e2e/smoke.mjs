@@ -68,6 +68,38 @@ for (const [path, selector] of PAGES.slice(0, 8)) {
   console.log(`${errors.length ? "FAIL" : "ok  "} phone ${path}${errors.length ? `\n     ${errors.join("\n     ")}` : ""}`);
   await page.close();
 }
+// Controls: the search narrows the parts, and a saved design goes only when its button is held.
+{
+  const page = await ctx.newPage();
+  const errors = [];
+  try {
+    await page.goto(`${BASE}/components`, { waitUntil: "load", timeout: 30000 });
+    await page.locator(".ccard").first().waitFor({ timeout: 30000 });
+    const all = await page.locator(".ccard").count();
+    await page.locator(".srch-go").click();
+    await page.keyboard.type("nvidia");
+    await page.waitForFunction((n) => document.querySelectorAll(".ccard").length < n, all, { timeout: 5000 });
+    if (!(await page.locator(".ccard").count())) errors.push("the search finds no NVIDIA part");
+    await page.evaluate(() => {
+      const id = "smoke";
+      const sc = JSON.parse(localStorage.getItem("orbital.current.v1") ?? "null"); // left by the pages above
+      if (sc) localStorage.setItem("orbital.designs.v1", JSON.stringify([{ id, name: "Smoke", scenario: { ...sc, id }, updated: Date.now() }]));
+    });
+    await page.goto(`${BASE}/station`, { waitUntil: "load", timeout: 30000 });
+    const del = page.locator(".st-del");
+    await del.waitFor({ state: "attached", timeout: 30000 });
+    await del.focus();
+    await page.keyboard.press("Enter");
+    if ((await del.count()) !== 1) errors.push("a short press deleted the design");
+    await page.keyboard.down("Enter");
+    await del.waitFor({ state: "detached", timeout: 5000 });
+    await page.keyboard.up("Enter");
+  } catch (e) {
+    errors.push(String(e.message ?? e).split("\n")[0]);
+  }
+  if (errors.length) failed++;
+  console.log(`${errors.length ? "FAIL" : "ok  "} controls${errors.length ? `\n     ${errors.join("\n     ")}` : ""}`);
+}
 await browser.close();
 if (failed) {
   console.error(`${failed} checks failed`);

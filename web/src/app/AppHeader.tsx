@@ -1,5 +1,6 @@
-import { motion } from "motion/react";
 import Logo from "../ui/Logo";
+import MorphMenu from "../ui/MorphMenu";
+import Slide, { useCarried } from "../ui/Slide";
 import { LangSwitch } from "../i18n";
 import { tr } from "../i18n/tr";
 import { catalog } from "../engine/catalog";
@@ -44,16 +45,27 @@ function ModelPicker() {
   const [model, setModel] = useModel();
   const name = itemName(catalog.models.find((m) => m.id === model) ?? catalog.models[0]);
   return (
-    <label className="model-pick" title={tr("Model to train, on every page", "Modèle à entraîner, sur toutes les pages")}>
-      <span className="mp-k">{tr("Train", "Entraîner")}</span>
-      <span className="mp-v">{name}</span>
-      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
-      <select value={model} onChange={(e) => setModel(e.target.value)} aria-label={tr("Model to train", "Modèle à entraîner")}>
-        {catalog.models.map((m) => (
-          <option key={m.id} value={m.id}>{itemName(m)}</option>
-        ))}
-      </select>
-    </label>
+    <MorphMenu
+      className="model-pick" width={310} label={tr(`Model to train, on every page: ${name}`, `Modèle à entraîner, sur toutes les pages : ${name}`)}
+      button={
+        <>
+          <span className="mp-k">{tr("Train", "Entraîner")}</span>
+          <span className="mp-v">{name}</span>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+        </>
+      }
+    >
+      {(close) => (
+        <div className="model-list">
+          {catalog.models.map((m) => (
+            <button key={m.id} type="button" role="menuitemradio" aria-checked={m.id === model} className="mm-item" onClick={() => { close(); setModel(m.id); }}>
+              {itemName(m)}
+              {m.id === model ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </MorphMenu>
   );
 }
 
@@ -65,6 +77,8 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
   onTab?: (tab: Tab) => boolean;
 }) {
   const tabs: Tab[] = ["components", "station", "orbit", "optimiser"];
+  // Components and Validation are separate pages: the pill arrives from the tab just left.
+  const shown = useCarried("tab", tab);
   const go = (x: Tab) => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     if (onTab?.(x)) e.preventDefault();
@@ -75,20 +89,19 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
       <a href="/" className="app-home" aria-label="Orbital">
         <Logo />
       </a>
-      <nav className="app-tabs" aria-label={tr("Sections", "Sections")}>
+      <Slide as="nav" className="app-tabs" aria-label={tr("Sections", "Sections")}>
         {tabs.map((x) => (
           <a
             key={x}
             href={TAB_PATH[x]}
-            className={x === tab ? "on" : ""}
+            className={x === shown ? "on" : ""}
             aria-current={x === tab ? "page" : undefined}
             onClick={go(x)}
           >
-            {x === tab ? <motion.span layoutId="app-tab-pill" className="pill" transition={{ type: "spring", stiffness: 500, damping: 40 }} /> : null}
-            <span className="lbl">{tabLabel(x)}</span>
+            {tabLabel(x)}
           </a>
         ))}
-      </nav>
+      </Slide>
       <div className="app-top-right">
         {tab ? <ModelPicker /> : null}
         {tab ? <AssumptionsButton /> : null}
@@ -103,14 +116,14 @@ export default function AppHeader({ tab, solid = true, right, onTab }: {
       </div>
     </header>
     {/* Phones: the four tabs move to a bar at the bottom of the screen, within thumb reach. */}
-    <nav className="app-tabbar" aria-label={tr("Sections", "Sections")}>
+    <Slide as="nav" className="app-tabbar" aria-label={tr("Sections", "Sections")}>
       {tabs.map((x) => (
-        <a key={x} href={TAB_PATH[x]} className={x === tab ? "on" : ""} aria-current={x === tab ? "page" : undefined} onClick={go(x)}>
+        <a key={x} href={TAB_PATH[x]} className={x === shown ? "on" : ""} aria-current={x === tab ? "page" : undefined} onClick={go(x)}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{TAB_ICON[x]}</svg>
           <span>{tabLabel(x)}</span>
         </a>
       ))}
-    </nav>
+    </Slide>
     </>
   );
 }

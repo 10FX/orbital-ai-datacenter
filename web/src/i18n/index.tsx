@@ -5,6 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import en, { type Dict } from "./en";
 import fr from "./fr";
 import { setNumberLocale } from "../format";
+import Slide, { useCarried } from "../ui/Slide";
 
 export type Lang = "en" | "fr";
 const dicts: Record<Lang, Dict> = { en, fr };
@@ -60,13 +61,15 @@ export function rich(s: string): ReactNode {
 
 /** EN / FR toggle. */
 export function LangSwitch() {
+  // Changing language remounts the page: the pill starts from the language just left.
+  const shown = useCarried("lang", lang);
   return (
-    <div className="lang" role="group" aria-label={t.common.switchLang}>
+    <Slide className="lang" role="group" aria-label={t.common.switchLang}>
       {(["en", "fr"] as const).map((l) => (
-        <button key={l} className={lang === l ? "on" : ""} onClick={() => lang !== l && setLang(l)} aria-pressed={lang === l} lang={l}>
+        <button key={l} className={shown === l ? "on" : ""} onClick={() => lang !== l && setLang(l)} aria-pressed={lang === l} lang={l}>
           {l.toUpperCase()}
         </button>
       ))}
-    </div>
+    </Slide>
   );
 }

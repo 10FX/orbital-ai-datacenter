@@ -6,6 +6,7 @@ import { catalog, presets } from "../engine/catalog";
 import type { ReadinessMode, Scenario } from "../engine/types";
 import { fmt, power } from "../format";
 import { tr } from "../i18n/tr";
+import ProgressButton from "../ui/ProgressButton";
 import { pointScenario, type Generation, type Point } from "./nsga";
 import type { NsgaRequest } from "./nsga.worker";
 
@@ -36,6 +37,7 @@ export default function LiveSearch({ model, strict, readiness, onLoad }: { model
       if ("done" in e.data) stop();
       else setGen(e.data);
     };
+    setGen(null);
     const req: NsgaRequest = { base, assumptions: getAssumptions(), pop: 100, gens: GENS, seed: seed.current++, strict, readiness, pauseMs: 40 };
     w.postMessage(req);
     worker.current = w;
@@ -61,12 +63,15 @@ export default function LiveSearch({ model, strict, readiness, onLoad }: { model
   return (
     <div className="nsg">
       <div className="nsg-bar">
-        <button className="op-open" onClick={running ? stop : start}>
-          {running ? tr("Stop", "Arrêter") : gen ? tr("Run again", "Relancer") : tr("Run the search", "Lancer la recherche")}
-        </button>
+        <ProgressButton
+          className="btn btn-primary btn-sm" running={running} value={(gen?.gen ?? 0) / GENS} bar={280} onClick={running ? stop : start}
+          title={running ? tr("Stop the search", "Arrêter la recherche") : undefined}
+          label={gen ? tr("Run again", "Relancer") : tr("Run the search", "Lancer la recherche")}
+          runningLabel={tr(`Stop, generation ${gen?.gen ?? 0} / ${GENS}`, `Arrêter, génération ${gen?.gen ?? 0} / ${GENS}`)}
+        />
         <span className="op-count num">
           {gen
-            ? tr(`Generation ${gen.gen} / ${GENS} · ${fmt(gen.evals, 0)} designs evaluated · ${fullFront.length} on the front`, `Génération ${gen.gen} / ${GENS} · ${fmt(gen.evals, 0)} designs évalués · ${fullFront.length} sur le front`)
+            ? tr(`${fmt(gen.evals, 0)} designs evaluated · ${fullFront.length} on the front`, `${fmt(gen.evals, 0)} designs évalués · ${fullFront.length} sur le front`)
             : tr("100 designs per generation, 120 generations, in a background thread.", "100 designs par génération, 120 générations, dans un fil en arrière-plan.")}
         </span>
       </div>
