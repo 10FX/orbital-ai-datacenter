@@ -17,7 +17,10 @@ import { limitSheet } from "../components/ResultsPanel";
 import LimitSheet, { type SheetData } from "../explain/LimitSheet";
 import LiveSearch from "./LiveSearch";
 import RangeMap from "./RangeMap";
+import Handoff from "../ui/Handoff";
+import MorphMenu from "../ui/MorphMenu";
 import Seg from "../ui/Seg";
+import { SwitchRow } from "../ui/Switch";
 import { fmt, power, sci } from "../format";
 import { itemName, limitLabel } from "../i18n/domain";
 import { tr } from "../i18n/tr";
@@ -82,8 +85,9 @@ function Fold({ title, open, onToggle, children }: { title: string; open: boolea
   );
 }
 
-function Wait() {
-  return <div className="rs-wait"><span />{tr("Computing…", "Calcul…")}</div>;
+/** A ranking: scanned while it is computed, then uncovered by the same light. */
+function Ranking<T>({ of, rows, children }: { of: T | null | undefined; rows: number; children: (v: T) => ReactNode }) {
+  return <Handoff ready={!!of} rows={rows} label={tr("Computing…", "Calcul…")}>{() => (of ? children(of) : null)}</Handoff>;
 }
 
 export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenario) => void; design?: Scenario }) {
@@ -91,7 +95,6 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
   const [budget, setBudget] = useState(30);
   const [readiness, setReadiness] = useState<ReadinessMode>(catalog.rules.readiness.default);
   const [opts, setOpts] = useState({ heritage: false, merchantOnly: true, futureLaunch: false });
-  const [moreOpts, setMoreOpts] = useState(false);
   const [fold, setFold] = useState({ search: false, study: false });
   const [all, setAll] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -203,20 +206,17 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               onChange={setReadiness}
             />
           </div>
-          <button className={`chip op-more ${moreOpts ? "on" : ""}`} onClick={() => setMoreOpts((o) => !o)} aria-expanded={moreOpts}>
-            {tr("Options", "Options")}{extras ? <span className="n">{extras}</span> : null}
-          </button>
-          {moreOpts ? <div className="op-toggles">
-            <button className={`chip ${opts.heritage ? "on" : ""}`} onClick={() => setOpts({ ...opts, heritage: !opts.heritage })} aria-pressed={opts.heritage}>
-              {tr("Within flight heritage", "Dans l'expérience de vol")}
-            </button>
-            <button className={`chip ${opts.merchantOnly ? "on" : ""}`} onClick={() => setOpts({ ...opts, merchantOnly: !opts.merchantOnly })} aria-pressed={opts.merchantOnly}>
-              {tr("Chips on sale only", "Puces en vente seulement")}
-            </button>
-            <button className={`chip ${opts.futureLaunch ? "on" : ""}`} onClick={() => setOpts({ ...opts, futureLaunch: !opts.futureLaunch })} aria-pressed={opts.futureLaunch}>
-              {tr("2030s launch prices", "Prix de lancement 2030")}
-            </button>
-          </div> : null}
+          <div className="op-more">
+            <MorphMenu className="chip" align="left" width={290} role="dialog" label={tr("Options", "Options")} button={<>{tr("Options", "Options")}{extras ? <span className="n">{extras}</span> : null}</>}>
+              {() => (
+                <div className="op-toggles">
+                  <SwitchRow checked={opts.heritage} onChange={(heritage) => setOpts((o) => ({ ...o, heritage }))}>{tr("Within flight heritage", "Dans l'expérience de vol")}</SwitchRow>
+                  <SwitchRow checked={opts.merchantOnly} onChange={(merchantOnly) => setOpts((o) => ({ ...o, merchantOnly }))}>{tr("Chips on sale only", "Puces en vente seulement")}</SwitchRow>
+                  <SwitchRow checked={opts.futureLaunch} onChange={(futureLaunch) => setOpts((o) => ({ ...o, futureLaunch }))}>{tr("2030s launch prices", "Prix de lancement 2030")}</SwitchRow>
+                </div>
+              )}
+            </MorphMenu>
+          </div>
         </div>
 
         {design && mine ? (
@@ -244,7 +244,7 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               "Chaque satellite à sa taille et ses réglages les moins chers, dans la plage que ses limites permettent. Tout compris (GPU, satellite, lancement, 5 ans d'exploitation), par kWh de calcul des GPU encore vivants.",
             )}
           </p>
-          {sats ? (
+          <Ranking of={sats} rows={SHOWN}>{(sats) => (
             <>
               <div className="op-table-wrap">
                 <table className="op-table rs-table">
@@ -319,7 +319,7 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
 
               {res.sats && res.sats.ruled_out.length ? <RuledSats ruled={res.sats.ruled_out} /> : null}
             </>
-          ) : <Wait />}
+          )}</Ranking>
         </section>
 
         {/* 2. Training time */}
@@ -331,19 +331,19 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               `Les meilleurs satellites en flotte, aussi grande que le budget et les limites le permettent. Le modèle se choisit en haut de la page.`,
             )}
           </p>
-          {res.fleets ? (
+          <Ranking of={res.fleets} rows={5}>{(fleets) => (
             <>
-              {res.fleets.fastest.length ? (
+              {fleets.fastest.length ? (
                 <FleetTable
-                  rows={res.fleets.fastest.slice(0, SHOWN)}
+                  rows={fleets.fastest.slice(0, SHOWN)}
                   main={(f) => days(f.days)} mainHead={tr("Training", "Entraînement")}
                   cols={[[tr("Cost of the run", "Coût du run"), (f) => money(f.run_usd)], [tr("Fleet cost", "Coût de la flotte"), (f) => money(f.total_usd)]]}
                   stopHead={tr("Stops growing at", "Plafonné par")} Why={Why} onOpen={open}
                 />
               ) : <p className="rs-empty">{tr("No fleet within this budget can train this model.", "Aucune flotte dans ce budget ne peut entraîner ce modèle.")}</p>}
-              <RuledFleets ruled={res.fleets.ruled_out} Why={Why} />
+              <RuledFleets ruled={fleets.ruled_out} Why={Why} />
             </>
-          ) : <Wait />}
+          )}</Ranking>
         </section>
 
         {/* 3. Cost of a run */}
@@ -355,16 +355,16 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               `La plus petite flotte qui entraîne ${modelName} en ${MAX_DAYS / 30} mois au plus. Le run paie sa part de la flotte sur ses 5 ans de vie ; le coût de la flotte est ce qu'elle coûterait si elle ne servait qu'à ce run.`,
             )}
           </p>
-          {res.fleets ? (
-            res.fleets.cheapest.length ? (
+          <Ranking of={res.fleets} rows={5}>{(fleets) => (
+            fleets.cheapest.length ? (
               <FleetTable
-                rows={res.fleets.cheapest.slice(0, SHOWN)}
+                rows={fleets.cheapest.slice(0, SHOWN)}
                 main={(f) => money(f.run_usd)} mainHead={tr("Per run", "Par run")}
                 cols={[[tr("Training", "Entraînement"), (f) => days(f.days)], [tr("Fleet cost", "Coût de la flotte"), (f) => money(f.total_usd)]]}
                 onOpen={open}
               />
             ) : <p className="rs-empty">{tr(`No fleet within this budget trains this model in ${MAX_DAYS} days.`, `Aucune flotte dans ce budget n'entraîne ce modèle en ${MAX_DAYS} jours.`)}</p>
-          ) : <Wait />}
+          )}</Ranking>
         </section>
 
         {/* 4. Largest model in three months */}
@@ -376,20 +376,20 @@ export default function OptimiserPage({ onLoad, design }: { onLoad: (sc: Scenari
               `${modelName} agrandi ou réduit (paramètres et tokens dans la même proportion) jusqu'à ce que les flottes les plus rapides l'entraînent en ${BIG_DAYS} jours, toutes les limites revérifiées : un modèle plus gros remplit la mémoire et charge les lasers.`,
             )}
           </p>
-          {res.biggest ? (
-            res.biggest.length ? (
+          <Ranking of={res.biggest} rows={3}>{(biggest) => (
+            biggest.length ? (
               <FleetTable
-                rows={res.biggest.map((b) => b.pick)}
-                main={(f) => { const b = res.biggest!.find((x) => x.pick === f)!; return `×${fmt(b.scale, b.scale < 1 ? 2 : 1)}`; }} mainHead={tr("× the model", "× le modèle")}
+                rows={biggest.map((b) => b.pick)}
+                main={(f) => { const b = biggest.find((x) => x.pick === f)!; return `×${fmt(b.scale, b.scale < 1 ? 2 : 1)}`; }} mainHead={tr("× the model", "× le modèle")}
                 cols={[
-                  [tr("Parameters", "Paramètres"), (f) => `${fmt(res.biggest!.find((x) => x.pick === f)!.params_t, 1)} T`],
-                  [tr("Training compute", "Calcul d'entraînement"), (f) => `${sci(res.biggest!.find((x) => x.pick === f)!.flops, 1)} FLOP`],
+                  [tr("Parameters", "Paramètres"), (f) => `${fmt(biggest.find((x) => x.pick === f)!.params_t, 1)} T`],
+                  [tr("Training compute", "Calcul d'entraînement"), (f) => `${sci(biggest.find((x) => x.pick === f)!.flops, 1)} FLOP`],
                   [tr("Fleet cost", "Coût de la flotte"), (f) => money(f.total_usd)],
                 ]}
                 onOpen={open}
               />
             ) : <p className="rs-empty">{tr("No fleet within this budget trains even a small version of this model in 3 months.", "Aucune flotte dans ce budget n'entraîne en 3 mois même une petite version de ce modèle.")}</p>
-          ) : <Wait />}
+          )}</Ranking>
         </section>
 
         <section className="comp-sec">

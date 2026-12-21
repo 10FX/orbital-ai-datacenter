@@ -9,6 +9,7 @@ import { shareHash } from "../app/share";
 import { busd, fmt } from "../format";
 import { loadPareto, type ParetoData } from "../components/pareto";
 import Logo from "../ui/Logo";
+import Magnetic from "../ui/Magnetic";
 import { LangSwitch, rich, t } from "../i18n";
 import { tr } from "../i18n/tr";
 import { itemName } from "../i18n/domain";
@@ -195,9 +196,11 @@ function Hero({ f, a }: { f: Figures; a: Answer }) {
           {t.hero.lede}
         </motion.p>
         <motion.div className="cta-row" {...rise(0.75)}>
+          <Magnetic>
           <a className="btn btn-primary" href="/station">
             {t.common.openTheSimulator} <span className="arrow">→</span>
           </a>
+          </Magnetic>
           <a className="btn btn-ghost" href="#findings">
             {t.hero.readFindings}
           </a>
@@ -554,9 +557,11 @@ function AnswerSection({ a }: { a: Answer }) {
           )}
         </p>
         <Reveal delay={0.15} className="cta-row center">
+          <Magnetic>
           <a className="btn btn-primary" href={a.href}>
             {t.answer.explore} <span className="arrow">→</span>
           </a>
+          </Magnetic>
           <a className="btn btn-ghost" href="/optimiser">
             {t.answer.allDesigns}
           </a>
@@ -719,9 +724,11 @@ function Closing() {
             <Words className="dim" text={t.closing.title2} delay={0.15} />
           </h2>
           <div className="cta-row center">
+            <Magnetic>
             <a className="btn btn-primary" href="/station">
               {t.common.openTheSimulator} <span className="arrow">→</span>
             </a>
+            </Magnetic>
             <a className="btn btn-ghost" href={GITHUB} target="_blank" rel="noreferrer">
               {t.closing.source}
             </a>

@@ -14,6 +14,8 @@ import { FlightStage } from "../components/OrbitFlight";
 import { useIdleAssets } from "../components/preload";
 import OrbitPage from "../orbit/OrbitPage";
 import { isSavedId, loadCurrent, saveCurrent, saveDesign } from "../app/designs";
+import MorphMenu from "../ui/MorphMenu";
+import Slide from "../ui/Slide";
 import { tr } from "../i18n/tr";
 import { presetName } from "../i18n/domain";
 import "../pages/station.css";
@@ -132,12 +134,6 @@ export default function Lab() {
   }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importErr, setImportErr] = useState(false);
-  // The export menu closes on a click anywhere else.
-  useEffect(() => {
-    const close = (e: PointerEvent) => document.querySelectorAll("details.bld-more[open]").forEach((d) => { if (!d.contains(e.target as Node)) d.removeAttribute("open"); });
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  }, []);
   // Fingerprint of the catalogue a shared link or an imported file was computed with (one line if it differs).
   const [drift, setDrift] = useState<string | null>(() => readShareHash(window.location.hash)?.fingerprint ?? null);
 
@@ -287,16 +283,18 @@ export default function Lab() {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 000 12h3" /></svg>
         </button>
         <span className="bld-tools-sep" />
-        <details className="bld-more">
-          <summary className="icon-btn sm" title={tr("Export or import", "Exporter ou importer")} aria-label={tr("Export or import", "Exporter ou importer")}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
-          </summary>
-          <div className="bld-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-            <button onClick={() => exportJson(scenario)}>{tr("Download as JSON", "Télécharger en JSON")}</button>
-            <button onClick={() => exportCsv(scenario, result)}>{tr("Download figures as CSV", "Télécharger les chiffres en CSV")}</button>
-            <button onClick={() => fileRef.current?.click()}>{tr("Import a JSON design", "Importer un design JSON")}</button>
-          </div>
-        </details>
+        <MorphMenu
+          className="icon-btn sm" width={232} label={tr("Export or import", "Exporter ou importer")}
+          button={<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>}
+        >
+          {(close) => ([
+            [tr("Download as JSON", "Télécharger en JSON"), () => exportJson(scenario)],
+            [tr("Download figures as CSV", "Télécharger les chiffres en CSV"), () => exportCsv(scenario, result)],
+            [tr("Import a JSON design", "Importer un design JSON"), () => fileRef.current?.click()],
+          ] as [string, () => void][]).map(([l, run]) => (
+            <button key={l} type="button" role="menuitem" className="mm-item" onClick={() => { close(); run(); }}>{l}</button>
+          ))}
+        </MorphMenu>
         <button
           className="btn btn-ghost btn-sm bld-save"
           onClick={() => {
@@ -385,11 +383,11 @@ export default function Lab() {
   // Phones only (hidden by CSS on wider screens): which part of the page is on screen, and the verdict at a glance.
   const phone = view !== "pareto" && !gallery ? (
     <>
-      <div className="m-steps" role="tablist" aria-label={tr("Part of the page", "Partie de la page")}>
+      <Slide className="m-steps" role="tablist" aria-label={tr("Part of the page", "Partie de la page")}>
         {steps.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={step === k} className={step === k ? "on" : ""} onClick={() => goStep(k)}>{l}</button>
         ))}
-      </div>
+      </Slide>
       {sum && step !== "right" ? (
         <button className={`m-sum ${sum.status}`} onClick={() => goStep("right")}>
           <span className="dot" />

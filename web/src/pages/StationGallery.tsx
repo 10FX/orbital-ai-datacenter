@@ -11,6 +11,7 @@ import { LaunchBadge, launchKind } from "../app/launch";
 import { limitLabel, presetDescription, presetName } from "../i18n/domain";
 import { PUBLISHED_LABEL, STATUS_LABEL, projectText } from "../i18n/projects";
 import { isFr, tr } from "../i18n/tr";
+import HoldButton from "../ui/HoldButton";
 import "./components.css";
 import "./station.css";
 
@@ -272,9 +273,8 @@ export default function StationGallery({ onOpen }: Props) {
                     </div>
                     <Figures sc={d.scenario} r={mineResults[i]} />
                   </motion.button>
-                  <button className="icon-btn st-del" onClick={() => removeDesign(d.id)} aria-label={tr(`Delete ${d.name}`, `Supprimer ${d.name}`)} title={tr("Delete", "Supprimer")}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-                  </button>
+                  <HoldButton className="icon-btn st-del" onConfirm={() => removeDesign(d.id)} label={tr(`Delete ${d.name}`, `Supprimer ${d.name}`)}
+                    icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                 </div>
               ))}
             </div>

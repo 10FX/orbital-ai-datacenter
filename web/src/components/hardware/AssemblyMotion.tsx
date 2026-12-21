@@ -2,30 +2,25 @@ import { useFrame } from "@react-three/fiber";
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Group } from "three";
 import { tr } from "../../i18n/tr";
+import ProgressButton from "../../ui/ProgressButton";
 import { refreshMotion } from "./batch";
 import { duration, travel, type Stage } from "./motion";
 
-type Timeline={phase:number; running:boolean; finish:()=>void; indicator:HTMLSpanElement|null};
+type Timeline={phase:number; running:boolean; finish:()=>void; indicator:HTMLButtonElement|null};
 export const Playback=createContext<Timeline|null>(null);
 const InsideStage=createContext(false);
 export function useAssemblyPlayback(){
   const [playing,setPlaying]=useState(false);
   const timeline=useMemo<Timeline>(()=>({phase:1,running:false,indicator:null,
     finish(){this.phase=1; this.running=false; setPlaying(false);}}),[]);
-  const label=playing?tr("Finish","Terminer"):tr("Assemble","Montage");
-  const button=<button className="btn btn-ghost btn-sm" style={{position:"relative",overflow:"hidden"}}
-    title={tr("Play the assembly sequence","Voir les étapes du montage")}
+  const button=<ProgressButton className="btn btn-ghost btn-sm" running={playing} bar={150}
+    barRef={el=>{timeline.indicator=el;}} title={tr("Play the assembly sequence","Voir les étapes du montage")}
+    label={tr("Assemble","Montage")} runningLabel={tr("Finish","Terminer")}
+    icon={<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><path d="M2 1L11 6L2 11Z"/></svg>}
     onClick={()=>{
       if(playing) timeline.finish();
-      else {timeline.phase=0; timeline.running=true; setPlaying(true);}
-    }}>
-    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-      <path d={playing?"M2 2H10V10H2Z":"M2 1L11 6L2 11Z"}/>
-    </svg>
-    {label}
-    {playing && <span ref={el=>{timeline.indicator=el;}} style={{position:"absolute",bottom:0,left:0,width:"100%",height:2,
-      background:"currentColor",transformOrigin:"0 50%",transform:"scaleX(0)"}}/>}
-  </button>;
+      else {timeline.phase=0; timeline.running=true; timeline.indicator?.style.setProperty("--p","0"); setPlaying(true);}
+    }}/>;
   return {timeline,button};
 }
 
@@ -33,7 +28,7 @@ export function PlaybackRoot({timeline,children}:{timeline:Timeline;children:Rea
   useFrame(({gl},dt)=>{
     if(!timeline.running) return;
     timeline.phase=Math.min(1,timeline.phase+Math.min(0.15,dt)/duration);
-    if(timeline.indicator) timeline.indicator.style.transform="scaleX("+timeline.phase+")";
+    if(timeline.indicator) timeline.indicator.style.setProperty("--p",String(timeline.phase));
     if(timeline.phase>=1){timeline.finish();gl.shadowMap.needsUpdate=true;}
   },-4);
   return <Playback.Provider value={timeline}>{children}</Playback.Provider>;

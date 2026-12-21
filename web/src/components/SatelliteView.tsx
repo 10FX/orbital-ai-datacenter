@@ -13,6 +13,7 @@ import { COMPONENT_LABELS_FR } from "../i18n/domain";
 import { FleetBeams } from "./hardware/FleetBeams";
 import { ShipLayer } from "./OrbitFlight";
 import GraphicsHud from "./GraphicsHud";
+import { SwitchRow } from "../ui/Switch";
 import KeyFly from "./KeyFly";
 import { KitProvider, useKit } from "./hardware/kit";
 import { HoverProvider, type HoverApi } from "./hardware/parts";
@@ -95,13 +96,8 @@ export default function SatelliteView({ scenario, result, highlight, onHover, fl
         </button>}
         {assembly.button}
         <GraphicsHud fly>
-          <label className="check">
-            <input type="checkbox" checked={showScale} onChange={(e) => setShowScale(e.target.checked)} />
-            {t.views.issFootprint}
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={grid} onChange={(e) => setGrid(e.target.checked)} /> {t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}
-          </label>
+          <SwitchRow checked={showScale} onChange={setShowScale}>{t.views.issFootprint}</SwitchRow>
+          <SwitchRow checked={grid} onChange={setGrid}>{t.views.scaleGrid(station ? "10 m / 100 m" : "1 m / 10 m")}</SwitchRow>
         </GraphicsHud>
       </div>
       <div className="overlay">

@@ -16,6 +16,10 @@ import { busd, fmt, power, usd } from "../format";
 import { t } from "../i18n";
 import { items, presetName } from "../i18n/domain";
 import { tr } from "../i18n/tr";
+import HoldButton from "../ui/HoldButton";
+import MorphMenu from "../ui/MorphMenu";
+import Slide from "../ui/Slide";
+import Switch from "../ui/Switch";
 import { OrbitLayer } from "../components/OrbitFlight";
 import { type FleetLook, type MissionClock } from "./ConstellationGlobe";
 import GraphicsHud from "../components/GraphicsHud";
@@ -161,14 +165,14 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
         </div>
       </div>
       <div className="field">
-        <div className="og-mode">
+        <Slide className="og-mode">
           <button className={spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "walker" })}>
             {tr("Spread around the Earth", "Répartis autour de la Terre")}
           </button>
           <button className={!spread ? "on" : ""} onClick={() => onChange({ ...f, layout: "cluster", planes: 1, per_plane: total })}>
             {tr("Flying together", "En formation")}
           </button>
-        </div>
+        </Slide>
       </div>
       {spread ? (
         <>
@@ -210,6 +214,23 @@ function FleetPicker({ sc, r, rangeKm, onChange }: { sc: Scenario; r?: ScenarioR
           </span>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Everything that can be sent to orbit, by kind. Listed when the menu opens: saved designs may have changed. */
+function SendList({ seed, onPick }: { seed: Scenario; onPick: (src: ReturnType<typeof sources>[number]) => void }) {
+  const [srcs] = useState(() => sources(seed));
+  return (
+    <div className="og-pick">
+      {[...new Set(srcs.map((x) => x.kind))].map((kind) => (
+        <div key={kind}>
+          <div className="eyebrow">{kind}</div>
+          {srcs.filter((x) => x.kind === kind).map((x) => (
+            <button key={x.id} type="button" role="menuitem" className="mm-item" onClick={() => onPick(x)}>{x.name}</button>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -279,7 +300,6 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<"life" | "train">(boot.added ? "life" : "train");
   const [sheet, setSheet] = useState<SheetData | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -364,17 +384,13 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
     if (group.disabled) setSel(group.key);
     else if (sel === group.key) setSel(active.find(g => g.key !== group.key)?.key ?? null);
   };
-  const srcs = useMemo(() => (adding ? sources(seed) : []), [adding, seed]);
-  const add = (id: string) => {
-    const src = srcs.find((x) => x.id === id);
-    if (!src) return;
+  const add = (src: ReturnType<typeof sources>[number]) => {
     const { name, auto } = nameFor(src.scenario);
     const g: Group = { ...newGroup(src.scenario, src.id === "current" || auto ? name : src.name, st.groups.length), auto: src.id === "current" ? auto : false };
     setSt((s) => ({ ...s, groups: launch(s.groups, g) }));
     setNear(null);
     setEditing(null);
     setSel(g.key);
-    setAdding(false);
     setTab("life");
     seek(0);
     play(true);
@@ -413,11 +429,11 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
         aria-label={tr("Mission time", "Temps de mission")}
         style={{ ["--p" as string]: `${(age / (maxYears * YEAR_S)) * 100}%` }}
       />
-      <div className="lang tbar-speed" role="group" aria-label={tr("Speed", "Vitesse")}>
+      <Slide className="lang tbar-speed" role="group" aria-label={tr("Speed", "Vitesse")}>
         {SPEEDS.map((x) => (
           <button key={x.v} className={speed === x.v ? "on" : ""} onClick={() => setSpeed(x.v)}>{x.l()}</button>
         ))}
-      </div>
+      </Slide>
     </div>
   );
 
@@ -441,21 +457,9 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
           <motion.aside key="ol" className="panel panel-left" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
             <div className="panel-section">
               <div className="eyebrow">{tr("In orbit", "En orbite")}</div>
-              <button className={`btn btn-sm full ${adding ? "btn-ghost" : "btn-primary"}`} onClick={() => setAdding((a) => !a)}>
-                {adding ? tr("Cancel", "Annuler") : tr("+ Send to orbit", "+ Envoyer en orbite")}
-              </button>
-              {adding ? (
-                <div className="og-pick">
-                  {[...new Set(srcs.map((x) => x.kind))].map((kind) => (
-                    <div key={kind}>
-                      <div className="eyebrow">{kind}</div>
-                      {srcs.filter((x) => x.kind === kind).map((x) => (
-                        <button key={x.id} className="preset" onClick={() => add(x.id)}>{x.name}</button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+              <MorphMenu block light className="btn btn-primary btn-sm full" label={tr("Send to orbit", "Envoyer en orbite")} button={tr("+ Send to orbit", "+ Envoyer en orbite")}>
+                {(close) => <SendList seed={seed} onPick={(src) => { close(); add(src); }} />}
+              </MorphMenu>
             </div>
             <div className="og-list">
               {groups.map((g, i) => {
@@ -474,17 +478,15 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
                           {s && !s.alive ? <span className="og-st bad"> · {tr("re-entered", "rentré")}</span> : s && s.compute < 0.98 ? <span className="og-st warn"> · {fmt(s.compute * 100, 0)} %</span> : null}
                         </div>
                       </div>
-                      <button className="og-switch" role="switch" aria-checked="true" aria-label={g.name} title={tr("Deactivate", "Désactiver")}
-                        onClick={e => { e.stopPropagation(); toggle(g); }} />
+                      <Switch checked settle={300} onChange={() => toggle(g)} aria-label={g.name} title={tr("Deactivate", "Désactiver")} />
                       <button disabled={s && !s.alive} className={`og-ico ${near === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); onFocusView(); setNear((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Close-up on a satellite", "Voir un satellite de près")}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5M11 8v6M8 11h6" /></svg>
                       </button>
                       <button className={`og-ico ${editing === g.key ? "on" : ""}`} onClick={(e) => { e.stopPropagation(); setEditing((x) => (x === g.key ? null : g.key)); setSel(g.key); }} aria-label={tr("Settings", "Réglages")}>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
                       </button>
-                      <button className="og-ico del" onClick={(e) => { e.stopPropagation(); remove(g.key); }} aria-label={tr("Remove from orbit", "Retirer de l'orbite")}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-                      </button>
+                      <HoldButton className="og-ico del" onConfirm={() => remove(g.key)} label={tr("Remove from orbit", "Retirer de l'orbite")}
+                        icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                     </div>
                     {on && editing !== g.key ? (
                       <button className="og-edit" onClick={() => setEditing(g.key)}>
@@ -510,8 +512,9 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
                       <div className="og-item-name">{g.name}</div>
                       <div className="og-item-sub">{fmt(g.scenario.satellite.altitude_km, 0)} km</div>
                     </div>
-                    <button className="og-switch" role="switch" aria-checked="false" aria-label={g.name} title={tr("Activate", "Activer")} onClick={() => toggle(g)} />
-                    <button className="og-ico del" onClick={() => remove(g.key)} aria-label={tr("Remove from orbit", "Retirer de l'orbite")}>×</button>
+                    <Switch checked={false} settle={300} onChange={() => toggle(g)} aria-label={g.name} title={tr("Activate", "Activer")} />
+                    <HoldButton className="og-ico del" onConfirm={() => remove(g.key)} label={tr("Remove from orbit", "Retirer de l'orbite")}
+                      icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>} />
                   </div>
                 ))}
               </div>}
@@ -522,10 +525,10 @@ export default function OrbitPage({ seed, webgl, focus, selected, onFocusView }:
         {!focus ? (
           <motion.aside key="or" className="panel panel-right" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
             <div className="panel-section og-tabs">
-              <div className="lang">
+              <Slide className="lang">
                 <button className={tab === "life" ? "on" : ""} onClick={() => setTab("life")}>{tr("Life in orbit", "Vie en orbite")}</button>
                 <button className={tab === "train" ? "on" : ""} onClick={() => setTab("train")}>{tr("Training", "Entraînement")}</button>
-              </div>
+              </Slide>
             </div>
 
             {tab === "life" && sg && life && now ? (

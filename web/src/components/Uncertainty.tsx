@@ -12,6 +12,7 @@ import type { Scenario } from "../engine/types";
 import { fmt, getNumberLocale, power, usd } from "../format";
 import { limitLabel } from "../i18n/domain";
 import { tr } from "../i18n/tr";
+import ProgressButton from "../ui/ProgressButton";
 
 export const MC_N = 500;
 export const WALL_N = 100;
@@ -102,6 +103,9 @@ function Row({ name, today, q, fmtv, drivers }: { name: string; today: string; q
 export default function Uncertainty({ scenario, result: r, walls, mc, seed, onSeed, lead }: { scenario: Scenario; result: ScenarioResult; walls: ScalingWall[]; mc: Mc | null; seed: number; onSeed: (s: number) => void; lead?: ReactNode }) {
   const single = r.node.type !== "station";
   const wall = useWallMonteCarlo(scenario, seed, single);
+  // "New draw" becomes the progress bar of the draws it started.
+  const [asked, setAsked] = useState(0);
+  const drawing = single && asked === seed && (wall?.done ?? 0) < WALL_N;
   const firstWall = walls.find((w) => !w.soft) ?? null;
   const s = mc?.summary;
   const days = (x: number | null) => (x === null ? tr("never", "jamais") : `${fmt(x, 0)} ${tr("d", "j")}`);
@@ -116,7 +120,11 @@ export default function Uncertainty({ scenario, result: r, walls, mc, seed, onSe
       </summary>
       <div className="unc-head">
         <span />
-        <button className="bld-tool" onClick={() => onSeed(1 + Math.floor(Math.random() * 99999))}>{tr("New draw", "Nouveau tirage")}</button>
+        <ProgressButton
+          className="bld-tool" running={drawing} value={(wall?.done ?? 0) / WALL_N} bar={150} stopIcon={false}
+          label={tr("New draw", "Nouveau tirage")} runningLabel={`${wall?.done ?? 0} / ${WALL_N}`}
+          onClick={() => { if (drawing) return; const next = 1 + Math.floor(Math.random() * 99999); setAsked(next); onSeed(next); }}
+        />
       </div>
       <p className="unc-sub dim">
         {tr(
