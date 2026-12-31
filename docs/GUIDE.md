@@ -60,7 +60,7 @@ Every result of the engine quoted in the [README](../README.md), this guide and 
 
 ## How it was built
 
-This project is also an experiment in building with AI, end to end. The question, the scope and every decision are mine; [Claude](https://claude.ai) (Anthropic) did the literature review and wrote most of the code ([who did what](../README.md#who-did-what)):
+This project is also an experiment in building with AI, end to end. The question, the scope and every decision are mine; [Claude](https://claude.ai) (Anthropic) did the literature review and wrote almost all of the code ([who did what](../README.md#who-did-what)):
 
 1. **Research.** A literature review of orbital compute (Google Suncatcher, Turyshev, NVIDIA, BCG, Bain, ESA) became a sourced catalogue, with every estimate flagged.
 2. **Model first.** Equations written down in [`MODEL.md`](MODEL.md) before code, then checked against the published orders of magnitude.

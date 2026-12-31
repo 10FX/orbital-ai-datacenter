@@ -18,6 +18,7 @@ export const SHOTS = [
 ];
 
 // Demo video: shots with an optional caption. Durations in seconds.
+// `step: 2` draws every second frame, for the heaviest 3D scenes.
 // `gfx=mid` pins the graphics level: software WebGL would otherwise step it down mid-shot.
 // Actions run at a time offset inside the shot:
 //   { type: "scroll", at, over, to: "<css selector>" | <px>, offset }  smooth scroll (landing page)
@@ -47,18 +48,21 @@ export const VIDEO = {
     },
     {
       path: "station?preset=ai1_150kw&gfx=mid",
+      step: 2,
       seconds: 6,
       caption: "Compose a satellite block by block, at real scale",
       actions: [{ type: "orbit", at: 0.8, over: 4, dx: 160, dy: -25 }],
     },
     {
       path: "station?preset=station_100mw&gfx=mid",
+      step: 2,
       seconds: 5,
       caption: "Past one launch, it is assembled in orbit: here 100 MW",
       actions: [{ type: "orbit", at: 0.5, over: 4, dx: -200, dy: 30 }],
     },
     {
       path: "orbit?preset=constellation_sync&gfx=mid",
+      step: 2,
       seconds: 6,
       caption: "200 small satellites: the laser links are the bottleneck",
     },

@@ -37,7 +37,7 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 I built this project with an AI, so here is who did what.
 
 - **Me (Thomas):** the question, the scope and the decisions, including what to build next and what to drop. Of the 100 improvements listed in a review of the simulator, I kept 15 ([the list, in French](docs/AVANCEMENT-100-POINTS.md)).
-- **Claude (Anthropic):** the literature review and most of the code, tests and documentation, over many working sessions. The commits it co-signed say so in the history.
+- **Claude (Anthropic):** the literature review and almost all of the code, tests and documentation, over many working sessions. The commits it co-signed say so in the history.
 - **What keeps the numbers honest:** two engines that must agree to 6 decimals, a [validation page](https://orbital-ai-datacenter.vercel.app/validation) against spacecraft that really fly, with the gaps left visible, and a CI that fails when a figure in this README goes stale.
 
 More on the method: [docs/GUIDE.md](docs/GUIDE.md#how-it-was-built).
@@ -274,4 +274,4 @@ Le site tient en cinq pages. **Composants** : chaque pièce, ses chiffres, ses s
 
 **Méthode.** Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`. Le moteur de référence est en TypeScript (navigateur, optimiseurs) ; son jumeau Python sert aux études (front de Pareto publié), et un test vérifie qu'ils donnent les mêmes résultats à 6 décimales.
 
-**Qui a fait quoi.** J'ai construit ce projet avec une IA. La question, le périmètre et les décisions sont les miens, y compris ce qu'il fallait abandonner : sur les 100 améliorations listées lors d'une revue du simulateur, j'en ai gardé 15. Claude (Anthropic) a fait la revue de littérature et écrit la plus grande partie du code, des tests et de la documentation.
+**Qui a fait quoi.** J'ai construit ce projet avec une IA. La question, le périmètre et les décisions sont les miens, y compris ce qu'il fallait abandonner : sur les 100 améliorations listées lors d'une revue du simulateur, j'en ai gardé 15. Claude (Anthropic) a fait la revue de littérature et écrit presque tout le code, les tests et la documentation.
