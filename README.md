@@ -13,7 +13,7 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 ![Python](https://img.shields.io/badge/Python-pymoo%20NSGA--II-3776ab)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-[![Demo: landing page, 3D satellite, 100 MW station, constellation on the globe, optimiser](docs/img/demo.gif)](docs/media/demo.mp4)
+[![Demo: landing page, 3D satellite, 100 MW satellite assembled in orbit, constellation on the globe, rankings](docs/img/demo.gif)](docs/media/demo.mp4)
 
 <sub>45-second tour. Click for the full-resolution video (MP4).</sub>
 
@@ -24,8 +24,29 @@ An open-source simulator that models every part of an AI satellite, rebuilds the
 <!--results-->
 
 - **The question.** Frontier AI needs gigawatts. In a dawn-dusk orbit the sun almost never sets and space takes the heat away. So how far can you push an AI datacenter in orbit, and what breaks first?
-- **The answer.** A single satellite tops out near **~<!--f:sat_wall_kw-->360<!--/f--> kW**: past that, even eight wings sway slower than the ISS wings (0.06 Hz), then a Falcon 9 cannot lift it. "Never done bigger" (more wing than the ISS, more mass than the ISS) is shown as a marker, never as a wall. A satellite assembled in orbit loses too much time to radiation crashes above ~<!--f:rad_high_mw-->18<!--/f--> MW at <!--f:high_km-->700<!--/f--> km, and becomes too flexible near **~<!--f:ceiling_mw-->63<!--/f--> MW**. Small-satellite swarms **cannot** train a frontier model with ordinary model splitting: the lasers between them are ~<!--f:laser_gap-->90<!--/f-->× too slow. Split by layers with compressed activations (a method measured only on small models so far), a constellation of small satellites becomes possible, though slower and never on the optimiser's front ([MODEL.md](docs/MODEL.md#31-sparseloco-and-the-model-split-in-compressed-pipeline-stages)). With parts that have flown or are announced for flight (the Rubin space module is due to fly in 2027) and no cap from "never done", the best designs are **fleets of assembled satellites of <!--f:pick_mw-->4.3–5.6<!--/f--> MW**: a GPT-6-class model (8T-parameter MoE) in ~<!--f:d60_days-->60<!--/f--> days for ~$<!--f:d60_cost_b-->26<!--/f--> B (<!--f:d60_nodes-->24<!--/f--> × <!--f:d60_node_mw-->4.7<!--/f--> MW with DiLoCo), or ~<!--f:d180_days-->180<!--/f--> days for ~$<!--f:d180_cost_b-->8<!--/f--> B (<!--f:d180_nodes-->6<!--/f--> × <!--f:d180_node_mw-->5.6<!--/f--> MW). Held to the ISS's size, the same <!--f:h60_days-->60<!--/f-->-day run takes <!--f:h60_nodes-->24<!--/f--> satellites of <!--f:h60_node_mw-->4.7<!--/f--> MW for ~$<!--f:h60_cost_b-->26<!--/f--> B. With flown parts only, the fastest run within $<!--f:budget_b-->100<!--/f--> B takes ~<!--f:flown_fastest_days-->290<!--/f--> days, and a one-year run takes <!--f:f365_nodes-->15<!--/f--> × <!--f:f365_node_mw-->5.8<!--/f--> MW for ~$<!--f:f365_cost_b-->41<!--/f--> B.
-- **The work.** Every satellite part with sourced figures and its flight readiness, <!--c:n_models-->14<!--/c--> AI models, <!--c:n_projects-->11<!--/c--> announced projects (<!--c:n_rebuilt-->6<!--/c--> rebuilt from those parts), one physics engine in TypeScript (the reference, running live in the browser) with a Python twin for studies that agrees to 6 decimals, a validation bench against spacecraft that fly, three searches that share one verdict (a grid and NSGA-II in the browser, NSGA-II in Python for the published study), and a 3D app where every part is drawn at its real size and follows each edit live.
+- **One launch.** A single satellite tops out near **~<!--f:sat_wall_kw-->360<!--/f--> kW**: past that, even eight solar wings sway slower than the softest ones ever flown (0.06 Hz, on the ISS).
+- **Assembled in orbit.** The structure becomes too flexible near **~<!--f:ceiling_mw-->63<!--/f--> MW**. Before that, radiation crashes cost more time than extra GPUs bring back, from ~<!--f:rad_high_mw-->18<!--/f--> MW at <!--f:high_km-->700<!--/f--> km.
+- **Swarms of small satellites.** They **cannot** train a frontier model with ordinary model splitting: the lasers between them are ~<!--f:laser_gap-->90<!--/f-->× too slow.
+- **What works best.** Fleets of assembled satellites of **<!--f:pick_mw-->4.3–5.6<!--/f--> MW**. A GPT-6-class model (8T-parameter MoE) would train in ~<!--f:d180_days-->180<!--/f--> days for ~$<!--f:d180_cost_b-->8<!--/f--> B, with <!--f:d180_nodes-->6<!--/f--> satellites of <!--f:d180_node_mw-->5.6<!--/f--> MW.
+- **How sure is it?** Not very, and the simulator says so. Sized on central values, the best designs finish on time in only <!--f:central_success_range-->4–8<!--/f--> % of the draws of the uncertain assumptions. A design that holds in <!--f:d180_robust_success_pct-->83<!--/f--> % of them costs ~$<!--f:d180_robust_cost_b-->13<!--/f--> B.
+
+<!--/results-->
+
+## Who did what
+
+I built this project with an AI, so here is who did what.
+
+- **Me (Thomas):** the question, the scope and the decisions, including what to build next and what to drop. Of the 100 improvements listed in a review of the simulator, I kept 15 ([the list, in French](docs/AVANCEMENT-100-POINTS.md)).
+- **Claude (Anthropic):** the literature review and most of the code, tests and documentation, over many working sessions. The commits it co-signed say so in the history.
+- **What keeps the numbers honest:** two engines that must agree to 6 decimals, a [validation page](https://orbital-ai-datacenter.vercel.app/validation) against spacecraft that really fly, with the gaps left visible, and a CI that fails when a figure in this README goes stale.
+
+More on the method: [docs/GUIDE.md](docs/GUIDE.md#how-it-was-built).
+
+## What is in the repository
+
+<!--results-->
+
+- **The simulator.** Every satellite part with sourced figures and its flight readiness, <!--c:n_models-->14<!--/c--> AI models, <!--c:n_projects-->11<!--/c--> announced projects (<!--c:n_rebuilt-->6<!--/c--> rebuilt from those parts), one physics engine in TypeScript (the reference, running live in the browser) with a Python twin for studies that agrees to 6 decimals, a validation bench against spacecraft that fly, three searches that share one verdict (a grid and NSGA-II in the browser, NSGA-II in Python for the published study), and a 3D app where every part is drawn at its real size and follows each edit live.
 - **The sandbox.** Change any part or any global assumption (launch price, solar W/kg, radiation, laser rate…), compare two designs, read the sensitivity of each wall, undo, export to JSON or CSV, send the design to orbit and run its life on the globe. Tour of every page and tool: [docs/GUIDE.md](docs/GUIDE.md).
 
 <!--/results-->
@@ -65,15 +86,15 @@ The pass uses the design's circular orbit, inclination and worst-case solar beta
 
 | Every part, sourced | Known projects and your designs |
 | --- | --- |
-| ![Components](docs/img/components.png) | ![Station gallery](docs/img/gallery.png) |
-| **A 150 kW satellite at real scale** | **A 100 MW station of 1,000 docked cells** |
-| ![Satellite](docs/img/satellite.png) | ![Station](docs/img/station.png) |
-| **200 satellites in orbit: laser links in red are the bottleneck** | **Best design per case** |
-| ![Constellation](docs/img/globe.png) | ![Optimiser](docs/img/optimiser.png) |
+| ![Components](docs/img/components.webp) | ![Satellite gallery](docs/img/gallery.webp) |
+| **A 150 kW satellite at real scale** | **A 100 MW satellite, assembled in orbit from modules** |
+| ![Satellite](docs/img/satellite.webp) | ![Station](docs/img/station.webp) |
+| **200 small satellites in orbit: the laser links are the bottleneck** | **Satellites ranked by cost per kWh** |
+| ![Constellation](docs/img/globe.webp) | ![Rankings](docs/img/optimiser.webp) |
 
-**Past one Starship V3, the same builder assembles the design in orbit: 1,600 GPUs (4.5 MW) become 8 compute modules on 2 parallel trusses, every part at real size**
+**Past one Starship V3, the same builder assembles the design in orbit: 1,600 GPUs (4.5 MW) become compute, power and radiator modules on parallel trusses, every part at real size**
 
-![Assembled station](docs/img/assembly.png)
+![Satellite assembled in orbit](docs/img/assembly.webp)
 
 ## Architecture
 
@@ -227,7 +248,7 @@ The bundled star catalogue comes from [HYG 4.1 by David Nash / Astronexus](https
 
 ## Licence
 
-MIT.
+MIT for the code. The star catalogue is under CC BY-SA 4.0, and the Earth textures keep the terms of their sources ([asset credits](web/public/textures/ATTRIBUTION.txt)).
 
 ---
 
@@ -239,7 +260,13 @@ Le site tient en cinq pages. **Composants** : chaque pièce, ses chiffres, ses s
 
 <!--results-->
 
-**Résultats.** Environ <!--f:kg_per_kw_fr-->42<!--/f--> kg par kW de calcul. Un satellite seul bute vers <!--f:sat_wall_kw_fr-->360<!--/f--> kW sur la rigidité des ailes : même avec huit ailes (comme l'ISS), elles oscillent plus lentement que 0,06 Hz, les plus souples jamais pilotées ; puis un Falcon 9 ne peut plus le lancer. « Jamais fait plus gros » (plus d'ailes ou plus de masse que l'ISS) est affiché comme repère, jamais comme mur. Un satellite assemblé devient trop souple vers <!--f:ceiling_mw_fr-->63<!--/f--> MW. Les radiations (ceintures de Van Allen, anomalie de l'Atlantique Sud) font planter les GPU : à <!--f:high_km_fr-->700<!--/f--> km, une grande station plafonne vers <!--f:rad_high_mw_fr-->18<!--/f--> MW à cause des redémarrages, et les meilleurs designs volent vers <!--f:pick_alt_km_fr-->490–550<!--/f--> km. Une constellation de petits satellites ne peut pas entraîner un modèle classe GPT-6 (8T paramètres, MoE) en le découpant de façon classique : une copie demande ~<!--f:min_gpus_fr-->334<!--/f--> GPU Rubin, et les liens laser sont environ <!--f:laser_gap_fr-->90<!--/f--> fois trop lents pour la répartir. Découpé par couches avec des activations compressées (méthode mesurée seulement sur de petits modèles), elle devient possible, mais plus lente. Avec des pièces qui ont volé ou sont annoncées pour le vol (le module spatial Rubin doit voler en 2027) et sans plafond « jamais fait », les meilleurs designs sont **des flottes de satellites assemblés de <!--f:pick_mw_fr-->4,3–5,6<!--/f--> MW** : environ <!--f:d60_days_fr-->60<!--/f--> jours pour ~<!--f:d60_cost_b_fr-->26<!--/f--> milliards de dollars (<!--f:d60_nodes_fr-->24<!--/f--> × <!--f:d60_node_mw_fr-->4,7<!--/f--> MW avec DiLoCo, <!--f:d60_bind_fr-->ailes au plancher de 0,06 Hz<!--/f--> ; sous les incertitudes documentées, <!--f:d60_days_range_fr-->56–91<!--/f--> jours, médiane <!--f:d60_days_p50_fr-->69<!--/f-->, en <!--f:d60_days_fr-->60<!--/f--> jours dans <!--f:d60_success_pct_fr-->3<!--/f--> % des tirages), ou <!--f:d180_days_fr-->180<!--/f--> jours pour ~<!--f:d180_cost_b_fr-->8<!--/f--> milliards (<!--f:d180_nodes_fr-->6<!--/f--> × <!--f:d180_node_mw_fr-->5,6<!--/f--> MW, <!--f:d180_bind_fr-->lasers à saturation<!--/f-->). Dimensionnés sur les valeurs centrales, ces choix ne finissent à temps que dans <!--f:central_success_range_fr-->4–8<!--/f--> % des tirages ; aucun design n'atteint <!--f:robust_threshold_pct_fr-->80<!--/f--> % en <!--f:d60_days_fr-->60<!--/f--> jours (au mieux <!--f:d60_robust_best_pct_fr-->27<!--/f--> %), et le choix robuste pour <!--f:d180_days_fr-->180<!--/f--> jours est <!--f:d180_robust_nodes_fr-->9<!--/f--> × <!--f:d180_robust_mw_fr-->5,5<!--/f--> MW pour ~<!--f:d180_robust_cost_b_fr-->13<!--/f--> milliards (<!--f:d180_robust_success_pct_fr-->83<!--/f--> %). En restant à la taille de l'ISS, il faudrait <!--f:h60_nodes_fr-->24<!--/f--> satellites de <!--f:h60_node_mw_fr-->4,7<!--/f--> MW pour ~<!--f:h60_cost_b_fr-->26<!--/f--> milliards. Avec des pièces qui ont toutes volé, aucun entraînement dans un budget de <!--f:budget_b_fr-->100<!--/f--> milliards ne dure moins de ~<!--f:flown_fastest_days_fr-->290<!--/f--> jours, et un an demande <!--f:f365_nodes_fr-->15<!--/f--> × <!--f:f365_node_mw_fr-->5,8<!--/f--> MW pour ~<!--f:f365_cost_b_fr-->41<!--/f--> milliards. Chaque limite a un type (relation physique, seuil de conception, repère d'expérience en vol, contrainte de programme), les trois recherches appliquent le même verdict, et un entraînement doit finir avant le retrait du premier satellite de sa flotte.
+**Résultats.**
+
+- **Un seul lancement.** Un satellite seul bute vers ~<!--f:sat_wall_kw_fr-->360<!--/f--> kW : au-delà, même huit ailes solaires oscillent plus lentement que les plus souples jamais pilotées (0,06 Hz, sur l'ISS).
+- **Assemblé en orbite.** La structure devient trop souple vers ~<!--f:ceiling_mw_fr-->63<!--/f--> MW. Avant cela, les plantages dus aux radiations coûtent plus de temps que n'en font gagner des GPU en plus, dès ~<!--f:rad_high_mw_fr-->18<!--/f--> MW à <!--f:high_km_fr-->700<!--/f--> km.
+- **Essaim de petits satellites.** Impossible d'entraîner un grand modèle en le découpant de façon classique : les liens laser sont ~<!--f:laser_gap_fr-->90<!--/f--> fois trop lents.
+- **Ce qui marche le mieux.** Des flottes de satellites assemblés de <!--f:pick_mw_fr-->4,3–5,6<!--/f--> MW : un modèle classe GPT-6 en ~<!--f:d180_days_fr-->180<!--/f--> jours pour ~<!--f:d180_cost_b_fr-->8<!--/f--> milliards de dollars (<!--f:d180_nodes_fr-->6<!--/f--> × <!--f:d180_node_mw_fr-->5,6<!--/f--> MW).
+- **À quel point est-ce sûr ?** Dimensionnés sur les valeurs centrales, ces designs ne finissent à temps que dans <!--f:central_success_range_fr-->4–8<!--/f--> % des tirages des hypothèses incertaines. Un design qui tient dans <!--f:d180_robust_success_pct_fr-->83<!--/f--> % des tirages coûte ~<!--f:d180_robust_cost_b_fr-->13<!--/f--> milliards.
 
 <!--/results-->
 
@@ -247,4 +274,4 @@ Le site tient en cinq pages. **Composants** : chaque pièce, ses chiffres, ses s
 
 **Méthode.** Toutes les valeurs viennent de `data/catalog.json`, avec leurs sources et un drapeau « approx. » pour les estimations. Les équations sont dans `docs/MODEL.md`. Le moteur de référence est en TypeScript (navigateur, optimiseurs) ; son jumeau Python sert aux études (front de Pareto publié), et un test vérifie qu'ils donnent les mêmes résultats à 6 décimales.
 
-**Construit avec l'IA.** La question, le périmètre et les décisions sont les miens ; Claude (Anthropic) a servi d'assistant de recherche et de binôme de programmation, de la revue de littérature au déploiement, en passant par les tests et la vidéo de démo générée par script.
+**Qui a fait quoi.** J'ai construit ce projet avec une IA. La question, le périmètre et les décisions sont les miens, y compris ce qu'il fallait abandonner : sur les 100 améliorations listées lors d'une revue du simulateur, j'en ai gardé 15. Claude (Anthropic) a fait la revue de littérature et écrit la plus grande partie du code, des tests et de la documentation.

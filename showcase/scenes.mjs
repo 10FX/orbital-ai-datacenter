@@ -3,26 +3,28 @@
 
 export const VIEWPORT = { width: 1600, height: 900 };
 
-// Still images written to docs/img/<name>.png (2× pixel density).
+// Still images written to docs/img/<name>.webp (2x pixel density).
 // `scrollTo` scrolls a landing-page section into view first (its reveal animations then play).
+// `click` presses a control once the page has settled, then waits `settle` again.
 export const SHOTS = [
   { name: "hero", path: "", settle: 5000 },
   { name: "components", path: "components", settle: 2500 },
   { name: "gallery", path: "station", settle: 2500 },
-  { name: "satellite", path: "lab?preset=ai1_150kw&view=satellite&cam=16,7,20,0,0,0", settle: 8000 },
-  { name: "station", path: "lab?preset=station_100mw&view=satellite", settle: 8000 },
-  { name: "assembly", path: "station?mode=assembly", settle: 14000 },
-  { name: "globe", path: "lab?preset=constellation_sync&view=globe", settle: 6000 },
-  { name: "optimiser", path: "optimiser", settle: 4000 },
+  { name: "satellite", path: "station?preset=ai1_150kw", settle: 7000, click: "text=Recenter" },
+  { name: "station", path: "station?preset=station_100mw", settle: 8000 },
+  { name: "assembly", path: "station?mode=assembly", settle: 20000 },
+  { name: "globe", path: "orbit?preset=constellation_sync", settle: 12000 },
+  { name: "optimiser", path: "optimiser", settle: 5000 },
 ];
 
 // Demo video: shots with an optional caption. Durations in seconds.
+// `gfx=mid` pins the graphics level: software WebGL would otherwise step it down mid-shot.
 // Actions run at a time offset inside the shot:
 //   { type: "scroll", at, over, to: "<css selector>" | <px>, offset }  smooth scroll (landing page)
 //   { type: "orbit",  at, over, dx, dy, from: [fx, fy] }                 drag the 3D view from a point of the viewport (fractions; default empty sky above the model)
 //   { type: "click",  at, selector }
 export const VIDEO = {
-  fps: 30,
+  fps: 24,
   shots: [
     {
       path: "",
@@ -44,26 +46,26 @@ export const VIDEO = {
       caption: "Announced projects rebuilt part by part, and your own designs",
     },
     {
-      path: "lab?preset=ai1_150kw&view=satellite",
+      path: "station?preset=ai1_150kw&gfx=mid",
       seconds: 6,
       caption: "Compose a satellite block by block, at real scale",
       actions: [{ type: "orbit", at: 0.8, over: 4, dx: 160, dy: -25 }],
     },
     {
-      path: "lab?preset=station_100mw&view=satellite",
+      path: "station?preset=station_100mw&gfx=mid",
       seconds: 5,
-      caption: "Assemble a 100 MW station from 1,000 docked cells",
+      caption: "Past one launch, it is assembled in orbit: here 100 MW",
       actions: [{ type: "orbit", at: 0.5, over: 4, dx: -200, dy: 30 }],
     },
     {
-      path: "lab?preset=constellation_sync&view=globe",
+      path: "orbit?preset=constellation_sync&gfx=mid",
       seconds: 6,
-      caption: "200 small satellites: the laser links (red) are the bottleneck",
+      caption: "200 small satellites: the laser links are the bottleneck",
     },
     {
       path: "optimiser",
       seconds: 5,
-      caption: "Every combination of today's parts: the best design for each case",
+      caption: "Every combination of today's parts, ranked by cost per kWh",
     },
     {
       path: "",
