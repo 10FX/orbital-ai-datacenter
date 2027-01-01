@@ -1,8 +1,9 @@
 // Demo video for the README, rendered frame by frame so it is smooth even with software WebGL.
-// Playwright's fake clock drives requestAnimationFrame: each frame advances time by exactly 1/fps.
+// Playwright's fake clock drives requestAnimationFrame: each frame advances time by exactly 1/fps,
+// and fastForward() draws the scene once per step (runFor() would draw it every 16 ms).
 // Output: docs/media/demo.mp4 (1600×900) and docs/img/demo.gif (README preview).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT, launch, serve } from "./lib.mjs";
@@ -10,16 +11,18 @@ import { VIDEO, VIEWPORT } from "./scenes.mjs";
 
 const FADE = 0.4; // seconds of fade in/out per shot
 // Resume a failed render: FRAMES=<dir of an earlier run> ONLY=<shot indices, e.g. 6> node video.mjs
+// FRAMES_ONLY=1 stops before ffmpeg, to render shots in parallel into separate folders.
 const frames = process.env.FRAMES || mkdtempSync(join(tmpdir(), "demo-frames-"));
 const only = process.env.ONLY ? process.env.ONLY.split(",").map(Number) : null;
 const { url, stop } = await serve();
 const browser = await launch();
 let n = readdirSync(frames).length;
+const frame = (i) => join(frames, `${String(i).padStart(5, "0")}.png`);
 
 const overlay = (caption) => {
   const css = `
     #demo-fade{position:fixed;inset:0;background:#000;pointer-events:none;z-index:99999}
-    #demo-cap{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);max-width:80%;
+    #demo-cap{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);max-width:80%;
       padding:14px 26px;border-radius:14px;background:rgba(8,10,16,.72);backdrop-filter:blur(8px);
       color:#fff;font:600 26px/1.35 Inter,system-ui,sans-serif;letter-spacing:-.01em;text-align:center;
       pointer-events:none;z-index:99998;box-shadow:0 10px 40px rgba(0,0,0,.35)}`;
@@ -44,7 +47,10 @@ try {
       await page.clock.runFor(500);
       await page.locator(shot.start).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 40));
     }
-    await page.clock.runFor(2500); // let the scene load and the reveal animations finish
+    for (let i = 0; i < 30; i++) {
+      await page.clock.fastForward(100); // let the scene load and the reveal animations finish
+      await page.waitForTimeout(100); // models and textures load in real time
+    }
     await page.evaluate(overlay, shot.caption ?? "");
     if (!shot.caption) await page.evaluate(() => document.getElementById("demo-cap").remove());
 
@@ -52,7 +58,8 @@ try {
     let dragging = null;
     const scrolls = new Map(); // action -> { from, to }
 
-    for (let i = 0; i < total; i++) {
+    const step = shot.step ?? 1;
+    for (let i = 0; i < total; i += step) {
       const t = i / VIDEO.fps;
       for (const a of shot.actions ?? []) {
         if (a.type === "orbit") {
@@ -73,7 +80,7 @@ try {
             await page.mouse.move(VIEWPORT.width - 5, VIEWPORT.height / 2); // park: no hover tooltip
             dragging = null;
           }
-        } else if (a.type === "click" && Math.abs(t - a.at) < 0.5 / VIDEO.fps) {
+        } else if (a.type === "click" && Math.abs(t - a.at) < (0.5 * step) / VIDEO.fps) {
           await page.click(a.selector);
         } else if (a.type === "scroll" && t >= a.at && t <= a.at + a.over + 1 / VIDEO.fps) {
           if (!scrolls.has(a)) {
@@ -92,8 +99,10 @@ try {
       }
       const fade = Math.max(0, 1 - Math.min(t, shot.seconds - t) / FADE);
       await page.evaluate((o) => (document.getElementById("demo-fade").style.opacity = String(o)), fade);
-      await page.clock.runFor(1000 / VIDEO.fps);
-      await page.screenshot({ path: join(frames, `${String(n++).padStart(5, "0")}.png`), timeout: 120000 });
+      await page.clock.fastForward((1000 * step) / VIDEO.fps);
+      const drawn = frame(n++);
+      await page.screenshot({ path: drawn, timeout: 120000 });
+      for (let k = 1; k < step && i + k < total; k++) copyFileSync(drawn, frame(n++));
     }
     if (dragging) await page.mouse.up();
     process.stdout.write(`shot done (${n} frames)\n`);
@@ -103,6 +112,7 @@ try {
   stop();
 }
 
+if (process.env.FRAMES_ONLY) process.exit(0);
 mkdirSync(join(ROOT, "docs/media"), { recursive: true });
 const mp4 = join(ROOT, "docs/media/demo.mp4");
 const gif = join(ROOT, "docs/img/demo.gif");
